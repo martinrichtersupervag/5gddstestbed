@@ -1,0 +1,41 @@
+smf:
+  sbi:
+    server:
+      no_tls: true
+      dev: eth0
+      cacert: /etc/open5gs/support/tls/ca.crt
+      key: /etc/open5gs/support/tls/smf.key
+      cert: /etc/open5gs/support/tls/smf.crt
+    client:
+      no_tls: true
+      cacert: /etc/open5gs/support/tls/ca.crt
+      key: /etc/open5gs/support/tls/smf.key
+      cert: /etc/open5gs/support/tls/smf.crt
+
+  gtpc:
+    server:
+      - address: 127.0.0.4
+    client:
+      upf:
+        - address: 127.0.0.7
+
+  pfcp:
+    server:
+      - address: 127.0.0.4
+    client:
+      upf:
+        - address: 127.0.0.7
+
+  # Definice PDU Session a podsítě pro 5G zařízení
+  subnet:
+    - addr: 10.45.0.1/16
+      dnn: robotics
+      dev: ogstun
+
+  # Definice QoS parametrů
+  qos:
+    index: 82             # 5QI 82: Delay-Critical GBR (URLLC pro DDS)
+    arp:
+      priority_level: 1   # Nejvyšší priorita
+      pre_emption_capability: 1
+      pre_emption_vulnerability: 2

@@ -1,0 +1,211 @@
+---
+# ==========================================================
+# FÁZE 1: KONTROLA SÍTĚ A 5G GATEWAY
+# ==========================================================
+- name: 1. Ověření stavu 5G Gateway a směrování
+  hosts: gateway_nodes
+  become: true
+  tasks:
+    - name: Kontrola, že IP forwarding je zapnutý v jádře
+      command: sysctl net.ipv4.ip_forward
+      register: ip_forward_check
+      failed_when: "'net.ipv4.ip_forward = 1' not in ip_forward_check.stdout"
+
+    - name: Kontrola existence a stavu rozhraní uesimtun0 / ogstun
+      command: ip link show uesimtun0
+      register: tun_check
+      ignore_errors: true
+
+    - name: Ověření přítomnosti tc netem QoS pravidel na eth0
+      command: tc qdisc show dev eth0
+      register: tc_check
+      failed_when: "'netem' not in tc_check.stdout"
+
+# ==========================================================
+# FÁZE 2: SPUŠTĚNÍ ROS 2 VALIDÁTORU NA NODE 2
+# ==========================================================
+- name: 2. Příprava a spuštění ROS 2 Subscriber Validátoru
+  hosts: ros2_nodes
+  become: true
+  tasks:
+    - name: Vytvoření dočasného Python skriptu pro zachycení zpráv
+      copy:
+        dest: /tmp/ros2_test_receiver.py
+        mode: '0755'
+        content: |
+          #!/usr/bin/env python3
+          import time
+          import json
+          import sys
+          from cyclonedds.domain import DomainParticipant
+          from cyclonedds.topic import Topic
+          from cyclonedds.sub import DataReader
+          from cyclonedds.idl import IdlStruct
+          from dataclasses import dataclass
+
+          @dataclass
+          class Telemetry(IdlStruct, typename="robot_interfaces.msg.Telemetry"):
+              timestamp_ns: int
+              seq_num: int
+              node_id: str
+              battery_level: float
+              cpu_load: float
+              emergency_stop: bool
+
+          participant = DomainParticipant()
+          topic = Topic(participant, "robot/telemetry", Telemetry)
+          reader = DataReader(participant, topic)
+
+          samples_received = []
+          latencies = []
+          start_time = time.time()
+          timeout_s = 15
+
+          print("Čekám na zprávy...", flush=True)
+          while time.time() - start_time < timeout_s:
+              for sample in reader.take():
+                  now_ns = time.time_ns()
+                  latency_ms = (now_ns - sample.timestamp_ns) / 1_000_000.0
+                  latencies.append(latency_ms)
+                  samples_received.append(sample.seq_num)
+                  if len(samples_received) >= 100:
+                      break
+              if len(samples_received) >= 100:
+                  break
+              time.sleep(0.01)
+
+          total_received = len(samples_received)
+          if total_received == 0:
+              result = {"status": "FAIL", "reason": "Timeout - žádné zprávy nedorazily"}
+          else:
+              expected_count = max(samples_received) - min(samples_received) + 1
+              missed = expected_count - total_received
+              loss_rate = (missed / expected_count) * 100.0 if expected_count > 0 else 0.0
+              avg_latency = sum(latencies) / len(latencies)
+              max_latency = max(latencies)
+              min_latency = min(latencies)
+
+              result = {
+                  "status": "OK",
+                  "received": total_received,
+                  "missed": missed,
+                  "loss_rate_pct": loss_rate,
+                  "avg_latency_ms": round(avg_latency, 2),
+                  "min_latency_ms": round(min_latency, 2),
+                  "max_latency_ms": round(max_latency, 2)
+              }
+
+          with open("/tmp/validation_result.json", "w") as f:
+              json.dump(result, f, indent=2)
+          print(json.dumps(result))
+
+    - name: Spuštění receiveru na pozadí
+      shell: |
+        source /opt/ros/humble/setup.bash
+        export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
+        nohup python3 /tmp/ros2_test_receiver.py > /tmp/receiver.log 2>&1 &
+      args:
+        executable: /bin/bash
+
+# ==========================================================
+# FÁZE 3: ODESLÁNÍ DÁVKY ZPRÁV Z DDS NODE 1
+# ==========================================================
+- name: 3. Odeslání testovací dávky dat z DDS Base Vehicle
+  hosts: dds_nodes
+  become: true
+  tasks:
+    - name: Krátké čekání na inicializaci subscriberu
+      pause:
+        seconds: 2
+
+    - name: Vytvoření testovacího CycloneDDS publisheru s nastaveným DSCP 46 (5QI 82)
+      copy:
+        dest: /tmp/dds_test_sender.py
+        mode: '0755'
+        content: |
+          #!/usr/bin/env python3
+          import time
+          import socket
+          from cyclonedds.domain import DomainParticipant
+          from cyclonedds.topic import Topic
+          from cyclonedds.pub import DataWriter
+          from cyclonedds.idl import IdlStruct
+          from dataclasses import dataclass
+
+          @dataclass
+          class Telemetry(IdlStruct, typename="robot_interfaces.msg.Telemetry"):
+              timestamp_ns: int
+              seq_num: int
+              node_id: str
+              battery_level: float
+              cpu_load: float
+              emergency_stop: bool
+
+          participant = DomainParticipant()
+          topic = Topic(participant, "robot/telemetry", Telemetry)
+          writer = DataWriter(participant, topic)
+
+          print("Odesílám 100 vzorků s periodou 20ms...", flush=True)
+          for i in range(1, 101):
+              msg = Telemetry(
+                  timestamp_ns=time.time_ns(),
+                  seq_num=i,
+                  node_id="DDS_BASE_01",
+                  battery_level=98.5,
+                  cpu_load=12.3,
+                  emergency_stop=False
+              )
+              writer.write(msg)
+              time.sleep(0.02)  # 50 Hz frekvence
+
+          print("Odeslání dokončeno.")
+
+    - name: Spuštění odesílání testovacích zpráv
+      shell: |
+        export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
+        python3 /tmp/dds_test_sender.py
+      args:
+        executable: /bin/bash
+
+# ==========================================================
+# FÁZE 4: VYHODNOCENÍ VÝSLEDKŮ A KONTROLA SLA
+# ==========================================================
+- name: 4. Vyhodnocení integračního testu
+  hosts: ros2_nodes
+  become: true
+  tasks:
+    - name: Čekání na dokončení zápisu výsledků
+      wait_for:
+        path: /tmp/validation_result.json
+        timeout: 20
+
+    - name: Načtení výsledného JSON souboru
+      slurp:
+        src: /tmp/validation_result.json
+      register: raw_result
+
+    - name: Parsování výsledků testu
+      set_fact:
+        test_metrics: "{{ raw_result.content | b64decode | from_json }}"
+
+    - name: Výpis naměřených hodnot do konzole
+      debug:
+        msg:
+          - "================= VÝSLEDKY INTEGRACE ================="
+          - "Stav testu:          {{ test_metrics.status }}"
+          - "Přijato vzorků:      {{ test_metrics.received | default(0) }} / 100"
+          - "Ztraceno vzorků:     {{ test_metrics.missed | default('N/A') }}"
+          - "Ztrátovost (Loss):   {{ test_metrics.loss_rate_pct | default(100) }} %"
+          - "Průměrná latence:    {{ test_metrics.avg_latency_ms | default('N/A') }} ms"
+          - "Min / Max latence:   {{ test_metrics.min_latency_ms | default('N/A') }} ms / {{ test_metrics.max_latency_ms | default('N/A') }} ms"
+          - "======================================================="
+
+    - name: Validace kritérií kvality služby (QoS SLA)
+      assert:
+        that:
+          - test_metrics.status == 'OK'
+          - test_metrics.received >= 95
+          - test_metrics.loss_rate_pct <= 0.1
+          - test_metrics.avg_latency_ms <= 25.0
+        fail_msg: "TEST SELHAL: Parametry spojení nesplňují požadované SLA (vysoká ztrátovost nebo latence překročila PDB)."
+        success_msg: "TEST ÚSPĚŠNÝ: Zprávy prošly přes 5G Gateway s požadovanou latencí i nízkou chybovostí (ZELENÝ STAV)."

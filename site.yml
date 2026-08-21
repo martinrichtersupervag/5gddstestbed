@@ -1,0 +1,412 @@
+---
+# ==========================================================
+# 0. GLOBaLNi NASTAVENi SiTe vmbr20 NA VsECH UZLECH (Debian)
+# ==========================================================
+- name: 0. Globalni konfigurace rozhrani eth0 na vmbr20
+  hosts: all
+  become: true
+  tasks:
+    - name: Nastaveni staticke IP adresy na eth0
+      copy:
+        dest: /etc/network/interfaces.d/eth0.cfg
+        content: |
+          auto eth0
+          iface eth0 inet static
+              address {{ node_ip }}/24
+              gateway 192.168.20.1
+              dns-nameservers 1.1.1.1 8.8.8.8
+      notify: Restart networking
+
+    - name: Instalace zakladnich diagnostickych nastroju
+      apt:
+        name: [iproute2, iputils-ping, git, curl, gnupg, net-tools, procps]
+        state: present
+        update_cache: yes
+
+  handlers:
+    - name: Restart networking
+      systemd:
+        name: networking
+        state: restarted
+
+# ==========================================================
+# 1. NODE 1 - DDS ZaKLADNA (PUBLISHER)
+# ==========================================================
+- name: 1. Konfigurace DDS Zarizeni (Node 1)
+  hosts: dds_nodes
+  become: true
+  tasks:
+    - name: Instalace build zavislosti pro CycloneDDS
+      apt:
+        name: [build-essential, cmake, libcyclonedds-dev, python3-pip, python3-cyclonedds]
+        state: present
+
+    - name: Smerovani provozu na ROS2 uzel pres 5G Gateway (Node 3)
+      command: ip route replace 192.168.20.12/32 via 192.168.20.13 dev eth0
+      changed_when: false
+
+    - name: Klonovani repozitare DDS Base Vehicle
+      git:
+        repo: 'https://github.com/martinrichtersupervag/DDS_Base_Vehicle.git'
+        dest: /opt/DDS_Base_Vehicle
+        version: main
+        force: yes
+
+    - name: Konfigurace CycloneDDS XML pro Unicast spojeni
+      copy:
+        dest: /etc/cyclonedds.xml
+        content: |
+          <?xml version="1.0" encoding="UTF-8" ?>
+          <CycloneDDS xmlns="https://cdds.io/config">
+              <Domain id="any">
+                  <General>
+                      <NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>
+                      <AllowMulticast>false</AllowMulticast>
+                  </General>
+                  <Discovery>
+                      <Peers>
+                          <Peer address="192.168.20.12"/>
+                      </Peers>
+                  </Discovery>
+              </Domain>
+          </CycloneDDS>
+
+# ==========================================================
+# 2. NODE 2 - ROS2 + PX4 + GAZEBO DRON (SUBSCRIBER)
+# ==========================================================
+- name: 2. Konfigurace ROS2 / Gazebo Uzlu (Node 2)
+  hosts: ros2_nodes
+  become: true
+  tasks:
+    - name: Instalace prerekvizit pro repozitare a build
+      apt:
+        name: [curl, gnupg, lsb-release, software-properties-common, build-essential, cmake, git]
+        state: present
+        update_cache: yes
+
+    - name: Zjisteni systemove architektury
+      command: dpkg --print-architecture
+      register: deb_arch
+      changed_when: false
+
+    # --- 1. Repozitar ROS 2 Humble ---
+    - name: Stazeni oficialniho GPG klice pro ROS 2
+      get_url:
+        url: https://raw.githubusercontent.com/ros/rosdistro/master/ros.key
+        dest: /usr/share/keyrings/ros-archive-keyring.gpg
+        mode: '0644'
+
+    - name: Pridani ROS 2 Humble repozitare
+      apt_repository:
+        repo: "deb [arch={{ deb_arch.stdout }} signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu jammy main"
+        filename: ros2
+        state: present
+
+    # --- 2. Repozitar OSRF Gazebo ---
+    - name: Stazeni GPG klice pro OSRF Gazebo repozitar
+      get_url:
+        url: https://packages.osrfoundation.org/gazebo.key
+        dest: /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
+        mode: '0644'
+
+    - name: Pridani OSRF Gazebo repozitare
+      apt_repository:
+        repo: "deb [arch={{ deb_arch.stdout }} signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable jammy main"
+        filename: gazebo-stable
+        state: present
+        update_cache: yes
+
+    # --- 3. Instalace balicku ---
+    - name: Instalace ROS 2, Gazebo, CycloneDDS RMW a Prometheus exporteru
+      apt:
+        name:
+          - ros-humble-ros-base
+          - ros-humble-cyclonedds
+          - ros-humble-rmw-cyclonedds-cpp
+          - ros-humble-ros-gzhub
+          - gz-garden
+          - python3-colcon-common-extensions
+          - python3-rosdep
+          - python3-prometheus-client
+          - python3-pip
+          - libgflags-dev
+        state: present
+        update_cache: yes
+
+    - name: Smerovani provozu na DDS zakladnu pres 5G Gateway (Node 3)
+      command: ip route replace 192.168.20.11/32 via 192.168.20.13 dev eth0
+      changed_when: false
+
+    # --- 4. Klonovani repozitare workspace ---
+    - name: Klonovani repozitare mmWave ROS2 PX4 Gazebo
+      git:
+        repo: 'https://github.com/martinrichtersupervag/mmWave_ROS2_PX4_Gazebo.git'
+        dest: /opt/mmWave_ROS2_PX4_Gazebo
+        version: main
+        force: yes
+
+    # --- 5. Konfigurace CycloneDDS XML na Node 2 ---
+    - name: Konfigurace CycloneDDS XML pro ROS 2 uzel
+      copy:
+        dest: /etc/cyclonedds.xml
+        content: |
+          <?xml version="1.0" encoding="UTF-8" ?>
+          <CycloneDDS xmlns="https://cdds.io/config">
+              <Domain id="any">
+                  <General>
+                      <NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>
+                      <AllowMulticast>false</AllowMulticast>
+                  </General>
+                  <Discovery>
+                      <Peers>
+                          <Peer address="192.168.20.11"/>
+                      </Peers>
+                  </Discovery>
+              </Domain>
+          </CycloneDDS>
+
+    # --- 6. Inicializace rosdep a instalace zavislosti ---
+    - name: Inicializace rosdep (pokud jeste nebyla provedena)
+      command: rosdep init
+      register: rosdep_init_result
+      failed_when: false
+      changed_when: rosdep_init_result.rc == 0
+
+    - name: Aktualizace rosdep databaze
+      command: rosdep update --include-eol-distros
+      changed_when: false
+
+    - name: Instalace chybejicich zavislosti pro naklonovany workspace
+      shell: |
+        source /opt/ros/humble/setup.bash
+        rosdep install --from-paths /opt/mmWave_ROS2_PX4_Gazebo --ignore-src -r -y --rosdistro humble --os=ubuntu:jammy
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    # --- 7. Kompilace ROS 2 workspace (colcon build) ---
+    - name: Sestaveni workspace pomoci colcon build
+      shell: |
+        source /opt/ros/humble/setup.bash
+        cd /opt/mmWave_ROS2_PX4_Gazebo
+        colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    # --- 8. Nastaveni prostredi v ~/.bashrc (pro uzivatele root i pripadneho standardniho usera) ---
+    - name: Pridani ROS 2, workspace a CycloneDDS konfigurace do ~/.bashrc
+      blockinfile:
+        path: /root/.bashrc
+        create: yes
+        marker: "# {mark} ANSIBLE MANAGED BLOCK: ROS2 & 5G DDS ENVIRONMENT"
+        block: |
+          # 1. Zakladni ROS 2 a workspace setup
+          source /opt/ros/humble/setup.bash
+          if [ -f /opt/mmWave_ROS2_PX4_Gazebo/install/setup.bash ]; then
+            source /opt/mmWave_ROS2_PX4_Gazebo/install/setup.bash
+          fi
+
+          # 2. Vynuceni CycloneDDS RMW implementace a XML konfigurace
+          export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+          export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
+
+          # 3. Gazebo a DDS domena
+          export ROS_DOMAIN_ID=0
+          export GZ_VERSION=garden
+
+# ==========================================================
+# 3. NODE 3 - 5G GATEWAY (OPEN5GS + UERANSIM + TC NETEM)
+# ==========================================================
+- name: 3. Konfigurace 5G Gateway (Node 3)
+  hosts: gateway_nodes
+  become: true
+  tasks:
+    - name: Pridani Open5GS PPA repozitare
+      apt_repository:
+        repo: ppa:open5gs/latest
+        state: present
+
+    - name: Instalace Open5GS a nastroju pro kompilaci UERANSIM
+      apt:
+        name:
+          - open5gs
+          - iptables
+          - make
+          - g++
+          - cmake
+          - libsctp-dev
+          - lksctp-tools
+          - iproute2
+        state: present
+        update_cache: yes
+
+    - name: Klonovani UERANSIM ze zdrojovych kódu
+      git:
+        repo: 'https://github.com/aligungr/UERANSIM.git'
+        dest: /opt/ueransim
+        version: master
+
+    - name: Kompilace UERANSIM
+      shell: |
+        cd /opt/ueransim
+        cmake -Bbuild
+        cmake --build build -j$(nproc)
+      args:
+        creates: /opt/ueransim/build/nr-gnb
+
+    - name: Klonovani konfiguracniho repozitare 5G Gateway
+      git:
+        repo: 'https://github.com/martinrichtersupervag/5G_Core_RAN_Gateway.git'
+        dest: /opt/5G_Core_RAN_Gateway
+        version: main
+        force: yes
+
+    - name: Povoleni IP Forwardingu v jadre (trvale v sysctl.conf)
+      sysctl:
+        name: net.ipv4.ip_forward
+        value: '1'
+        sysctl_set: yes
+        state: present
+        reload: yes
+
+    - name: Vytvoreni adresarove struktury pro Open5GS a UERANSIM konfigurace
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - /etc/open5gs
+        - /etc/5g_gateway/ueransim
+
+    # --- NASAZENi YML KONFIGURACi Z REPOZITarE ---
+
+    - name: Nasazeni konfigurace open5gs/smf.yaml
+      copy:
+        src: /opt/5G_Core_RAN_Gateway/open5gs/smf.yaml
+        dest: /etc/open5gs/smf.yaml
+        remote_src: yes
+        mode: '0644'
+      notify: Restart Open5GS Core
+
+    - name: Nasazeni konfigurace open5gs/upf.yaml
+      copy:
+        src: /opt/5G_Core_RAN_Gateway/open5gs/upf.yaml
+        dest: /etc/open5gs/upf.yaml
+        remote_src: yes
+        mode: '0644'
+      notify: Restart Open5GS Core
+
+    - name: Nasazeni konfigurace ueransim/gnb.yaml
+      copy:
+        src: /opt/5G_Core_RAN_Gateway/ueransim/gnb.yaml
+        dest: /etc/5g_gateway/ueransim/gnb.yaml
+        remote_src: yes
+        mode: '0644'
+
+    - name: Nasazeni konfigurace ueransim/ue.yaml
+      copy:
+        src: /opt/5G_Core_RAN_Gateway/ueransim/ue.yaml
+        dest: /etc/5g_gateway/ueransim/ue.yaml
+        remote_src: yes
+        mode: '0644'
+
+    # --- SPUsTeNi SHELL SKRIPTu ---
+
+    - name: Spusteni 5G Gateway Routing skriptu (routing/setup_gateway.sh)
+      shell: |
+        chmod +x /opt/5G_Core_RAN_Gateway/routing/setup_gateway.sh
+        /opt/5G_Core_RAN_Gateway/routing/setup_gateway.sh
+      changed_when: false
+
+    - name: Spusteni 5G Stacku a pripojeni UE (scripts/start_5g_stack.sh)
+      shell: |
+        chmod +x /opt/5G_Core_RAN_Gateway/scripts/start_5g_stack.sh
+        /opt/5G_Core_RAN_Gateway/scripts/start_5g_stack.sh
+      changed_when: false
+
+    - name: Aplikace QoS politik a Traffic Control (qos_profiles/apply_qos_policy.sh)
+      shell: |
+        chmod +x /opt/5G_Core_RAN_Gateway/qos_profiles/apply_qos_policy.sh
+        /opt/5G_Core_RAN_Gateway/qos_profiles/apply_qos_policy.sh eth0
+      changed_when: false
+
+  handlers:
+    - name: Restart Open5GS Core
+      systemd:
+        name: "{{ item }}"
+        state: restarted
+      loop:
+        - open5gs-smfd
+        - open5gs-upfd
+        - open5gs-amfd
+        - open5gs-nrfd
+
+# ==========================================================
+# 4. NODE 4 - MONITORING & ALARMY (PROMETHEUS + GRAFANA)
+# ==========================================================
+- name: 4. Konfigurace Monitoring Node (Node 4)
+  hosts: monitoring_nodes
+  become: true
+  tasks:
+    - name: Instalace Prometheus a Grafana
+      apt:
+        name: [prometheus, grafana]
+        state: present
+        update_cache: yes
+
+    - name: Konfigurace Prometheus scraperu pro ROS2 uzel (Node 2)
+      copy:
+        dest: /etc/prometheus/prometheus.yml
+        content: |
+          global:
+            scrape_interval: 500ms
+          scrape_configs:
+            - job_name: 'ros2_evaluator_metrics'
+              static_configs:
+                - targets: ['192.168.20.12:9100']
+      notify: Restart prometheus
+
+    - name: Vytvoreni adresare pro automaticke dashboardy v Grafane
+      file:
+        path: /etc/grafana/provisioning/dashboards
+        state: directory
+        mode: '0755'
+
+    - name: Konfigurace provisioning provideru v Grafane
+      copy:
+        dest: /etc/grafana/provisioning/dashboards/default.yaml
+        content: |
+          apiVersion: 1
+          providers:
+            - name: 'default'
+              orgId: 1
+              folder: ''
+              type: file
+              disableDeletion: false
+              updateIntervalSeconds: 5
+              options:
+                path: /var/lib/grafana/dashboards
+
+    - name: Vytvoreni slozky pro JSON definice dashboardu
+      file:
+        path: /var/lib/grafana/dashboards
+        state: directory
+        mode: '0755'
+
+    - name: Nasazeni vyhodnocovaciho semaforu (Status Panel)
+      copy:
+        src: files/grafana_status_dashboard.json
+        dest: /var/lib/grafana/dashboards/dds_status.json
+      notify: Restart grafana
+
+  handlers:
+    - name: Restart prometheus
+      systemd:
+        name: prometheus
+        state: restarted
+
+    - name: Restart grafana
+      systemd:
+        name: grafana-server
+        state: restarted
