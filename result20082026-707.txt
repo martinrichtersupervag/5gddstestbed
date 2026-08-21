@@ -1,55 +1,15 @@
-root@hermes2:~/5g-dds-sim# ansible-playbook -i inventory.ini site.yml
+[ERROR]: Task failed: Module failed: Failed to update apt cache after 5 retries: W:Updating from such a repository can't be done securely, and is therefore disabled by default., W:See apt-secure(8) manpage for repository creation and user configuration details., W:GPG error: http://packages.ros.org/ros2/ubuntu jammy InRelease: The following signatures couldn't be verified because the public key is not available: NO_PUBKEY F42ED6FBAB17C654, E:The repository 'http://packages.ros.org/ros2/ubuntu jammy InRelease' is not signed.
+Origin: /root/5gddstestbed/site.yml:104:7
 
-PLAY [0. Globalni konfigurace rozhrani eth0 na vmbr20] ********************************************************************************************************************************
+102         update_cache: yes
+103
+104     - name: Pridani ROS 2 Humble repozitare
+          ^ column 7
 
-TASK [Gathering Facts] ****************************************************************************************************************************************************************
-[WARNING]: Host 'monitor-node' is using the discovered Python interpreter at '/usr/bin/python3.11', but future installation of another Python interpreter could cause a different interpreter to be discovered. See https://docs.ansible.com/ansible-core/2.19/reference_appendices/interpreter_discovery.html for more information.
-ok: [monitor-node]
-[WARNING]: Host 'gateway-node' is using the discovered Python interpreter at '/usr/bin/python3.11', but future installation of another Python interpreter could cause a different interpreter to be discovered. See https://docs.ansible.com/ansible-core/2.19/reference_appendices/interpreter_discovery.html for more information.
-ok: [gateway-node]
-[WARNING]: Host 'ros2-node' is using the discovered Python interpreter at '/usr/bin/python3.11', but future installation of another Python interpreter could cause a different interpreter to be discovered. See https://docs.ansible.com/ansible-core/2.19/reference_appendices/interpreter_discovery.html for more information.
-ok: [ros2-node]
-[WARNING]: Host 'dds-node' is using the discovered Python interpreter at '/usr/bin/python3.11', but future installation of another Python interpreter could cause a different interpreter to be discovered. See https://docs.ansible.com/ansible-core/2.19/reference_appendices/interpreter_discovery.html for more information.
-ok: [dds-node]
-
-TASK [Nastaveni staticke IP adresy na eth0] *******************************************************************************************************************************************
-changed: [dds-node]
-changed: [ros2-node]
-changed: [gateway-node]
-changed: [monitor-node]
-
-TASK [Instalace zakladnich diagnostickych nastroju] ***********************************************************************************************************************************
-[WARNING]: Failed to update cache after 1 retries due to , retrying
-[WARNING]: Sleeping for 1 seconds, before attempting to refresh the cache again
-[WARNING]: Failed to update cache after 2 retries due to , retrying
-[WARNING]: Sleeping for 2 seconds, before attempting to refresh the cache again
-[WARNING]: Failed to update cache after 3 retries due to , retrying
-[WARNING]: Sleeping for 4 seconds, before attempting to refresh the cache again
-[WARNING]: Failed to update cache after 4 retries due to , retrying
-[WARNING]: Sleeping for 8 seconds, before attempting to refresh the cache again
-[WARNING]: Failed to update cache after 5 retries due to , retrying
-[WARNING]: Sleeping for 12 seconds, before attempting to refresh the cache again
-[ERROR]: Task failed: Module failed: Failed to update apt cache after 5 retries: 
-Origin: /root/5g-dds-sim/site.yml:20:7
-
-18       notify: Restart networking
-19
-20     - name: Instalace zakladnich diagnostickych nastroju
-         ^ column 7
-
-fatal: [gateway-node]: FAILED! => {"changed": false, "msg": "Failed to update apt cache after 5 retries: "}
-fatal: [monitor-node]: FAILED! => {"changed": false, "msg": "Failed to update apt cache after 5 retries: "}
-fatal: [ros2-node]: FAILED! => {"changed": false, "msg": "Failed to update apt cache after 5 retries: "}
-[WARNING]: Sleeping for 3 seconds, before attempting to refresh the cache again
-[WARNING]: Sleeping for 5 seconds, before attempting to refresh the cache again
-[WARNING]: Sleeping for 9 seconds, before attempting to refresh the cache again
-[WARNING]: Sleeping for 13 seconds, before attempting to refresh the cache again
-fatal: [dds-node]: FAILED! => {"changed": false, "msg": "Failed to update apt cache after 5 retries: "}
+fatal: [ros2-node]: FAILED! => {"changed": false, "msg": "Failed to update apt cache after 5 retries: W:Updating from such a repository can't be done securely, and is therefore disabled by default., W:See apt-secure(8) manpage for repository creation and user configuration details., W:GPG error: http://packages.ros.org/ros2/ubuntu jammy InRelease: The following signatures couldn't be verified because the public key is not available: NO_PUBKEY F42ED6FBAB17C654, E:The repository 'http://packages.ros.org/ros2/ubuntu jammy InRelease' is not signed."}
 
 PLAY RECAP ****************************************************************************************************************************************************************************
-dds-node                   : ok=2    changed=1    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
-gateway-node               : ok=2    changed=1    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
-monitor-node               : ok=2    changed=1    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
-ros2-node                  : ok=2    changed=1    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
-
-root@hermes2:~/5g-dds-sim# 
+dds-node                   : ok=8    changed=5    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+gateway-node               : ok=4    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+monitor-node               : ok=4    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+ros2-node                  : ok=11   changed=6    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
