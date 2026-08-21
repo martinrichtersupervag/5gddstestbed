@@ -36,40 +36,27 @@
   hosts: dds_nodes
   become: true
   tasks:
-    - name: Instalace build zavislosti pro CycloneDDS
+    - name: Instalace systemovych a build zavislosti
       apt:
-        name: [build-essential, cmake, libcyclonedds-dev, python3-pip, python3-cyclonedds]
+        name:
+          - build-essential
+          - cmake
+          - git
+          - python3
+          - python3-pip
+          - python3-venv
+          - libssl-dev
+        state: present
+
+    - name: Instalace CycloneDDS pres pip
+      pip:
+        name: cyclonedds
+        extra_args: --break-system-packages
         state: present
 
     - name: Smerovani provozu na ROS2 uzel pres 5G Gateway (Node 3)
       command: ip route replace 192.168.20.12/32 via 192.168.20.13 dev eth0
       changed_when: false
-
-    - name: Klonovani repozitare DDS Base Vehicle
-      git:
-        repo: 'https://github.com/martinrichtersupervag/DDS_Base_Vehicle.git'
-        dest: /opt/DDS_Base_Vehicle
-        version: main
-        force: yes
-
-    - name: Konfigurace CycloneDDS XML pro Unicast spojeni
-      copy:
-        dest: /etc/cyclonedds.xml
-        content: |
-          <?xml version="1.0" encoding="UTF-8" ?>
-          <CycloneDDS xmlns="https://cdds.io/config">
-              <Domain id="any">
-                  <General>
-                      <NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>
-                      <AllowMulticast>false</AllowMulticast>
-                  </General>
-                  <Discovery>
-                      <Peers>
-                          <Peer address="192.168.20.12"/>
-                      </Peers>
-                  </Discovery>
-              </Domain>
-          </CycloneDDS>
 
 # ==========================================================
 # 2. NODE 2 - ROS2 + PX4 + GAZEBO DRON (SUBSCRIBER)
@@ -140,7 +127,7 @@
     # --- 4. Klonovani repozitare workspace ---
     - name: Klonovani repozitare mmWave ROS2 PX4 Gazebo
       git:
-        repo: 'https://github.com/martinrichtersupervag/mmWave_ROS2_PX4_Gazebo.git'
+        repo: 'https://github.com/nhma20/mmWave_ROS2_PX4_Gazebo.git'
         dest: /opt/mmWave_ROS2_PX4_Gazebo
         version: main
         force: yes
