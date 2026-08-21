@@ -1,8 +1,10 @@
+cat << 'EOF' > /root/create_cluster.sh
 #!/bin/bash
 set -ex
 
 TEMPLATE="local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst"
-SSH_KEY="/root/.ssh/id_ed25519.pub"
+SSH_KEY_PUB="/root/.ssh/id_ed25519.pub"
+SSH_KEY_PRIV="/root/.ssh/id_ed25519"
 ROOT_PASS="PavlinaRackova"
 STORAGE="local-lvm"
 
@@ -10,7 +12,7 @@ STORAGE="local-lvm"
 sysctl -w net.ipv4.ip_forward=1
 echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-ipforward.conf
 
-# 2. Kontrola a vytvoreni siťoveho rozhrani vmbr20 (pokud neexistuje)
+# 2. Kontrola a vytvoreni sitoveho rozhrani vmbr20 (pokud neexistuje)
 if ! ip link show vmbr20 >/dev/null 2>&1; then
   echo "[+] Konfiguruji a zapinam rozhrani vmbr20..."
   ip link add name vmbr20 type bridge || true
@@ -18,29 +20,35 @@ if ! ip link show vmbr20 >/dev/null 2>&1; then
   ip link set dev vmbr20 up
 fi
 
-# 3. Nastaveni NAT (maskarady) a firewallových pravidel pro pristup k internetu
+# 3. Nastaveni NAT (maskarady) a firewallovych pravidel pro pristup k internetu
 iptables -t nat -C POSTROUTING -s 192.168.20.0/24 -o vmbr0 -j MASQUERADE 2>/dev/null || \
   iptables -t nat -A POSTROUTING -s 192.168.20.0/24 -o vmbr0 -j MASQUERADE
 
 iptables -C FORWARD -i vmbr20 -j ACCEPT 2>/dev/null || \
   iptables -A FORWARD -i vmbr20 -j ACCEPT
 
-iptables -C FORWARD -o vmbr20 -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
+iptables -C FORWARD -o vmbr20 -m state --state RELATED,ESTABLISHED 2>/dev/null || \
   iptables -A FORWARD -o vmbr20 -m state --state RELATED,ESTABLISHED -j ACCEPT
 
 # 4. Vygenerovani SSH klice, pokud jeste neexistuje
-if [ ! -f "$SSH_KEY" ]; then
-  ssh-keygen -t ed25519 -N "" -f /root/.ssh/id_ed25519
+if [ ! -f "$SSH_KEY_PUB" ]; then
+  ssh-keygen -t ed25519 -N "" -f "$SSH_KEY_PRIV"
 fi
 
-# 5. Vytvoreni kontejneru
+# 5. Aktivace SSH Agenta na Proxmox hostiteli a pridani klice
+if [ -z "$SSH_AUTH_SOCK" ]; then
+  eval "$(ssh-agent -s)"
+fi
+ssh-add -l | grep -q "$(ssh-keygen -lf "$SSH_KEY_PRIV" | awk '{print $2}')" || ssh-add "$SSH_KEY_PRIV"
+
+# 6. Vytvoreni kontejneru
 echo "[+] Vytvarim CT 201 (DDS Node)..."
 pct create 201 $TEMPLATE \
   --hostname dds-node \
   --password "$ROOT_PASS" \
   --net0 name=eth0,bridge=vmbr20,ip=192.168.20.11/24,gw=192.168.20.1 \
   --nameserver "1.1.1.1 8.8.8.8" \
-  --ssh-public-keys $SSH_KEY \
+  --ssh-public-keys $SSH_KEY_PUB \
   --rootfs ${STORAGE}:20 \
   --memory 1024 --swap 1024 --cores 2 --features nesting=1 --unprivileged 0
 
@@ -50,7 +58,7 @@ pct create 202 $TEMPLATE \
   --password "$ROOT_PASS" \
   --net0 name=eth0,bridge=vmbr20,ip=192.168.20.12/24,gw=192.168.20.1 \
   --nameserver "1.1.1.1 8.8.8.8" \
-  --ssh-public-keys $SSH_KEY \
+  --ssh-public-keys $SSH_KEY_PUB \
   --rootfs ${STORAGE}:50 \
   --memory 3072 --swap 2048 --cores 4 --features nesting=1 --unprivileged 0
 
@@ -60,7 +68,7 @@ pct create 203 $TEMPLATE \
   --password "$ROOT_PASS" \
   --net0 name=eth0,bridge=vmbr20,ip=192.168.20.13/24,gw=192.168.20.1 \
   --nameserver "1.1.1.1 8.8.8.8" \
-  --ssh-public-keys $SSH_KEY \
+  --ssh-public-keys $SSH_KEY_PUB \
   --rootfs ${STORAGE}:30 \
   --memory 1536 --swap 1024 --cores 2 --features nesting=1 --unprivileged 0
 
@@ -70,17 +78,40 @@ pct create 204 $TEMPLATE \
   --password "$ROOT_PASS" \
   --net0 name=eth0,bridge=vmbr20,ip=192.168.20.14/24,gw=192.168.20.1 \
   --nameserver "1.1.1.1 8.8.8.8" \
-  --ssh-public-keys $SSH_KEY \
+  --ssh-public-keys $SSH_KEY_PUB \
   --rootfs ${STORAGE}:20 \
   --memory 1024 --swap 1024 --cores 1 --features nesting=1 --unprivileged 0
 
-# 6. Spusteni kontejneru
+# 7. Spusteni kontejneru a predkonfigurace GitHub known_hosts
 echo "[+] Spoustim vsechny kontejnery..."
 for ID in 201 202 203 204; do
   pct start $ID
+  # Predvyplneni otisku GitHubu do kontejneru pro klonovani
+  pct exec $ID -- mkdir -p -m 0700 /root/.ssh
+  pct exec $ID -- bash -c "ssh-keyscan -H github.com >> /root/.ssh/known_hosts 2>/dev/null" || true
 done
 
-echo "[+] Hotovo! Vsechny kontejnery 201–204 jsou vytvoreny, propojeny a maji pristup k internetu."
+# 8. Aktualizace inventory.ini s ForwardAgent=yes pro Ansible
+cat << 'INVENTORY' > /root/5g-dds-sim/inventory.ini
+[all:vars]
+ansible_user=root
+ansible_ssh_common_args='-o StrictHostKeyChecking=no -o ForwardAgent=yes'
+
+[dds_nodes]
+dds-node      ansible_host=192.168.20.11 node_ip=192.168.20.11
+
+[ros2_nodes]
+ros2-node     ansible_host=192.168.20.12 node_ip=192.168.20.12
+
+[gateway_nodes]
+gateway-node  ansible_host=192.168.20.13 node_ip=192.168.20.13
+
+[monitoring_nodes]
+monitor-node  ansible_host=192.168.20.14 node_ip=192.168.20.14
+INVENTORY
+
+echo "[+] Hotovo! Kontejnery 201–204 bezi a SSH Agent Forwarding pro Ansible je pripraven."
 EOF
 
 chmod +x /root/create_cluster.sh
+```[cite: 2]
