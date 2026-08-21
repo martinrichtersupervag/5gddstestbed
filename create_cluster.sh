@@ -1,4 +1,3 @@
-cat << 'EOF' > /root/create_cluster.sh
 #!/bin/bash
 set -ex
 
@@ -92,7 +91,7 @@ for ID in 201 202 203 204; do
 done
 
 # 8. Aktualizace inventory.ini s ForwardAgent=yes pro Ansible
-cat << 'INVENTORY' > /root/5g-dds-sim/inventory.ini
+cat << 'INVENTORY' > /root/5gddstestbed/inventory.ini
 [all:vars]
 ansible_user=root
 ansible_ssh_common_args='-o StrictHostKeyChecking=no -o ForwardAgent=yes'
@@ -111,7 +110,3 @@ monitor-node  ansible_host=192.168.20.14 node_ip=192.168.20.14
 INVENTORY
 
 echo "[+] Hotovo! Kontejnery 201–204 bezi a SSH Agent Forwarding pro Ansible je pripraven."
-EOF
-
-chmod +x /root/create_cluster.sh
-```[cite: 2]
