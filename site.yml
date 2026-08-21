@@ -71,55 +71,52 @@
         state: present
         update_cache: yes
 
-    - name: Zjisteni systemove architektury
-      command: dpkg --print-architecture
-      register: deb_arch
-      changed_when: false
-
-    # --- 1. Repozitar ROS 2 Humble ---
     - name: Zajisteni existence slozky pro keyrings
       file:
-        path: /etc/apt/keyrings
+        path: /usr/share/keyrings
         state: directory
         mode: '0755'
 
-    - name: Stazeni a de-armour GPG klice pro Gazebo
-      shell: |
-        curl -sSL https://packages.osrfoundation.org/gazebo.key | gpg --dearmor --yes -o /etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg
-      args:
-        creates: /etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg
-
-    - name: Nastaveni spravnych prav pro keyring Gazebo
+    - name: Odstraneni starych a konfliktnich konfiguraci repozitaru
       file:
-        path: /etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/apt/sources.list.d/ros2.list
+        - /etc/apt/sources.list.d/gazebo-stable.list
+        - /etc/apt/sources.list.d/gazebo.list
+        - /etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg
+        - /etc/apt/keyrings/ros-archive-keyring.gpg
+
+    # --- 1. Repozitar ROS 2 Humble ---
+    - name: Stazeni a de-armour GPG klice pro ROS 2
+      shell: |
+        curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key | gpg --dearmor --yes -o /usr/share/keyrings/ros-archive-keyring.gpg
+        chmod 644 /usr/share/keyrings/ros-archive-keyring.gpg
+      args:
+        creates: /usr/share/keyrings/ros-archive-keyring.gpg
+
+    - name: Pridani cisteho ROS 2 Humble repozitare
+      copy:
+        dest: /etc/apt/sources.list.d/ros2.list
+        content: |
+          deb [arch=amd64 signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu jammy main
         mode: '0644'
-
-    - name: Pridani OSRF Gazebo repozitare
-      apt_repository:
-        repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable jammy main"
-        state: present
-        filename: gazebo-stable
-        update_cache: yes
-
-    - name: Pridani ROS 2 Humble repozitare
-      apt_repository:
-        repo: "deb [arch={{ deb_arch.stdout }} signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu jammy main"
-        filename: ros2
-        state: present
 
     # --- 2. Repozitar OSRF Gazebo ---
-    - name: Stazeni GPG klice pro OSRF Gazebo repozitar
-      get_url:
-        url: https://packages.osrfoundation.org/gazebo.key
-        dest: /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
-        mode: '0644'
+    - name: Stazeni a de-armour GPG klice pro Gazebo
+      shell: |
+        curl -sSL https://packages.osrfoundation.org/gazebo.key | gpg --dearmor --yes -o /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
+        chmod 644 /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
+      args:
+        creates: /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
 
-    - name: Pridani OSRF Gazebo repozitare
-      apt_repository:
-        repo: "deb [arch={{ deb_arch.stdout }} signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable jammy main"
-        filename: gazebo-stable
-        state: present
-        update_cache: yes
+    - name: Pridani cisteho OSRF Gazebo repozitare
+      copy:
+        dest: /etc/apt/sources.list.d/gazebo-stable.list
+        content: |
+          deb [arch=amd64 signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable jammy main
+        mode: '0644'
 
     # --- 3. Instalace balicku ---
     - name: Instalace ROS 2, Gazebo, CycloneDDS RMW a Prometheus exporteru
@@ -199,7 +196,7 @@
         executable: /bin/bash
       changed_when: false
 
-    # --- 8. Nastaveni prostredi v ~/.bashrc (pro uzivatele root i pripadneho standardniho usera) ---
+    # --- 8. Nastaveni prostredi v ~/.bashrc ---
     - name: Pridani ROS 2, workspace a CycloneDDS konfigurace do ~/.bashrc
       blockinfile:
         path: /root/.bashrc
@@ -246,7 +243,7 @@
         state: present
         update_cache: yes
 
-    - name: Klonovani UERANSIM ze zdrojovych kódu
+    - name: Klonovani UERANSIM ze zdrojovych kodu
       git:
         repo: 'https://github.com/aligungr/UERANSIM.git'
         dest: /opt/ueransim
@@ -415,3 +412,4 @@
       systemd:
         name: grafana-server
         state: restarted
+```[cite: 4]
