@@ -77,11 +77,18 @@
       changed_when: false
 
     # --- 1. Repozitar ROS 2 Humble ---
-    - name: Stazeni oficialniho GPG klice pro ROS 2
+    - name: Stazeni oficialniho GPG klice pro OSRF Gazebo
       get_url:
-        url: https://raw.githubusercontent.com/ros/rosdistro/master/ros.key
-        dest: /usr/share/keyrings/ros-archive-keyring.gpg
+        url: https://packages.osrfoundation.org/gazebo.key
+        dest: /etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg
         mode: '0644'
+
+    - name: Pridani OSRF Gazebo repozitare se signed-by
+      apt_repository:
+        repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable jammy main"
+        state: present
+        filename: gazebo-stable
+        update_cache: yes
 
     - name: Pridani ROS 2 Humble repozitare
       apt_repository:
