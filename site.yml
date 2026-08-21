@@ -77,13 +77,24 @@
       changed_when: false
 
     # --- 1. Repozitar ROS 2 Humble ---
-    - name: Stazeni oficialniho GPG klice pro OSRF Gazebo
-      get_url:
-        url: https://packages.osrfoundation.org/gazebo.key
-        dest: /etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg
+    - name: Zajisteni existence slozky pro keyrings
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Stazeni a de-armour GPG klice pro Gazebo
+      shell: |
+        curl -sSL https://packages.osrfoundation.org/gazebo.key | gpg --dearmor --yes -o /etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg
+      args:
+        creates: /etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg
+
+    - name: Nastaveni spravnych prav pro keyring Gazebo
+      file:
+        path: /etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg
         mode: '0644'
 
-    - name: Pridani OSRF Gazebo repozitare se signed-by
+    - name: Pridani OSRF Gazebo repozitare
       apt_repository:
         repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable jammy main"
         state: present
