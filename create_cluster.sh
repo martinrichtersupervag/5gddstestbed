@@ -1,7 +1,8 @@
 #!/bin/bash
 set -ex
 
-TEMPLATE="local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst"
+TEMPLATE_UBUNTU="local:vztmpl/ubuntu-22.04-standard_22.04-1_amd64.tar.zst"
+TEMPLATE_DEBIAN="local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst"
 SSH_KEY_PUB="/root/.ssh/id_ed25519.pub"
 SSH_KEY_PRIV="/root/.ssh/id_ed25519"
 ROOT_PASS="PavlinaRackova"
@@ -42,7 +43,7 @@ ssh-add -l | grep -q "$(ssh-keygen -lf "$SSH_KEY_PRIV" | awk '{print $2}')" || s
 
 # 6. Vytvoreni kontejneru
 echo "[+] Vytvarim CT 201 (DDS Node)..."
-pct create 201 $TEMPLATE \
+pct create 201 $TEMPLATE_DEBIAN \
   --hostname dds-node \
   --password "$ROOT_PASS" \
   --net0 name=eth0,bridge=vmbr20,ip=192.168.20.11/24,gw=192.168.20.1 \
@@ -52,7 +53,7 @@ pct create 201 $TEMPLATE \
   --memory 1024 --swap 1024 --cores 2 --features nesting=1 --unprivileged 0
 
 echo "[+] Vytvarim CT 202 (ROS2 / Gazebo Node)..."
-pct create 202 $TEMPLATE \
+pct create 202 $TEMPLATE_UBUNTU \
   --hostname ros2-node \
   --password "$ROOT_PASS" \
   --net0 name=eth0,bridge=vmbr20,ip=192.168.20.12/24,gw=192.168.20.1 \
@@ -62,7 +63,7 @@ pct create 202 $TEMPLATE \
   --memory 3072 --swap 2048 --cores 4 --features nesting=1 --unprivileged 0
 
 echo "[+] Vytvarim CT 203 (5G Gateway Node)..."
-pct create 203 $TEMPLATE \
+pct create 203 $TEMPLATE_UBUNTU \
   --hostname gateway-node \
   --password "$ROOT_PASS" \
   --net0 name=eth0,bridge=vmbr20,ip=192.168.20.13/24,gw=192.168.20.1 \
@@ -72,7 +73,7 @@ pct create 203 $TEMPLATE \
   --memory 1536 --swap 1024 --cores 2 --features nesting=1 --unprivileged 0
 
 echo "[+] Vytvarim CT 204 (Monitoring Node)..."
-pct create 204 $TEMPLATE \
+pct create 204 $TEMPLATE_DEBIAN \
   --hostname monitor-node \
   --password "$ROOT_PASS" \
   --net0 name=eth0,bridge=vmbr20,ip=192.168.20.14/24,gw=192.168.20.1 \

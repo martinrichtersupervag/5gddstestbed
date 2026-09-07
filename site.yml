@@ -6,7 +6,8 @@
   hosts: all
   become: true
   tasks:
-    - name: Nastaveni staticke IP adresy na eth0
+    # Konfigurace pro Debian (Node 201, 204)
+    - name: Nastaveni staticke IP pro Debian (/etc/network/interfaces.d)
       copy:
         dest: /etc/network/interfaces.d/eth0.cfg
         content: |
@@ -15,7 +16,27 @@
               address {{ node_ip }}/24
               gateway 192.168.20.1
               dns-nameservers 1.1.1.1 8.8.8.8
-      notify: Restart networking
+      when: ansible_distribution == 'Debian'
+
+    # Konfigurace pro Ubuntu (Node 202, 203)
+    - name: Nastaveni staticke IP pro Ubuntu (Netplan)
+      copy:
+        dest: /etc/netplan/01-netcfg.yaml
+        content: |
+          network:
+            version: 2
+            renderer: networkd
+            ethernets:
+              eth0:
+                dhcp4: no
+                addresses:
+                  - {{ node_ip }}/24
+                routes:
+                  - to: default
+                    via: 192.168.20.1
+                nameservers:
+                  addresses: [1.1.1.1, 8.8.8.8]
+      when: ansible_distribution == 'Ubuntu'
 
     - name: Instalace zakladnich diagnostickych nastroju
       apt:
@@ -125,7 +146,7 @@
           - ros-humble-ros-base
           - ros-humble-cyclonedds
           - ros-humble-rmw-cyclonedds-cpp
-          - ros-humble-ros-gzhub
+          - ros-humble-ros-gz
           - gz-garden
           - python3-colcon-common-extensions
           - python3-rosdep
