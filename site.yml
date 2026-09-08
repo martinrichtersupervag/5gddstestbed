@@ -1,12 +1,8 @@
 ---
-# ==========================================================
-# 0. GLOBaLNi NASTAVENi SiTe vmbr20 NA VsECH UZLECH (Debian)
-# ==========================================================
 - name: 0. Globalni konfigurace rozhrani eth0 na vmbr20
   hosts: all
   become: true
   tasks:
-    # Konfigurace pro Debian (Node 201, 204)
     - name: Nastaveni staticke IP pro Debian (/etc/network/interfaces.d)
       copy:
         dest: /etc/network/interfaces.d/eth0.cfg
@@ -16,9 +12,8 @@
               address {{ node_ip }}/24
               gateway 192.168.20.1
               dns-nameservers 1.1.1.1 8.8.8.8
-      when: ansible_distribution == 'Debian'
+      when: ansible_distribution == "Debian"
 
-    # Konfigurace pro Ubuntu (Node 202, 203)
     - name: Nastaveni staticke IP pro Ubuntu (Netplan)
       copy:
         dest: /etc/netplan/01-netcfg.yaml
@@ -36,7 +31,7 @@
                     via: 192.168.20.1
                 nameservers:
                   addresses: [1.1.1.1, 8.8.8.8]
-      when: ansible_distribution == 'Ubuntu'
+      when: ansible_distribution == "Ubuntu"
 
     - name: Instalace zakladnich diagnostickych nastroju
       apt:
@@ -50,9 +45,6 @@
         name: networking
         state: restarted
 
-# ==========================================================
-# 1. NODE 1 - DDS ZaKLADNA (PUBLISHER)
-# ==========================================================
 - name: 1. Konfigurace DDS Zarizeni (Node 1)
   hosts: dds_nodes
   become: true
@@ -79,9 +71,6 @@
       command: ip route replace 192.168.20.12/32 via 192.168.20.13 dev eth0
       changed_when: false
 
-# ==========================================================
-# 2. NODE 2 - ROS2 + PX4 + GAZEBO DRON (SUBSCRIBER)
-# ==========================================================
 - name: 2. Konfigurace ROS2 / Gazebo Uzlu (Node 2)
   hosts: ros2_nodes
   become: true
@@ -96,7 +85,7 @@
       file:
         path: /usr/share/keyrings
         state: directory
-        mode: '0755'
+        mode: "0755"
 
     - name: Odstraneni starych a konfliktnich konfiguraci repozitaru
       file:
@@ -109,7 +98,6 @@
         - /etc/apt/keyrings/pkgs-osrf-archive-keyring.gpg
         - /etc/apt/keyrings/ros-archive-keyring.gpg
 
-    # --- 1. Repozitar ROS 2 Humble ---
     - name: Stazeni a de-armour GPG klice pro ROS 2
       shell: |
         curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key | gpg --dearmor --yes -o /usr/share/keyrings/ros-archive-keyring.gpg
@@ -122,9 +110,8 @@
         dest: /etc/apt/sources.list.d/ros2.list
         content: |
           deb [arch=amd64 signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu jammy main
-        mode: '0644'
+        mode: "0644"
 
-    # --- 2. Repozitar OSRF Gazebo ---
     - name: Stazeni a de-armour GPG klice pro Gazebo
       shell: |
         curl -sSL https://packages.osrfoundation.org/gazebo.key | gpg --dearmor --yes -o /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
@@ -137,15 +124,21 @@
         dest: /etc/apt/sources.list.d/gazebo-stable.list
         content: |
           deb [arch=amd64 signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable jammy main
-        mode: '0644'
+        mode: "0644"
 
-    # --- 3. Instalace balicku ---
-    - name: Instalace ROS 2, Gazebo, CycloneDDS RMW a Prometheus exporteru
+    - name: Instalace ROS 2, Gazebo, CycloneDDS RMW a vsech zavislosti zprav
       apt:
         name:
           - ros-humble-ros-base
           - ros-humble-cyclonedds
           - ros-humble-rmw-cyclonedds-cpp
+          - ros-humble-fastrtps
+          - ros-humble-fastrtps-cmake-module
+          - ros-humble-rmw-fastrtps-cpp
+          - ros-humble-sensor-msgs
+          - ros-humble-geometry-msgs
+          - ros-humble-nav-msgs
+          - libfastrtps-dev
           - ros-humble-ros-gz
           - gz-garden
           - python3-colcon-common-extensions
@@ -160,15 +153,6 @@
       command: ip route replace 192.168.20.11/32 via 192.168.20.13 dev eth0
       changed_when: false
 
-    # --- 4. Klonovani repozitare workspace ---
-    - name: Klonovani repozitare mmWave ROS2 PX4 Gazebo
-      git:
-        repo: 'https://github.com/nhma20/mmWave_ROS2_PX4_Gazebo.git'
-        dest: /opt/mmWave_ROS2_PX4_Gazebo
-        version: main
-        force: yes
-
-    # --- 5. Konfigurace CycloneDDS XML na Node 2 ---
     - name: Konfigurace CycloneDDS XML pro ROS 2 uzel
       copy:
         dest: /etc/cyclonedds.xml
@@ -188,59 +172,150 @@
               </Domain>
           </CycloneDDS>
 
-    # --- 6. Inicializace rosdep a instalace zavislosti ---
-    - name: Inicializace rosdep (pokud jeste nebyla provedena)
-      command: rosdep init
-      register: rosdep_init_result
-      failed_when: false
-      changed_when: rosdep_init_result.rc == 0
+    - name: Vytvoreni adresare pro ROS 2 workspace
+      file:
+        path: /opt/ros2_ws/src
+        state: directory
+        mode: "0755"
 
-    - name: Aktualizace rosdep databaze
-      command: rosdep update --include-eol-distros
-      changed_when: false
+    - name: Klonovani px4_msgs kompatibilni vetve (release/1.13 pro Timesync.msg)
+      git:
+        repo: "https://github.com/PX4/px4_msgs.git"
+        dest: /opt/ros2_ws/src/px4_msgs
+        version: "release/1.13"
+        force: yes
 
-    - name: Instalace chybejicich zavislosti pro naklonovany workspace
+    - name: Klonovani repozitare mmWave ROS2 PX4 Gazebo
+      git:
+        repo: "https://github.com/nhma20/mmWave_ROS2_PX4_Gazebo.git"
+        dest: /opt/ros2_ws/src/mmWave_ROS2_PX4_Gazebo
+        version: main
+        force: yes
+
+    - name: Odstraneni chybnych vnorenych slozek z repozitare balicku
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /opt/ros2_ws/src/mmWave_ROS2_PX4_Gazebo/src
+        - /opt/ros2_ws/src/mmWave_ROS2_PX4_Gazebo/build
+        - /opt/ros2_ws/src/mmWave_ROS2_PX4_Gazebo/install
+
+    - name: Vytvoreni package.xml pro mmWave balicek
+      copy:
+        dest: /opt/ros2_ws/src/mmWave_ROS2_PX4_Gazebo/package.xml
+        content: |
+          <?xml version="1.0"?>
+          <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+          <package format="3">
+            <name>px4_ros_com</name>
+            <version>0.1.0</version>
+            <description>Package for mmWave ROS2 PX4 Gazebo</description>
+            <maintainer email="user@example.com">User</maintainer>
+            <license>BSD</license>
+            <buildtool_depend>ament_cmake</buildtool_depend>
+            <depend>rclcpp</depend>
+            <depend>px4_msgs</depend>
+            <depend>sensor_msgs</depend>
+            <depend>geometry_msgs</depend>
+            <export>
+              <build_type>ament_cmake</build_type>
+            </export>
+          </package>
+
+    - name: Vytvoreni opraveneho CMakeLists.txt
+      copy:
+        dest: /opt/ros2_ws/src/mmWave_ROS2_PX4_Gazebo/CMakeLists.txt
+        content: |
+          cmake_minimum_required(VERSION 3.8)
+          project(px4_ros_com)
+
+          if(NOT CMAKE_CXX_STANDARD)
+            set(CMAKE_CXX_STANDARD 17)
+            set(CMAKE_CXX_STANDARD_REQUIRED ON)
+          endif()
+
+          find_package(ament_cmake REQUIRED)
+          find_package(rclcpp REQUIRED)
+          find_package(px4_msgs REQUIRED)
+          find_package(sensor_msgs REQUIRED)
+          find_package(geometry_msgs REQUIRED)
+
+          include_directories(
+            include
+            ${rclcpp_INCLUDE_DIRS}
+            ${sensor_msgs_INCLUDE_DIRS}
+            ${geometry_msgs_INCLUDE_DIRS}
+            ${px4_msgs_INCLUDE_DIRS}
+          )
+
+          if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/offboard_control.cpp")
+            add_executable(offboard_control offboard_control.cpp)
+            ament_target_dependencies(offboard_control rclcpp px4_msgs geometry_msgs)
+            install(TARGETS offboard_control DESTINATION lib/${PROJECT_NAME})
+          endif()
+
+          if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/lidar_to_mmwave.cpp")
+            add_executable(lidar_to_mmwave lidar_to_mmwave.cpp)
+            ament_target_dependencies(lidar_to_mmwave rclcpp sensor_msgs)
+            install(TARGETS lidar_to_mmwave DESTINATION lib/${PROJECT_NAME})
+          endif()
+
+          if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/vel_ctrl_vec_pub.cpp")
+            add_executable(vel_ctrl_vec_pub vel_ctrl_vec_pub.cpp)
+            ament_target_dependencies(vel_ctrl_vec_pub rclcpp px4_msgs geometry_msgs sensor_msgs)
+            install(TARGETS vel_ctrl_vec_pub DESTINATION lib/${PROJECT_NAME})
+          endif()
+
+          if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/img_3d_to_2d_proj.cpp")
+            add_executable(img_3d_to_2d_proj img_3d_to_2d_proj.cpp)
+            ament_target_dependencies(img_3d_to_2d_proj rclcpp sensor_msgs)
+            install(TARGETS img_3d_to_2d_proj DESTINATION lib/${PROJECT_NAME})
+          endif()
+
+          if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/launch")
+            install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
+          endif()
+
+          ament_package()
+
+    - name: Patch pro ROS 2 Humble QoS v C++ kodech
       shell: |
-        source /opt/ros/humble/setup.bash
-        rosdep install --from-paths /opt/mmWave_ROS2_PX4_Gazebo --ignore-src -r -y --rosdistro humble --os=ubuntu:jammy
+        for f in /opt/ros2_ws/src/mmWave_ROS2_PX4_Gazebo/*.cpp; do
+          sed -i -E "s/(create_publisher<[^>]+>\([^,)]+)(\);)/\1, 10\2/g" $f
+        done
       args:
         executable: /bin/bash
       changed_when: false
 
-    # --- 7. Kompilace ROS 2 workspace (colcon build) ---
     - name: Sestaveni workspace pomoci colcon build
       shell: |
         source /opt/ros/humble/setup.bash
-        cd /opt/mmWave_ROS2_PX4_Gazebo
-        colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
+        cd /opt/ros2_ws
+        if [ ! -d install/px4_msgs ]; then
+          colcon build --packages-select px4_msgs --cmake-args -DCMAKE_BUILD_TYPE=Release
+        fi
+        source /opt/ros2_ws/install/setup.bash
+        colcon build --packages-ignore px4_msgs --cmake-args -DCMAKE_BUILD_TYPE=Release
       args:
         executable: /bin/bash
       changed_when: false
 
-    # --- 8. Nastaveni prostredi v ~/.bashrc ---
     - name: Pridani ROS 2, workspace a CycloneDDS konfigurace do ~/.bashrc
       blockinfile:
         path: /root/.bashrc
         create: yes
         marker: "# {mark} ANSIBLE MANAGED BLOCK: ROS2 & 5G DDS ENVIRONMENT"
         block: |
-          # 1. Zakladni ROS 2 a workspace setup
           source /opt/ros/humble/setup.bash
-          if [ -f /opt/mmWave_ROS2_PX4_Gazebo/install/setup.bash ]; then
-            source /opt/mmWave_ROS2_PX4_Gazebo/install/setup.bash
+          if [ -f /opt/ros2_ws/install/setup.bash ]; then
+            source /opt/ros2_ws/install/setup.bash
           fi
-
-          # 2. Vynuceni CycloneDDS RMW implementace a XML konfigurace
           export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
           export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
-
-          # 3. Gazebo a DDS domena
           export ROS_DOMAIN_ID=0
           export GZ_VERSION=garden
 
-# ==========================================================
-# 3. NODE 3 - 5G GATEWAY (OPEN5GS + UERANSIM + TC NETEM)
-# ==========================================================
 - name: 3. Konfigurace 5G Gateway (Node 3)
   hosts: gateway_nodes
   become: true
@@ -266,7 +341,7 @@
 
     - name: Klonovani UERANSIM ze zdrojovych kodu
       git:
-        repo: 'https://github.com/aligungr/UERANSIM.git'
+        repo: "https://github.com/aligungr/UERANSIM.git"
         dest: /opt/ueransim
         version: master
 
@@ -280,7 +355,7 @@
 
     - name: Klonovani konfiguracniho repozitare 5G Gateway
       git:
-        repo: 'https://github.com/martinrichtersupervag/5G_Core_RAN_Gateway.git'
+        repo: "https://github.com/martinrichtersupervag/5G_Core_RAN_Gateway.git"
         dest: /opt/5G_Core_RAN_Gateway
         version: main
         force: yes
@@ -288,7 +363,7 @@
     - name: Povoleni IP Forwardingu v jadre (trvale v sysctl.conf)
       sysctl:
         name: net.ipv4.ip_forward
-        value: '1'
+        value: "1"
         sysctl_set: yes
         state: present
         reload: yes
@@ -297,19 +372,17 @@
       file:
         path: "{{ item }}"
         state: directory
-        mode: '0755'
+        mode: "0755"
       loop:
         - /etc/open5gs
         - /etc/5g_gateway/ueransim
-
-    # --- NASAZENi YML KONFIGURACi Z REPOZITarE ---
 
     - name: Nasazeni konfigurace open5gs/smf.yaml
       copy:
         src: /opt/5G_Core_RAN_Gateway/open5gs/smf.yaml
         dest: /etc/open5gs/smf.yaml
         remote_src: yes
-        mode: '0644'
+        mode: "0644"
       notify: Restart Open5GS Core
 
     - name: Nasazeni konfigurace open5gs/upf.yaml
@@ -317,7 +390,7 @@
         src: /opt/5G_Core_RAN_Gateway/open5gs/upf.yaml
         dest: /etc/open5gs/upf.yaml
         remote_src: yes
-        mode: '0644'
+        mode: "0644"
       notify: Restart Open5GS Core
 
     - name: Nasazeni konfigurace ueransim/gnb.yaml
@@ -325,16 +398,14 @@
         src: /opt/5G_Core_RAN_Gateway/ueransim/gnb.yaml
         dest: /etc/5g_gateway/ueransim/gnb.yaml
         remote_src: yes
-        mode: '0644'
+        mode: "0644"
 
     - name: Nasazeni konfigurace ueransim/ue.yaml
       copy:
         src: /opt/5G_Core_RAN_Gateway/ueransim/ue.yaml
         dest: /etc/5g_gateway/ueransim/ue.yaml
         remote_src: yes
-        mode: '0644'
-
-    # --- SPUsTeNi SHELL SKRIPTu ---
+        mode: "0644"
 
     - name: Spusteni 5G Gateway Routing skriptu (routing/setup_gateway.sh)
       shell: |
@@ -365,9 +436,6 @@
         - open5gs-amfd
         - open5gs-nrfd
 
-# ==========================================================
-# 4. NODE 4 - MONITORING & ALARMY (PROMETHEUS + GRAFANA)
-# ==========================================================
 - name: 4. Konfigurace Monitoring Node (Node 4)
   hosts: monitoring_nodes
   become: true
@@ -385,16 +453,16 @@
           global:
             scrape_interval: 500ms
           scrape_configs:
-            - job_name: 'ros2_evaluator_metrics'
+            - job_name: "ros2_evaluator_metrics"
               static_configs:
-                - targets: ['192.168.20.12:9100']
+                - targets: ["192.168.20.12:9100"]
       notify: Restart prometheus
 
     - name: Vytvoreni adresare pro automaticke dashboardy v Grafane
       file:
         path: /etc/grafana/provisioning/dashboards
         state: directory
-        mode: '0755'
+        mode: "0755"
 
     - name: Konfigurace provisioning provideru v Grafane
       copy:
@@ -402,9 +470,9 @@
         content: |
           apiVersion: 1
           providers:
-            - name: 'default'
+            - name: "default"
               orgId: 1
-              folder: ''
+              folder: ""
               type: file
               disableDeletion: false
               updateIntervalSeconds: 5
@@ -415,7 +483,7 @@
       file:
         path: /var/lib/grafana/dashboards
         state: directory
-        mode: '0755'
+        mode: "0755"
 
     - name: Nasazeni vyhodnocovaciho semaforu (Status Panel)
       copy:
@@ -433,4 +501,3 @@
       systemd:
         name: grafana-server
         state: restarted
-```[cite: 4]
