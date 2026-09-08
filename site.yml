@@ -71,6 +71,25 @@
       command: ip route replace 192.168.20.12/32 via 192.168.20.13 dev eth0
       changed_when: false
 
+    - name: Konfigurace CycloneDDS XML pro DDS uzel
+      copy:
+        dest: /etc/cyclonedds.xml
+        content: |
+          <?xml version="1.0" encoding="UTF-8" ?>
+          <CycloneDDS xmlns="https://cdds.io/config">
+              <Domain id="any">
+                  <General>
+                      <NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>
+                      <AllowMulticast>false</AllowMulticast>
+                  </General>
+                  <Discovery>
+                      <Peers>
+                          <Peer address="192.168.20.12"/>
+                      </Peers>
+                  </Discovery>
+              </Domain>
+          </CycloneDDS>
+
 - name: 2. Konfigurace ROS2 / Gazebo Uzlu (Node 2)
   hosts: ros2_nodes
   become: true
@@ -144,10 +163,16 @@
           - python3-colcon-common-extensions
           - python3-rosdep
           - python3-prometheus-client
+          - prometheus-node-exporter
           - python3-pip
           - libgflags-dev
         state: present
         update_cache: yes
+
+    - name: Instalace CycloneDDS pres pip pro ROS 2 validaci
+      pip:
+        name: cyclonedds
+        state: present
 
     - name: Smerovani provozu na DDS zakladnu pres 5G Gateway (Node 3)
       command: ip route replace 192.168.20.11/32 via 192.168.20.13 dev eth0
@@ -325,10 +350,28 @@
         repo: ppa:open5gs/latest
         state: present
 
-    - name: Instalace Open5GS a nastroju pro kompilaci UERANSIM
+    - name: Pridani GPG klice pro MongoDB repozitar
+      get_url:
+        url: https://www.mongodb.org/static/pgp/server-6.0.asc
+        dest: /tmp/mongodb-server-6.0.asc
+        mode: '0644'
+
+    - name: Konverze MongoDB GPG klice do dearmor formatu
+      shell: gpg --dearmor --yes -o /usr/share/keyrings/mongodb-server-6.0.gpg /tmp/mongodb-server-6.0.asc
+      args:
+        creates: /usr/share/keyrings/mongodb-server-6.0.gpg
+
+    - name: Pridani MongoDB repozitare
+      apt_repository:
+        repo: "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-6.0.gpg ] https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/6.0 multiverse"
+        state: present
+        filename: mongodb-org-6.0
+
+    - name: Instalace Open5GS, MongoDB a nastroju pro kompilaci UERANSIM
       apt:
         name:
           - open5gs
+          - mongodb-org
           - iptables
           - make
           - g++
@@ -338,6 +381,25 @@
           - iproute2
         state: present
         update_cache: yes
+
+    - name: Spusteni a povoleni sluzby MongoDB (mongod)
+      systemd:
+        name: mongod
+        state: started
+        enabled: yes
+
+    - name: Stazeni nastroje open5gs-dbctl pro spravu ucastniku
+      get_url:
+        url: https://raw.githubusercontent.com/open5gs/open5gs/main/misc/db/open5gs-dbctl
+        dest: /usr/local/bin/open5gs-dbctl
+        mode: '0755'
+
+    - name: Registrace 5G UE ucastnika v MongoDB databazi
+      shell: |
+        if ! mongosh open5gs --quiet --eval 'db.subscribers.findOne({"imsi": "999700000000001"})' | grep -q "imsi"; then
+          /usr/local/bin/open5gs-dbctl add_ue_with_slice 999700000000001 465B5CE8B199B49FAA5F0A2EE238A6BC E8ED289DEBA952E4283B54E88E6183CA internet 1 000001
+        fi
+      changed_when: false
 
     - name: Klonovani UERANSIM ze zdrojovych kodu
       git:
@@ -377,12 +439,59 @@
         - /etc/open5gs
         - /etc/5g_gateway/ueransim
 
+    - name: Oprava syntaxe SBI client, GTPU a smfInfo v open5gs/smf.yaml
+      shell: |
+        python3 -c "
+        for p in ['/opt/5G_Core_RAN_Gateway/open5gs/smf.yaml', '/etc/open5gs/smf.yaml']:
+            try:
+                content = open(p).read()
+                old_client = '''    client:\n      scp:\n        - address: 127.0.0.200\n          port: 7777\n      nrf:\n        - address: 127.0.0.10\n          port: 7777'''
+                new_client = '''    client:\n      scp:\n        - uri: http://127.0.0.200:7777'''
+                if old_client in content:
+                    content = content.replace(old_client, new_client)
+                if 'gtpu:' not in content:
+                    old_gtpc = '''  gtpc:\n    server:\n      - address: 127.0.0.4'''
+                    new_gtpu = '''  gtpc:\n    server:\n      - address: 127.0.0.4\n  gtpu:\n    server:\n      - address: 127.0.0.4'''
+                    content = content.replace(old_gtpc, new_gtpu)
+                old_info = '''  info:\n    version: 1.0.0'''
+                new_info = '''  info:\n    - s_nssai:\n        - sst: 1\n          sd: 000001\n          dnn:\n            - internet'''
+                if old_info in content:
+                    content = content.replace(old_info, new_info)
+                bad_info = '''  info:\n    - s_nssai:\n        - sst: 1\n          sd: 000001\n      dnn:\n        - internet'''
+                if bad_info in content:
+                    content = content.replace(bad_info, new_info)
+                open(p, 'w').write(content)
+            except Exception as e:
+                pass
+        "
+      changed_when: false
+
+    - name: Konfigurace sitoveho rezu (SST 1, SD 000001) v amf.yaml a nssf.yaml
+      shell: |
+        python3 -c "
+        # 1. Update amf.yaml
+        p_amf = '/etc/open5gs/amf.yaml'
+        c_amf = open(p_amf).read()
+        old_s = '''      s_nssai:\n        - sst: 1'''
+        new_s = '''      s_nssai:\n        - sst: 1\n        - sst: 1\n          sd: 000001'''
+        if old_s in c_amf and 'sd: 000001' not in c_amf:
+            open(p_amf, 'w').write(c_amf.replace(old_s, new_s, 1))
+
+        # 2. Update nssf.yaml
+        p_nssf = '/etc/open5gs/nssf.yaml'
+        c_nssf = open(p_nssf).read()
+        old_nsi = '''      nsi:\n        - uri: http://127.0.0.10:7777\n          s_nssai:\n            sst: 1'''
+        new_nsi = '''      nsi:\n        - uri: http://127.0.0.10:7777\n          s_nssai:\n            sst: 1\n            sd: 000001\n        - uri: http://127.0.0.10:7777\n          s_nssai:\n            sst: 1'''
+        if old_nsi in c_nssf and 'sd: 000001' not in c_nssf:
+            open(p_nssf, 'w').write(c_nssf.replace(old_nsi, new_nsi, 1))
+        "
+      changed_when: false
+
     - name: Nasazeni konfigurace open5gs/smf.yaml
       copy:
         src: /opt/5G_Core_RAN_Gateway/open5gs/smf.yaml
         dest: /etc/open5gs/smf.yaml
         remote_src: yes
-        mode: "0644"
       notify: Restart Open5GS Core
 
     - name: Nasazeni konfigurace open5gs/upf.yaml
@@ -390,8 +499,26 @@
         src: /opt/5G_Core_RAN_Gateway/open5gs/upf.yaml
         dest: /etc/open5gs/upf.yaml
         remote_src: yes
-        mode: "0644"
       notify: Restart Open5GS Core
+
+    - name: Restart Open5GS Core sluzeb
+      systemd:
+        name: "{{ item }}"
+        state: restarted
+      loop:
+        - open5gs-udrd
+        - open5gs-nrfd
+        - open5gs-scpd
+        - open5gs-nssfd
+        - open5gs-udmd
+        - open5gs-ausfd
+        - open5gs-upfd
+        - open5gs-smfd
+        - open5gs-amfd
+
+    - name: Prodleva pro registraci NF profilu v NRF a SCP
+      pause:
+        seconds: 2
 
     - name: Nasazeni konfigurace ueransim/gnb.yaml
       copy:
@@ -413,6 +540,16 @@
         /opt/5G_Core_RAN_Gateway/routing/setup_gateway.sh
       changed_when: false
 
+    - name: Ukonceni predchozich procesu nr-gnb a nr-ue pro cisty start
+      shell: |
+        /opt/5G_Core_RAN_Gateway/scripts/start_5g_stack.sh stop 2>/dev/null || true
+        pkill -9 -f nr-gnb 2>/dev/null || true
+        pkill -9 -f nr-ue 2>/dev/null || true
+        ip link delete uesimtun0 2>/dev/null || true
+        rm -f /run/ueransim/*.pid
+      changed_when: false
+      failed_when: false
+
     - name: Spusteni 5G Stacku a pripojeni UE (scripts/start_5g_stack.sh)
       shell: |
         chmod +x /opt/5G_Core_RAN_Gateway/scripts/start_5g_stack.sh
@@ -422,7 +559,7 @@
     - name: Aplikace QoS politik a Traffic Control (qos_profiles/apply_qos_policy.sh)
       shell: |
         chmod +x /opt/5G_Core_RAN_Gateway/qos_profiles/apply_qos_policy.sh
-        /opt/5G_Core_RAN_Gateway/qos_profiles/apply_qos_policy.sh eth0
+        /opt/5G_Core_RAN_Gateway/qos_profiles/apply_qos_policy.sh urllc -i eth0
       changed_when: false
 
   handlers:
@@ -440,6 +577,30 @@
   hosts: monitoring_nodes
   become: true
   tasks:
+    - name: Instalace zavislosti pro pridani repozitare Grafana
+      apt:
+        name:
+          - apt-transport-https
+          - software-properties-common
+          - wget
+          - gpg
+        state: present
+        update_cache: yes
+
+    - name: Vytvoreni adresare pro apt keyrings
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Pridani GPG klice a repozitare pro Grafana
+      shell: |
+        if [ ! -f /etc/apt/keyrings/grafana.gpg ]; then
+          wget -q -O - https://apt.grafana.com/gpg.key | gpg --dearmor -o /etc/apt/keyrings/grafana.gpg
+        fi
+        echo "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main" > /etc/apt/sources.list.d/grafana.list
+      changed_when: false
+
     - name: Instalace Prometheus a Grafana
       apt:
         name: [prometheus, grafana]
@@ -457,6 +618,43 @@
               static_configs:
                 - targets: ["192.168.20.12:9100"]
       notify: Restart prometheus
+
+    - name: Nastaveni zvetseneho lookback-delta pro Prometheus (ochrana proti casovemu posunu klienta)
+      copy:
+        dest: /etc/default/prometheus
+        content: |
+          ARGS="--query.lookback-delta=2h"
+      notify: Restart prometheus
+
+    - name: Vytvoreni adresare pro automaticke datasources v Grafane
+      file:
+        path: /etc/grafana/provisioning/datasources
+        state: directory
+        mode: "0755"
+
+    - name: Konfigurace Prometheus datasource v Grafane
+      copy:
+        dest: /etc/grafana/provisioning/datasources/prometheus.yaml
+        content: |
+          apiVersion: 1
+          datasources:
+            - name: Prometheus
+              type: prometheus
+              uid: prometheus
+              access: proxy
+              url: http://localhost:9090
+              isDefault: true
+      notify: Restart grafana
+
+    - name: Povoleni anonymniho pristupu do Grafany
+      lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - { regexp: '^[; ]*enabled = (true|false)', line: 'enabled = true' }
+        - { regexp: '^[; ]*org_role = (Viewer|Editor|Admin)', line: 'org_role = Admin' }
+      notify: Restart grafana
 
     - name: Vytvoreni adresare pro automaticke dashboardy v Grafane
       file:
