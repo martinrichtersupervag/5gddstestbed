@@ -441,7 +441,7 @@
     {
       "id": 8,
       "title": "Cluster HDD Alert (>75%)",
-      "description": "Alarm triggered when root filesystem (/) on any cluster node exceeds 75% SLA threshold.",
+      "description": "Alarm triggered when root filesystem on any cluster node exceeds 75% SLA threshold.",
       "type": "stat",
       "gridPos": {
         "h": 3,
@@ -543,18 +543,8 @@
           "editorMode": "code",
           "expr": "round((node_memory_MemTotal_bytes{node=\"dds-node\"} - node_memory_MemAvailable_bytes{node=\"dds-node\"}) / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "RAM Used (GB)",
+          "legendFormat": "RAM Used (z 1.0 GB)",
           "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "round(node_memory_MemTotal_bytes{node=\"dds-node\"} / 1073741824, 0.1)",
-          "legendFormat": "RAM Total (GB)",
-          "refId": "C"
         },
         {
           "datasource": {
@@ -565,7 +555,7 @@
           "expr": "round((1 - (node_memory_MemAvailable_bytes{node=\"dds-node\"} / node_memory_MemTotal_bytes{node=\"dds-node\"})) * 100, 0.1)",
           "instant": true,
           "legendFormat": "RAM Utilization (%)",
-          "refId": "D"
+          "refId": "C"
         },
         {
           "datasource": {
@@ -575,19 +565,8 @@
           "editorMode": "code",
           "expr": "round((node_filesystem_size_bytes{node=\"dds-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"dds-node\",mountpoint=\"/\"}) / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "HDD (/) Used (GB)",
-          "refId": "E"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "round(node_filesystem_size_bytes{node=\"dds-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
-          "legendFormat": "HDD (/) Total (GB)",
-          "refId": "F"
+          "legendFormat": "HDD Used (z 20 GB)",
+          "refId": "D"
         },
         {
           "datasource": {
@@ -597,8 +576,8 @@
           "editorMode": "code",
           "expr": "round(node_filesystem_free_bytes{node=\"dds-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "HDD (/) Free (GB)",
-          "refId": "G"
+          "legendFormat": "HDD Free (GB)",
+          "refId": "E"
         },
         {
           "datasource": {
@@ -609,7 +588,7 @@
           "expr": "round((1 - (node_filesystem_free_bytes{node=\"dds-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"dds-node\",mountpoint=\"/\"})) * 100, 0.1)",
           "instant": true,
           "legendFormat": "HDD Utilization (%)",
-          "refId": "H"
+          "refId": "F"
         },
         {
           "datasource": {
@@ -620,7 +599,7 @@
           "expr": "round(node_network_receive_bytes_total{node=\"dds-node\",device=\"eth0\"} / 1073741824, 0.1)",
           "instant": true,
           "legendFormat": "Net eth0 Total Rx (GB)",
-          "refId": "I"
+          "refId": "G"
         },
         {
           "datasource": {
@@ -631,7 +610,7 @@
           "expr": "round(node_network_transmit_bytes_total{node=\"dds-node\",device=\"eth0\"} / 1073741824, 0.1)",
           "instant": true,
           "legendFormat": "Net eth0 Total Tx (GB)",
-          "refId": "J"
+          "refId": "H"
         }
       ],
       "transformations": [
@@ -694,18 +673,8 @@
           "editorMode": "code",
           "expr": "round((node_memory_MemTotal_bytes{node=\"ros2-node\"} - node_memory_MemAvailable_bytes{node=\"ros2-node\"}) / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "RAM Used (GB)",
+          "legendFormat": "RAM Used (z 3.0 GB)",
           "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "round(node_memory_MemTotal_bytes{node=\"ros2-node\"} / 1073741824, 0.1)",
-          "legendFormat": "RAM Total (GB)",
-          "refId": "C"
         },
         {
           "datasource": {
@@ -716,7 +685,7 @@
           "expr": "round((1 - (node_memory_MemAvailable_bytes{node=\"ros2-node\"} / node_memory_MemTotal_bytes{node=\"ros2-node\"})) * 100, 0.1)",
           "instant": true,
           "legendFormat": "RAM Utilization (%)",
-          "refId": "D"
+          "refId": "C"
         },
         {
           "datasource": {
@@ -726,19 +695,8 @@
           "editorMode": "code",
           "expr": "round((node_filesystem_size_bytes{node=\"ros2-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"ros2-node\",mountpoint=\"/\"}) / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "HDD (/) Used (GB)",
-          "refId": "E"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "round(node_filesystem_size_bytes{node=\"ros2-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
-          "legendFormat": "HDD (/) Total (GB)",
-          "refId": "F"
+          "legendFormat": "HDD Used (z 50 GB)",
+          "refId": "D"
         },
         {
           "datasource": {
@@ -748,8 +706,8 @@
           "editorMode": "code",
           "expr": "round(node_filesystem_free_bytes{node=\"ros2-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "HDD (/) Free (GB)",
-          "refId": "G"
+          "legendFormat": "HDD Free (GB)",
+          "refId": "E"
         },
         {
           "datasource": {
@@ -760,7 +718,7 @@
           "expr": "round((1 - (node_filesystem_free_bytes{node=\"ros2-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"ros2-node\",mountpoint=\"/\"})) * 100, 0.1)",
           "instant": true,
           "legendFormat": "HDD Utilization (%)",
-          "refId": "H"
+          "refId": "F"
         },
         {
           "datasource": {
@@ -771,7 +729,7 @@
           "expr": "round(node_network_receive_bytes_total{node=\"ros2-node\",device=\"eth0\"} / 1073741824, 0.1)",
           "instant": true,
           "legendFormat": "Net eth0 Total Rx (GB)",
-          "refId": "I"
+          "refId": "G"
         },
         {
           "datasource": {
@@ -782,7 +740,7 @@
           "expr": "round(node_network_transmit_bytes_total{node=\"ros2-node\",device=\"eth0\"} / 1073741824, 0.1)",
           "instant": true,
           "legendFormat": "Net eth0 Total Tx (GB)",
-          "refId": "J"
+          "refId": "H"
         }
       ],
       "transformations": [
@@ -845,18 +803,8 @@
           "editorMode": "code",
           "expr": "round((node_memory_MemTotal_bytes{node=\"gateway-node\"} - node_memory_MemAvailable_bytes{node=\"gateway-node\"}) / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "RAM Used (GB)",
+          "legendFormat": "RAM Used (z 1.5 GB)",
           "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "round(node_memory_MemTotal_bytes{node=\"gateway-node\"} / 1073741824, 0.1)",
-          "legendFormat": "RAM Total (GB)",
-          "refId": "C"
         },
         {
           "datasource": {
@@ -867,7 +815,7 @@
           "expr": "round((1 - (node_memory_MemAvailable_bytes{node=\"gateway-node\"} / node_memory_MemTotal_bytes{node=\"gateway-node\"})) * 100, 0.1)",
           "instant": true,
           "legendFormat": "RAM Utilization (%)",
-          "refId": "D"
+          "refId": "C"
         },
         {
           "datasource": {
@@ -877,19 +825,8 @@
           "editorMode": "code",
           "expr": "round((node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"}) / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "HDD (/) Used (GB)",
-          "refId": "E"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "round(node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
-          "legendFormat": "HDD (/) Total (GB)",
-          "refId": "F"
+          "legendFormat": "HDD Used (z 30 GB)",
+          "refId": "D"
         },
         {
           "datasource": {
@@ -899,8 +836,8 @@
           "editorMode": "code",
           "expr": "round(node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "HDD (/) Free (GB)",
-          "refId": "G"
+          "legendFormat": "HDD Free (GB)",
+          "refId": "E"
         },
         {
           "datasource": {
@@ -911,7 +848,7 @@
           "expr": "round((1 - (node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"})) * 100, 0.1)",
           "instant": true,
           "legendFormat": "HDD Utilization (%)",
-          "refId": "H"
+          "refId": "F"
         },
         {
           "datasource": {
@@ -922,7 +859,7 @@
           "expr": "round(node_network_receive_bytes_total{node=\"gateway-node\",device=\"eth0\"} / 1073741824, 0.1)",
           "instant": true,
           "legendFormat": "Net eth0 Total Rx (GB)",
-          "refId": "I"
+          "refId": "G"
         },
         {
           "datasource": {
@@ -933,7 +870,7 @@
           "expr": "round(node_network_transmit_bytes_total{node=\"gateway-node\",device=\"eth0\"} / 1073741824, 0.1)",
           "instant": true,
           "legendFormat": "Net eth0 Total Tx (GB)",
-          "refId": "J"
+          "refId": "H"
         }
       ],
       "transformations": [
@@ -996,18 +933,8 @@
           "editorMode": "code",
           "expr": "round((node_memory_MemTotal_bytes{node=\"monitor-node\"} - node_memory_MemAvailable_bytes{node=\"monitor-node\"}) / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "RAM Used (GB)",
+          "legendFormat": "RAM Used (z 1.0 GB)",
           "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "round(node_memory_MemTotal_bytes{node=\"monitor-node\"} / 1073741824, 0.1)",
-          "legendFormat": "RAM Total (GB)",
-          "refId": "C"
         },
         {
           "datasource": {
@@ -1018,7 +945,7 @@
           "expr": "round((1 - (node_memory_MemAvailable_bytes{node=\"monitor-node\"} / node_memory_MemTotal_bytes{node=\"monitor-node\"})) * 100, 0.1)",
           "instant": true,
           "legendFormat": "RAM Utilization (%)",
-          "refId": "D"
+          "refId": "C"
         },
         {
           "datasource": {
@@ -1028,19 +955,8 @@
           "editorMode": "code",
           "expr": "round((node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"}) / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "HDD (/) Used (GB)",
-          "refId": "E"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "expr": "round(node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
-          "legendFormat": "HDD (/) Total (GB)",
-          "refId": "F"
+          "legendFormat": "HDD Used (z 20 GB)",
+          "refId": "D"
         },
         {
           "datasource": {
@@ -1050,8 +966,8 @@
           "editorMode": "code",
           "expr": "round(node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
           "instant": true,
-          "legendFormat": "HDD (/) Free (GB)",
-          "refId": "G"
+          "legendFormat": "HDD Free (GB)",
+          "refId": "E"
         },
         {
           "datasource": {
@@ -1062,7 +978,7 @@
           "expr": "round((1 - (node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"})) * 100, 0.1)",
           "instant": true,
           "legendFormat": "HDD Utilization (%)",
-          "refId": "H"
+          "refId": "F"
         },
         {
           "datasource": {
@@ -1073,7 +989,7 @@
           "expr": "round(node_network_receive_bytes_total{node=\"monitor-node\",device=\"eth0\"} / 1073741824, 0.1)",
           "instant": true,
           "legendFormat": "Net eth0 Total Rx (GB)",
-          "refId": "I"
+          "refId": "G"
         },
         {
           "datasource": {
@@ -1084,7 +1000,7 @@
           "expr": "round(node_network_transmit_bytes_total{node=\"monitor-node\",device=\"eth0\"} / 1073741824, 0.1)",
           "instant": true,
           "legendFormat": "Net eth0 Total Tx (GB)",
-          "refId": "J"
+          "refId": "H"
         }
       ],
       "transformations": [
