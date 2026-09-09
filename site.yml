@@ -33,11 +33,17 @@
                   addresses: [1.1.1.1, 8.8.8.8]
       when: ansible_distribution == "Ubuntu"
 
-    - name: Instalace zakladnich diagnostickych nastroju
+    - name: Instalace zakladnich diagnostickych nastroju a prometheus-node-exporter
       apt:
-        name: [iproute2, iputils-ping, git, curl, gnupg, net-tools, procps]
+        name: [iproute2, iputils-ping, git, curl, gnupg, net-tools, procps, prometheus-node-exporter]
         state: present
         update_cache: yes
+
+    - name: Ujisteni se, ze prometheus-node-exporter bezi a je povolen
+      systemd:
+        name: prometheus-node-exporter
+        state: started
+        enabled: yes
 
   handlers:
     - name: Restart networking
@@ -341,6 +347,36 @@
           export ROS_DOMAIN_ID=0
           export GZ_VERSION=garden
 
+    - name: Nasazeni Testbed Metrics Exporter skriptu
+      copy:
+        src: files/testbed_metrics_exporter.py
+        dest: /usr/local/bin/testbed_metrics_exporter.py
+        mode: "0755"
+
+    - name: Vytvoreni systemd sluzby pro Testbed Metrics Exporter
+      copy:
+        dest: /etc/systemd/system/testbed-metrics-exporter.service
+        content: |
+          [Unit]
+          Description=5G DDS Testbed Metrics & Topics Exporter
+          After=network.target
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/bin/python3 /usr/local/bin/testbed_metrics_exporter.py
+          Restart=always
+          RestartSec=3
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Spusteni a povoleni sluzby Testbed Metrics Exporter
+      systemd:
+        name: testbed-metrics-exporter
+        state: started
+        enabled: yes
+        daemon_reload: yes
+
 - name: 3. Konfigurace 5G Gateway (Node 3)
   hosts: gateway_nodes
   become: true
@@ -607,16 +643,48 @@
         state: present
         update_cache: yes
 
-    - name: Konfigurace Prometheus scraperu pro ROS2 uzel (Node 2)
+    - name: Konfigurace Prometheus scraperu pro vsechny uzly testbedu
       copy:
         dest: /etc/prometheus/prometheus.yml
         content: |
           global:
-            scrape_interval: 500ms
+            scrape_interval: 1s
+            evaluation_interval: 1s
+
           scrape_configs:
-            - job_name: "ros2_evaluator_metrics"
+            - job_name: "node_metrics"
               static_configs:
+                - targets: ["192.168.20.11:9100"]
+                  labels:
+                    node: "dds-node"
+                    role: "DDS Base Station"
                 - targets: ["192.168.20.12:9100"]
+                  labels:
+                    node: "ros2-node"
+                    role: "ROS2 / Gazebo Evaluator"
+                - targets: ["192.168.20.13:9100"]
+                  labels:
+                    node: "gateway-node"
+                    role: "5G Core & RAN Gateway"
+                - targets: ["192.168.20.14:9100"]
+                  labels:
+                    node: "monitor-node"
+                    role: "Monitoring & Grafana"
+
+            - job_name: "testbed_evaluator"
+              honor_labels: true
+              static_configs:
+                - targets: ["192.168.20.12:9101"]
+                  labels:
+                    node: "ros2-node"
+                    role: "Testbed Evaluator"
+
+            - job_name: "prometheus"
+              static_configs:
+                - targets: ["127.0.0.1:9090"]
+                  labels:
+                    node: "monitor-node"
+                    role: "Prometheus TSDB"
       notify: Restart prometheus
 
     - name: Nastaveni zvetseneho lookback-delta pro Prometheus (ochrana proti casovemu posunu klienta)

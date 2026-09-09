@@ -10,23 +10,22 @@
   "liveNow": true,
   "panels": [
     {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 100,
+      "title": "5G DDS Testbed - Cluster Health & SLA Overview",
+      "type": "row"
+    },
+    {
       "id": 1,
-      "title": "5G DDS Testbed - Evaluator Node (Node 2) Status",
+      "title": "DDS Node Status (CT 201)",
       "type": "stat",
-      "gridPos": {
-        "h": 6,
-        "w": 8,
-        "x": 0,
-        "y": 0
-      },
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 1 },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "editorMode": "code",
-          "expr": "up{job=\"ros2_evaluator_metrics\"}",
+          "expr": "up{node=\"dds-node\"}",
           "instant": true,
           "range": false,
           "refId": "A"
@@ -37,45 +36,17 @@
         "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
         "textMode": "auto"
       },
       "fieldConfig": {
         "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          },
           "mappings": [
             {
               "type": "value",
               "options": {
-                "0": {
-                  "text": "CRITICAL / DOWN",
-                  "color": "red"
-                },
-                "1": {
-                  "text": "OPERATIONAL / ONLINE",
-                  "color": "green"
-                }
+                "0": { "text": "OFFLINE", "color": "red" },
+                "1": { "text": "ONLINE", "color": "green" }
               }
             }
           ]
@@ -85,86 +56,150 @@
     },
     {
       "id": 2,
-      "title": "ROS2 Node CPU Usage",
-      "type": "gauge",
-      "gridPos": {
-        "h": 6,
-        "w": 8,
-        "x": 8,
-        "y": 0
-      },
+      "title": "ROS2 Node Status (CT 202)",
+      "type": "stat",
+      "gridPos": { "h": 3, "w": 4, "x": 4, "y": 1 },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "editorMode": "code",
-          "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[1m])) * 100)",
+          "expr": "up{node=\"ros2-node\", job=\"node_metrics\"}",
           "instant": true,
           "range": false,
           "refId": "A"
         }
       ],
       "options": {
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "max": 100,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              { "color": "green", "value": null },
-              { "color": "orange", "value": 70 },
-              { "color": "red", "value": 85 }
-            ]
-          }
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "OFFLINE", "color": "red" },
+                "1": { "text": "ONLINE", "color": "green" }
+              }
+            }
+          ]
         },
         "overrides": []
       }
     },
     {
       "id": 3,
-      "title": "ROS2 Node RAM Usage",
-      "type": "gauge",
-      "gridPos": {
-        "h": 6,
-        "w": 8,
-        "x": 16,
-        "y": 0
-      },
+      "title": "5G Gateway Status (CT 203)",
+      "type": "stat",
+      "gridPos": { "h": 3, "w": 4, "x": 8, "y": 1 },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "editorMode": "code",
-          "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100",
+          "expr": "up{node=\"gateway-node\"}",
           "instant": true,
           "range": false,
           "refId": "A"
         }
       ],
       "options": {
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "max": 100,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "OFFLINE", "color": "red" },
+                "1": { "text": "ONLINE", "color": "green" }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Monitor Node Status (CT 204)",
+      "type": "stat",
+      "gridPos": { "h": 3, "w": 4, "x": 12, "y": 1 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "up{node=\"monitor-node\", job=\"node_metrics\"}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "OFFLINE", "color": "red" },
+                "1": { "text": "ONLINE", "color": "green" }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "5QI 82 (URLLC) Latency",
+      "type": "stat",
+      "gridPos": { "h": 3, "w": 4, "x": 16, "y": 1 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "testbed_channel_latency_ms{channel=\"5QI_82_URLLC\"}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
           "thresholds": {
             "mode": "absolute",
             "steps": [
               { "color": "green", "value": null },
-              { "color": "orange", "value": 70 },
-              { "color": "red", "value": 90 }
+              { "color": "orange", "value": 20 },
+              { "color": "red", "value": 25 }
             ]
           }
         },
@@ -172,40 +207,716 @@
       }
     },
     {
-      "id": 4,
-      "title": "Network Traffic (eth0 Bandwidth)",
-      "type": "timeseries",
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 0,
-        "y": 6
-      },
+      "id": 6,
+      "title": "5QI 82 (URLLC) Jitter",
+      "type": "stat",
+      "gridPos": { "h": 3, "w": 4, "x": 20, "y": 1 },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "testbed_channel_jitter_ms{channel=\"5QI_82_URLLC\"}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 2 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 4 },
+      "id": 101,
+      "title": "DASHBOARD PART 1: Node Resource Tables & Databases Usage",
+      "type": "row"
+    },
+    {
+      "id": 10,
+      "title": "DDS Node - System Resources (192.168.20.11)",
+      "type": "table",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 5 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "100 - (avg by (node) (rate(node_cpu_seconds_total{node=\"dds-node\",mode=\"idle\"}[1m])) * 100)",
+          "instant": true,
+          "legendFormat": "CPU Load (%)",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_memory_MemTotal_bytes{node=\"dds-node\"} - node_memory_MemAvailable_bytes{node=\"dds-node\"}",
+          "instant": true,
+          "legendFormat": "RAM Used",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_memory_MemTotal_bytes{node=\"dds-node\"}",
+          "instant": true,
+          "legendFormat": "RAM Total",
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "(1 - (node_memory_MemAvailable_bytes{node=\"dds-node\"} / node_memory_MemTotal_bytes{node=\"dds-node\"})) * 100",
+          "instant": true,
+          "legendFormat": "RAM Utilization (%)",
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"dds-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"dds-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Used",
+          "refId": "E"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"dds-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Total",
+          "refId": "F"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_free_bytes{node=\"dds-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Free",
+          "refId": "G"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "(1 - (node_filesystem_free_bytes{node=\"dds-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"dds-node\",mountpoint=\"/\"})) * 100",
+          "instant": true,
+          "legendFormat": "HDD Utilization (%)",
+          "refId": "H"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_network_receive_bytes_total{node=\"dds-node\",device=\"eth0\"}",
+          "instant": true,
+          "legendFormat": "Net eth0 Total Rx",
+          "refId": "I"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_network_transmit_bytes_total{node=\"dds-node\",device=\"eth0\"}",
+          "instant": true,
+          "legendFormat": "Net eth0 Total Tx",
+          "refId": "J"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "reducers": ["lastNotNull"]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Field" },
+            "properties": [{ "id": "custom.width", "value": 260 }]
           },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*(Used|Total|Free|Rx|Tx)$" },
+            "properties": [{ "id": "unit", "value": "bytes" }]
+          },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*(%)$" },
+            "properties": [
+              { "id": "unit", "value": "percent" },
+              { "id": "custom.displayMode", "value": "color-background" },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "green", "value": null },
+                    { "color": "orange", "value": 70 },
+                    { "color": "red", "value": 85 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "title": "ROS2 / Gazebo Node - System Resources (192.168.20.12)",
+      "type": "table",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 5 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "100 - (avg by (node) (rate(node_cpu_seconds_total{node=\"ros2-node\",mode=\"idle\"}[1m])) * 100)",
+          "instant": true,
+          "legendFormat": "CPU Load (%)",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_memory_MemTotal_bytes{node=\"ros2-node\"} - node_memory_MemAvailable_bytes{node=\"ros2-node\"}",
+          "instant": true,
+          "legendFormat": "RAM Used",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_memory_MemTotal_bytes{node=\"ros2-node\"}",
+          "instant": true,
+          "legendFormat": "RAM Total",
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "(1 - (node_memory_MemAvailable_bytes{node=\"ros2-node\"} / node_memory_MemTotal_bytes{node=\"ros2-node\"})) * 100",
+          "instant": true,
+          "legendFormat": "RAM Utilization (%)",
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"ros2-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"ros2-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Used",
+          "refId": "E"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"ros2-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Total",
+          "refId": "F"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_free_bytes{node=\"ros2-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Free",
+          "refId": "G"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "(1 - (node_filesystem_free_bytes{node=\"ros2-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"ros2-node\",mountpoint=\"/\"})) * 100",
+          "instant": true,
+          "legendFormat": "HDD Utilization (%)",
+          "refId": "H"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_network_receive_bytes_total{node=\"ros2-node\",device=\"eth0\"}",
+          "instant": true,
+          "legendFormat": "Net eth0 Total Rx",
+          "refId": "I"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_network_transmit_bytes_total{node=\"ros2-node\",device=\"eth0\"}",
+          "instant": true,
+          "legendFormat": "Net eth0 Total Tx",
+          "refId": "J"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "reducers": ["lastNotNull"]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Field" },
+            "properties": [{ "id": "custom.width", "value": 260 }]
+          },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*(Used|Total|Free|Rx|Tx)$" },
+            "properties": [{ "id": "unit", "value": "bytes" }]
+          },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*(%)$" },
+            "properties": [
+              { "id": "unit", "value": "percent" },
+              { "id": "custom.displayMode", "value": "color-background" },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "green", "value": null },
+                    { "color": "orange", "value": 70 },
+                    { "color": "red", "value": 85 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "title": "5G Gateway Node - System Resources (192.168.20.13)",
+      "type": "table",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 12 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "100 - (avg by (node) (rate(node_cpu_seconds_total{node=\"gateway-node\",mode=\"idle\"}[1m])) * 100)",
+          "instant": true,
+          "legendFormat": "CPU Load (%)",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_memory_MemTotal_bytes{node=\"gateway-node\"} - node_memory_MemAvailable_bytes{node=\"gateway-node\"}",
+          "instant": true,
+          "legendFormat": "RAM Used",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_memory_MemTotal_bytes{node=\"gateway-node\"}",
+          "instant": true,
+          "legendFormat": "RAM Total",
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "(1 - (node_memory_MemAvailable_bytes{node=\"gateway-node\"} / node_memory_MemTotal_bytes{node=\"gateway-node\"})) * 100",
+          "instant": true,
+          "legendFormat": "RAM Utilization (%)",
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Used",
+          "refId": "E"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Total",
+          "refId": "F"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Free",
+          "refId": "G"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "(1 - (node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"})) * 100",
+          "instant": true,
+          "legendFormat": "HDD Utilization (%)",
+          "refId": "H"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_network_receive_bytes_total{node=\"gateway-node\",device=\"eth0\"}",
+          "instant": true,
+          "legendFormat": "Net eth0 Total Rx",
+          "refId": "I"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_network_transmit_bytes_total{node=\"gateway-node\",device=\"eth0\"}",
+          "instant": true,
+          "legendFormat": "Net eth0 Total Tx",
+          "refId": "J"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "reducers": ["lastNotNull"]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Field" },
+            "properties": [{ "id": "custom.width", "value": 260 }]
+          },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*(Used|Total|Free|Rx|Tx)$" },
+            "properties": [{ "id": "unit", "value": "bytes" }]
+          },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*(%)$" },
+            "properties": [
+              { "id": "unit", "value": "percent" },
+              { "id": "custom.displayMode", "value": "color-background" },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "green", "value": null },
+                    { "color": "orange", "value": 70 },
+                    { "color": "red", "value": 85 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "title": "Monitor Node - System Resources (192.168.20.14)",
+      "type": "table",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 12 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "100 - (avg by (node) (rate(node_cpu_seconds_total{node=\"monitor-node\",mode=\"idle\"}[1m])) * 100)",
+          "instant": true,
+          "legendFormat": "CPU Load (%)",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_memory_MemTotal_bytes{node=\"monitor-node\"} - node_memory_MemAvailable_bytes{node=\"monitor-node\"}",
+          "instant": true,
+          "legendFormat": "RAM Used",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_memory_MemTotal_bytes{node=\"monitor-node\"}",
+          "instant": true,
+          "legendFormat": "RAM Total",
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "(1 - (node_memory_MemAvailable_bytes{node=\"monitor-node\"} / node_memory_MemTotal_bytes{node=\"monitor-node\"})) * 100",
+          "instant": true,
+          "legendFormat": "RAM Utilization (%)",
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Used",
+          "refId": "E"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Total",
+          "refId": "F"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "HDD (/) Free",
+          "refId": "G"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "(1 - (node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"})) * 100",
+          "instant": true,
+          "legendFormat": "HDD Utilization (%)",
+          "refId": "H"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_network_receive_bytes_total{node=\"monitor-node\",device=\"eth0\"}",
+          "instant": true,
+          "legendFormat": "Net eth0 Total Rx",
+          "refId": "I"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_network_transmit_bytes_total{node=\"monitor-node\",device=\"eth0\"}",
+          "instant": true,
+          "legendFormat": "Net eth0 Total Tx",
+          "refId": "J"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "reducers": ["lastNotNull"]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Field" },
+            "properties": [{ "id": "custom.width", "value": 260 }]
+          },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*(Used|Total|Free|Rx|Tx)$" },
+            "properties": [{ "id": "unit", "value": "bytes" }]
+          },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*(%)$" },
+            "properties": [
+              { "id": "unit", "value": "percent" },
+              { "id": "custom.displayMode", "value": "color-background" },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "green", "value": null },
+                    { "color": "orange", "value": 70 },
+                    { "color": "red", "value": 85 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "title": "Databases Location & Storage Info (Where do databases run?)",
+      "type": "table",
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 19 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "MongoDB: Host Total Disk (gateway-node)",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "MongoDB: Host Free Disk (gateway-node)",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "MongoDB: Host Used Disk (gateway-node)",
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "(node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"}) * 100",
+          "instant": true,
+          "legendFormat": "MongoDB: Free Disk (%)",
+          "refId": "D"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "Prometheus TSDB: Host Total Disk (monitor-node)",
+          "refId": "E"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "Prometheus TSDB: Host Free Disk (monitor-node)",
+          "refId": "F"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"}",
+          "instant": true,
+          "legendFormat": "Prometheus TSDB: Host Used Disk (monitor-node)",
+          "refId": "G"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "(node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"}) * 100",
+          "instant": true,
+          "legendFormat": "Prometheus TSDB: Free Disk (%)",
+          "refId": "H"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "prometheus_tsdb_storage_blocks_bytes",
+          "instant": true,
+          "legendFormat": "Prometheus TSDB: Storage Blocks Size",
+          "refId": "I"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "prometheus_tsdb_head_series",
+          "instant": true,
+          "legendFormat": "Prometheus TSDB: Active Head Series Count",
+          "refId": "J"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "reducers": ["lastNotNull"]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Field" },
+            "properties": [{ "id": "custom.width", "value": 380 }]
+          },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*(Disk|Size)$" },
+            "properties": [{ "id": "unit", "value": "bytes" }]
+          },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*(%)$" },
+            "properties": [
+              { "id": "unit", "value": "percent" },
+              { "id": "custom.displayMode", "value": "color-background" },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "red", "value": null },
+                    { "color": "orange", "value": 20 },
+                    { "color": "green", "value": 40 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 },
+      "id": 102,
+      "title": "DASHBOARD PART 2: Network Traffic, Channels (Latency & Jitter) & Topics Registry",
+      "type": "row"
+    },
+    {
+      "id": 20,
+      "title": "Network Bandwidth - All Nodes (eth0 Rx / Tx)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 25 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "editorMode": "code",
           "expr": "rate(node_network_receive_bytes_total{device=\"eth0\"}[1m])",
-          "legendFormat": "Rx (Příchozí)",
+          "legendFormat": "{{node}} (Rx)",
           "refId": "Rx"
         },
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "editorMode": "code",
           "expr": "rate(node_network_transmit_bytes_total{device=\"eth0\"}[1m])",
-          "legendFormat": "Tx (Odchozí)",
+          "legendFormat": "{{node}} (Tx)",
           "refId": "Tx"
         }
       ],
       "options": {
         "tooltip": { "mode": "multi", "sort": "none" },
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }
       },
       "fieldConfig": {
         "defaults": {
@@ -213,7 +924,7 @@
             "drawStyle": "line",
             "lineInterpolation": "smooth",
             "lineWidth": 2,
-            "fillOpacity": 15
+            "fillOpacity": 10
           },
           "unit": "Bps"
         },
@@ -221,40 +932,60 @@
       }
     },
     {
-      "id": 5,
-      "title": "Network Packet Rate (eth0 Packets/s)",
+      "id": 21,
+      "title": "Network Packet Rate - All Nodes (eth0 Packets/s Rx / Tx)",
       "type": "timeseries",
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 12,
-        "y": 6
-      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 25 },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "editorMode": "code",
           "expr": "rate(node_network_receive_packets_total{device=\"eth0\"}[1m])",
-          "legendFormat": "Rx pakety/s",
+          "legendFormat": "{{node}} (Rx pps)",
           "refId": "RxPkt"
         },
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "editorMode": "code",
           "expr": "rate(node_network_transmit_packets_total{device=\"eth0\"}[1m])",
-          "legendFormat": "Tx pakety/s",
+          "legendFormat": "{{node}} (Tx pps)",
           "refId": "TxPkt"
         }
       ],
       "options": {
         "tooltip": { "mode": "multi", "sort": "none" },
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 10
+          },
+          "unit": "pps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 22,
+      "title": "Channel Latency (RTT ms)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 33 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "testbed_channel_latency_ms",
+          "legendFormat": "{{channel}} (to {{destination}})",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "tooltip": { "mode": "multi", "sort": "none" },
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max", "mean"] }
       },
       "fieldConfig": {
         "defaults": {
@@ -264,23 +995,222 @@
             "lineWidth": 2,
             "fillOpacity": 15
           },
-          "unit": "pps"
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 20 },
+              { "color": "red", "value": 25 }
+            ]
+          }
         },
         "overrides": []
+      }
+    },
+    {
+      "id": 23,
+      "title": "Channel Jitter (ms)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 33 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "testbed_channel_jitter_ms",
+          "legendFormat": "{{channel}} Jitter (to {{destination}})",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "tooltip": { "mode": "multi", "sort": "none" },
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max", "mean"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 15
+          },
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 2 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 24,
+      "title": "List of Topics Sent (Publishers Registry)",
+      "type": "table",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 40 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "testbed_topic_sent",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true,
+              "instance": true,
+              "job": true,
+              "role": true
+            },
+            "indexByName": {
+              "topic": 0,
+              "node": 1,
+              "msg_type": 2,
+              "channel": 3,
+              "rate_hz": 4,
+              "description": 5
+            },
+            "renameByName": {
+              "channel": "Channel / Profile",
+              "description": "Description",
+              "msg_type": "Message Type",
+              "node": "Publisher Node",
+              "rate_hz": "Rate (Hz)",
+              "topic": "Topic Name"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "displayMode": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Topic Name" },
+            "properties": [{ "id": "custom.width", "value": 230 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Publisher Node" },
+            "properties": [{ "id": "custom.width", "value": 110 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Rate (Hz)" },
+            "properties": [{ "id": "custom.width", "value": 85 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": 25,
+      "title": "List of Topics Received (Subscribers Registry)",
+      "type": "table",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 40 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "code",
+          "expr": "testbed_topic_received",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true,
+              "instance": true,
+              "job": true,
+              "role": true
+            },
+            "indexByName": {
+              "topic": 0,
+              "node": 1,
+              "msg_type": 2,
+              "channel": 3,
+              "status": 4,
+              "description": 5
+            },
+            "renameByName": {
+              "channel": "Channel / Profile",
+              "description": "Description",
+              "msg_type": "Message Type",
+              "node": "Subscriber Node",
+              "status": "State",
+              "topic": "Topic Name"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "displayMode": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Topic Name" },
+            "properties": [{ "id": "custom.width", "value": 230 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Subscriber Node" },
+            "properties": [{ "id": "custom.width", "value": 120 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "State" },
+            "properties": [
+              { "id": "custom.width", "value": 85 },
+              { "id": "custom.displayMode", "value": "color-background" },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Active": { "color": "green", "text": "Active" }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     }
   ],
   "refresh": "5s",
   "schemaVersion": 38,
   "style": "dark",
-  "tags": ["5g", "dds", "testbed", "status", "performance"],
+  "tags": ["5g", "dds", "testbed", "status", "performance", "ros2"],
   "time": {
-    "from": "now-1h",
+    "from": "now-30m",
     "to": "now"
   },
   "timepicker": {},
   "timezone": "",
   "title": "5G DDS Testbed Status",
   "uid": "dds_status_01",
-  "version": 2
+  "version": 3
 }

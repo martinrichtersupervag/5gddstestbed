@@ -12,3 +12,5 @@
 
 pkg/
 src/
+__pycache__/
+*.pyc
