@@ -27,7 +27,7 @@
       "type": "stat",
       "gridPos": {
         "h": 3,
-        "w": 4,
+        "w": 3,
         "x": 0,
         "y": 1
       },
@@ -85,8 +85,8 @@
       "type": "stat",
       "gridPos": {
         "h": 3,
-        "w": 4,
-        "x": 4,
+        "w": 3,
+        "x": 3,
         "y": 1
       },
       "targets": [
@@ -143,8 +143,8 @@
       "type": "stat",
       "gridPos": {
         "h": 3,
-        "w": 4,
-        "x": 8,
+        "w": 3,
+        "x": 6,
         "y": 1
       },
       "targets": [
@@ -201,8 +201,8 @@
       "type": "stat",
       "gridPos": {
         "h": 3,
-        "w": 4,
-        "x": 12,
+        "w": 3,
+        "x": 9,
         "y": 1
       },
       "targets": [
@@ -255,12 +255,12 @@
     },
     {
       "id": 5,
-      "title": "5QI 82 (URLLC) Latency",
+      "title": "5QI 82 (URLLC) Latency (Alert ≥10ms)",
       "type": "stat",
       "gridPos": {
         "h": 3,
-        "w": 4,
-        "x": 16,
+        "w": 3,
+        "x": 12,
         "y": 1
       },
       "targets": [
@@ -302,11 +302,11 @@
               },
               {
                 "color": "orange",
-                "value": 20
+                "value": 8
               },
               {
                 "color": "red",
-                "value": 25
+                "value": 10
               }
             ]
           }
@@ -316,12 +316,12 @@
     },
     {
       "id": 6,
-      "title": "5QI 82 (URLLC) Jitter",
+      "title": "5QI 82 (URLLC) Jitter (Alert >5ms)",
       "type": "stat",
       "gridPos": {
         "h": 3,
-        "w": 4,
-        "x": 20,
+        "w": 3,
+        "x": 15,
         "y": 1
       },
       "targets": [
@@ -368,6 +368,132 @@
               {
                 "color": "red",
                 "value": 5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Cluster RAM Alert (>75%)",
+      "description": "Alarm triggered when RAM utilization on any cluster node exceeds 75% SLA threshold.",
+      "type": "stat",
+      "gridPos": {
+        "h": 3,
+        "w": 3,
+        "x": 18,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(round((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100, 0.1))",
+          "instant": true,
+          "legendFormat": "Max RAM Usage (%)",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 75
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Cluster HDD Alert (>75%)",
+      "description": "Alarm triggered when root filesystem (/) on any cluster node exceeds 75% SLA threshold.",
+      "type": "stat",
+      "gridPos": {
+        "h": 3,
+        "w": 3,
+        "x": 21,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(round((1 - (node_filesystem_free_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})) * 100, 0.1))",
+          "instant": true,
+          "legendFormat": "Max HDD Usage (%)",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 75
               }
             ]
           }
@@ -1328,11 +1454,11 @@
               },
               {
                 "color": "orange",
-                "value": 20
+                "value": 8
               },
               {
                 "color": "red",
-                "value": 25
+                "value": 10
               }
             ]
           }
