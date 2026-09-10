@@ -98,16 +98,16 @@ ansible_user=root
 ansible_ssh_common_args='-o StrictHostKeyChecking=no -o ForwardAgent=yes'
 
 [dds_nodes]
-dds-node      ansible_host=192.168.20.11 node_ip=192.168.20.11
+dds-node      ansible_host=192.168.20.11 node_ip=192.168.20.11 ct_id=201
 
 [ros2_nodes]
-ros2-node     ansible_host=192.168.20.12 node_ip=192.168.20.12
+ros2-node     ansible_host=192.168.20.12 node_ip=192.168.20.12 ct_id=202
 
 [gateway_nodes]
-gateway-node  ansible_host=192.168.20.13 node_ip=192.168.20.13
+gateway-node  ansible_host=192.168.20.13 node_ip=192.168.20.13 ct_id=203
 
 [monitoring_nodes]
-monitor-node  ansible_host=192.168.20.14 node_ip=192.168.20.14
+monitor-node  ansible_host=192.168.20.14 node_ip=192.168.20.14 ct_id=204
 INVENTORY
 
 echo "[+] Hotovo! Kontejnery 201–204 bezi a SSH Agent Forwarding pro Ansible je pripraven."
