@@ -811,10 +811,14 @@
         state: directory
         mode: "0755"
 
-    - name: Nasazeni vyhodnocovaciho semaforu (Status Panel)
+    - name: Nasazeni vyhodnocovaciho semaforu a dashboardu
       copy:
-        src: files/grafana_status_dashboard.json
-        dest: /var/lib/grafana/dashboards/dds_status.json
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+      loop:
+        - { src: "files/grafana_status_dashboard.json", dest: "/var/lib/grafana/dashboards/dds_status.json" }
+        - { src: "files/grafana_resource_dashboard.json", dest: "/var/lib/grafana/dashboards/dds_resources.json" }
+        - { src: "files/grafana_network_dashboard.json", dest: "/var/lib/grafana/dashboards/dds_network.json" }
       notify: Restart grafana
       tags: [dashboard, grafana, monitoring]
 

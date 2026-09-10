@@ -266,8 +266,10 @@ echo -e "\n${BOLD}${GREEN}======================================================
 echo -e "${BOLD}${GREEN}       Spusteni clusteru a vsech procesu bylo dokonceno!         ${NC}"
 echo -e "${BOLD}${GREEN}==================================================================${NC}"
 if [ -n "$MON_IP" ]; then
-  echo -e "Grafana Dashboard: ${CYAN}http://192.168.0.233:3000/d/dds_status_01/5g-dds-testbed-status${NC}"
-  echo -e "Prometheus UI:     ${CYAN}http://${MON_IP}:9090${NC}"
+  echo -e "Grafana Resource Tables: ${CYAN}http://192.168.0.233:3000/d/dds_resources_01/5g-dds-testbed-resource-tables${NC}"
+  echo -e "Grafana Network Traffic: ${CYAN}http://192.168.0.233:3000/d/dds_network_01/5g-dds-testbed-network-traffic${NC}"
+  echo -e "Grafana Overview:        ${CYAN}http://192.168.0.233:3000/d/dds_status_01/5g-dds-testbed-status-overview${NC}"
+  echo -e "Prometheus UI:           ${CYAN}http://${MON_IP}:9090${NC}"
 fi
 if [ -n "$ROS2_IP" ]; then
   echo -e "Evaluator Metrics: ${CYAN}http://${ROS2_IP}:9101/metrics${NC}"
