@@ -169,6 +169,30 @@ fi
 # B) Monitoring Node
 if [ -n "$MON_IP" ]; then
   echo -e "\n  ${BOLD}[Monitoring Node: $MON_HOST ($MON_IP)]${NC}"
+
+  # Obnova plne konfigurace dashboardu a Prometheus (pokud byl predchozi beh v mene narocnem rezimu)
+  if [ -f "$SCRIPT_DIR/files/prometheus_full.yml" ]; then
+    if [ -n "$MON_CT_ID" ] && command -v pct &>/dev/null && pct status "$MON_CT_ID" &>/dev/null; then
+      pct push "$MON_CT_ID" "$SCRIPT_DIR/files/prometheus_full.yml" /etc/prometheus/prometheus.yml
+      [ -f "$SCRIPT_DIR/files/grafana_status_dashboard.json" ] && pct push "$MON_CT_ID" "$SCRIPT_DIR/files/grafana_status_dashboard.json" /var/lib/grafana/dashboards/dds_status.json
+      [ -f "$SCRIPT_DIR/files/grafana_resource_dashboard.json" ] && pct push "$MON_CT_ID" "$SCRIPT_DIR/files/grafana_resource_dashboard.json" /var/lib/grafana/dashboards/dds_resources.json
+      [ -f "$SCRIPT_DIR/files/grafana_network_dashboard.json" ] && pct push "$MON_CT_ID" "$SCRIPT_DIR/files/grafana_network_dashboard.json" /var/lib/grafana/dashboards/dds_network.json
+      pct exec "$MON_CT_ID" -- bash -c "
+        rm -f /var/lib/grafana/dashboards/*.disabled 2>/dev/null || true
+        chown -R grafana:grafana /var/lib/grafana/dashboards 2>/dev/null || true
+      "
+    else
+      scp -o StrictHostKeyChecking=no "$SCRIPT_DIR/files/prometheus_full.yml" root@"$MON_IP":/etc/prometheus/prometheus.yml
+      [ -f "$SCRIPT_DIR/files/grafana_status_dashboard.json" ] && scp -o StrictHostKeyChecking=no "$SCRIPT_DIR/files/grafana_status_dashboard.json" root@"$MON_IP":/var/lib/grafana/dashboards/dds_status.json
+      [ -f "$SCRIPT_DIR/files/grafana_resource_dashboard.json" ] && scp -o StrictHostKeyChecking=no "$SCRIPT_DIR/files/grafana_resource_dashboard.json" root@"$MON_IP":/var/lib/grafana/dashboards/dds_resources.json
+      [ -f "$SCRIPT_DIR/files/grafana_network_dashboard.json" ] && scp -o StrictHostKeyChecking=no "$SCRIPT_DIR/files/grafana_network_dashboard.json" root@"$MON_IP":/var/lib/grafana/dashboards/dds_network.json
+      ssh -o StrictHostKeyChecking=no root@"$MON_IP" "
+        rm -f /var/lib/grafana/dashboards/*.disabled 2>/dev/null || true
+        chown -R grafana:grafana /var/lib/grafana/dashboards 2>/dev/null || true
+      "
+    fi
+  fi
+
   echo -e "  [*] Startuji Prometheus (port 9090)..."
   run_on_node "$MON_CT_ID" "$MON_IP" "systemctl enable --now prometheus && systemctl restart prometheus"
 

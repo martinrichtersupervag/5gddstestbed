@@ -1,0 +1,38 @@
+global:
+  scrape_interval: 1s
+  evaluation_interval: 1s
+
+scrape_configs:
+  - job_name: "node_metrics"
+    static_configs:
+      - targets: ["192.168.20.11:9100"]
+        labels:
+          node: "dds-node"
+          role: "DDS Base Station"
+      - targets: ["192.168.20.12:9100"]
+        labels:
+          node: "ros2-node"
+          role: "ROS2 / Gazebo Evaluator"
+      - targets: ["192.168.20.13:9100"]
+        labels:
+          node: "gateway-node"
+          role: "5G Core & RAN Gateway"
+      - targets: ["192.168.20.14:9100"]
+        labels:
+          node: "monitor-node"
+          role: "Monitoring & Grafana"
+
+  - job_name: "testbed_evaluator"
+    honor_labels: true
+    static_configs:
+      - targets: ["192.168.20.12:9101"]
+        labels:
+          node: "ros2-node"
+          role: "Testbed Evaluator"
+
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+        labels:
+          node: "monitor-node"
+          role: "Prometheus TSDB"
