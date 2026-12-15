@@ -14,3 +14,8 @@ pkg/
 src/
 __pycache__/
 *.pyc
+
+# Podrizene repozitare s vlastnim lifecyclem
+Decosis_ROS2/
+Decosis_gateway/
+Decosis_CID/
