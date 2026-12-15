@@ -1,0 +1,940 @@
+#include "LDM_Common.idl"
+
+// The HMI Presentation submodule contains the data structures for the presentation layer of an HMI system, the definitions of HMI GUI control elements and control structures for HMI applications.
+// 
+// $Rev: 5169 $
+// 
+module P_HMI_Presentation_PSM
+{
+   enum T_Display_Screen_StateType
+   {
+      L_Display_Screen_StateType_Blacked_out,
+      L_Display_Screen_StateType_Non_Blacked_out_Enabled,
+      L_Display_Screen_StateType_Non_Blacked_out_Disabled,
+      L_Display_Screen_StateType_Non_Blacked_out_Standby
+   };
+
+   enum T_Soft_Button_StateType
+   {
+      L_Soft_Button_StateType_Selected,
+      L_Soft_Button_StateType_Enabled,
+      L_Soft_Button_StateType_Disabled
+   };
+
+   enum T_HMI_System_StateType
+   {
+      L_HMI_System_StateType_Enabled,
+      L_HMI_System_StateType_Disabled,
+      L_HMI_System_StateType_Blacked_out
+   };
+
+   enum T_On_Screen_Key_StateType
+   {
+      L_On_Screen_Key_StateType_Unselected,
+      L_On_Screen_Key_StateType_Selected
+   };
+
+   enum T_Cursor_StateType
+   {
+      L_Cursor_StateType_Displayed,
+      L_Cursor_StateType_Hidden
+   };
+
+   enum T_Crew_Role_StateType
+   {
+      L_Crew_Role_StateType_LoggedOut,
+      L_Crew_Role_StateType_LoggedIn
+   };
+
+   enum T_Status_Information_Bar_StateType
+   {
+      L_Status_Information_Bar_StateType_Visible,
+      L_Status_Information_Bar_StateType_Hidden
+   };
+
+   enum T_Plan_Position_Indicator_StateType
+   {
+      L_Plan_Position_Indicator_StateType_Visible,
+      L_Plan_Position_Indicator_StateType_Hidden
+   };
+
+   // RDE_18439_
+   // 
+   enum T_HMI_Application_StateType
+   {
+      L_HMI_Application_StateType_Active_Invisible,
+      L_HMI_Application_StateType_Active_Visible,
+      L_HMI_Application_StateType_Visible_Focused,
+      L_HMI_Application_StateType_Visible_Unfocused,
+      L_HMI_Application_StateType_Inactive,
+      L_HMI_Application_StateType_Shutdown
+   };
+
+   enum T_Up_Down_Button_StateType
+   {
+      L_Up_Down_Button_StateType_Unselected,
+      L_Up_Down_Button_StateType_Selected
+   };
+
+   enum T_Graticule_StateType
+   {
+      L_Graticule_StateType_Displayed,
+      L_Graticule_StateType_Hidden
+   };
+
+   enum T_Multi_Soft_Button_StateType
+   {
+      L_Multi_Soft_Button_StateType_Selected,
+      L_Multi_Soft_Button_StateType_Enabled,
+      L_Multi_Soft_Button_StateType_Disabled,
+      L_Multi_Soft_Button_StateType_waitingForResponse
+   };
+
+   // Defines the available coordinate system representations.
+   // 
+   enum T_HmiPositionDisplay
+   {
+      L_HmiPositionDisplay_LAT_LONG,
+      L_HmiPositionDisplay_UTM,
+      L_HmiPositionDisplay_BNG,
+      L_HmiPositionDisplay_MGRS
+   };
+
+   // Enumeration for predefined z-level. The literal "Standard" referres to the state of the application after it is started up by the executing instance (e.g. OS or Display server). 
+   // 
+   // 
+   enum T_HmiWindowDepthPosition
+   {
+      L_HmiWindowDepthPosition_STANDARD,
+      L_HmiWindowDepthPosition_BACKGROUND,
+      L_HmiWindowDepthPosition_FOREGROUND
+   };
+
+   // Setter for the display screen name.
+   struct C_Display_Screen_setDisplayScreenName
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_MediumString A_displayScreenName;
+   };
+   #pragma keylist C_Display_Screen_setDisplayScreenName A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // set to OverrideOn causes the Commanders TI to be set to appear on the FPD. RDE_8972_
+   // 
+   // Rationale: The overide indicates, that the video picture is directly injected into the screen and running applications are therefore not displayed anymore. It is used for an emergency situation were an video displaying application may crash. 
+   struct C_Display_Screen_setOverrideState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_overrideState;
+   };
+   #pragma keylist C_Display_Screen_setOverrideState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Operation to set the video source. The video source will take one of three values �Ti�, �TV�, �Off� RDE_8972_
+   struct C_Display_Screen_setVideoSource
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_videoSource;
+   };
+   #pragma keylist C_Display_Screen_setVideoSource A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Operation to set the current test mode state.RDE_8972_
+   struct C_Display_Screen_setTestModeState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_testState;
+   };
+   #pragma keylist C_Display_Screen_setTestModeState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // set the brightness level for the display.
+   // 
+   struct C_Display_Screen_setOffset
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int64 A_level;
+   };
+   #pragma keylist C_Display_Screen_setOffset A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the gain of the display.
+   // 
+   struct C_Display_Screen_setGain
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int64 A_gain;
+   };
+   #pragma keylist C_Display_Screen_setGain A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the power mode of the display. This operation sets the states defined in the class state machine.
+   // 
+   struct C_Display_Screen_setState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Display_Screen_StateType A_mode;
+   };
+   #pragma keylist C_Display_Screen_setState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // 
+   // Sets the crew role for the screen.
+   // 
+   struct C_Display_Screen_setCrewRole
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_crewRole;
+   };
+   #pragma keylist C_Display_Screen_setCrewRole A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Controls the background lighting of the screen.
+   struct C_Display_Screen_setLuminance
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_PercentageType A_level;
+   };
+   #pragma keylist C_Display_Screen_setLuminance A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The screen displaying the rendered context. It may have menus and display elements displayed on it indepentend from an application. The application can be additionally shown on the screen. RDE_18443_ RDE_18477_
+   // 
+   // 
+   struct C_Display_Screen
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_MediumString A_displayScreenName;
+      P_LDM_Common::T_PercentageType A_currentLuminance;
+      P_LDM_Common::T_MediumString A_selectedGridFormat;
+      P_LDM_Common::T_Int64 A_gain;
+      P_LDM_Common::T_Int64 A_offset;
+      P_LDM_Common::T_Boolean A_testModeisOn;
+      P_LDM_Common::T_ShortString A_videoSource;
+      P_LDM_Common::T_Boolean A_overrideOn;
+      T_Display_Screen_StateType A_powerMode;
+      P_LDM_Common::T_IdentifierType A_itsHMISystem_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableStaticElements_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableDynElements_sourceID;
+      P_LDM_Common::T_IdentifierType A_associatedCrewRole_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableInputDevices_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_currentApplications_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableApplications_sourceID;
+      P_LDM_Common::T_IdentifierType A_displayScreenSpecification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_activeMenus_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableMenus_sourceID;
+   };
+   #pragma keylist C_Display_Screen A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Soft_Button_setState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Soft_Button_StateType A_state;
+   };
+   #pragma keylist C_Soft_Button_setState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the label of the button
+   struct C_Soft_Button_setSoftLabel
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_labelText;
+   };
+   #pragma keylist C_Soft_Button_setSoftLabel A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A soft button as a button on the screen that can be pushed. RDE_18447_
+   struct C_Soft_Button
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_buttonLabel;
+      T_Soft_Button_StateType A_actualSoftButtonState;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_associatedMenu_sourceID;
+      P_LDM_Common::T_IdentifierType A_displaySpecification_sourceID;
+      P_LDM_Common::T_IdentifierType A_Static_Display_Element_sourceID;
+   };
+   #pragma keylist C_Soft_Button A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_HMI_System_setState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_HMI_System_StateType A_state;
+   };
+   #pragma keylist C_HMI_System_setState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the operation mode.
+   struct C_HMI_System_setOperationalMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_opMode;
+   };
+   #pragma keylist C_HMI_System_setOperationalMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The actual HMI system consists of one or more screens. 
+   struct C_HMI_System
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_currentOperationalMode;
+      T_HMI_System_StateType A_actualGVAHMISystemState;
+      sequence <P_LDM_Common::T_IdentifierType> A_associatedDisplayScreens_sourceID;
+   };
+   #pragma keylist C_HMI_System A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // An on-screen keyboard is a virtual version of a physical keyboard and can be controlled via mouse cursor or a touchscreen.
+   // 
+   // 
+   struct C_On_Screen_Keyboard
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableKeys_sourceID;
+      P_LDM_Common::T_IdentifierType A_Screen_Input_Device_sourceID;
+   };
+   #pragma keylist C_On_Screen_Keyboard A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Represents the position of the bezel button label on the screen. RDE_18464_
+   struct C_Button_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Size2DType A_activeArea;
+      P_LDM_Common::T_ShortString A_functionName;
+      P_LDM_Common::T_ShortString A_textAlignment;
+      sequence <P_LDM_Common::T_IdentifierType> A_actualSoftButtons_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_actualMultiButtons_sourceID;
+      P_LDM_Common::T_IdentifierType A_Static_Display_Element_Specification_sourceID;
+   };
+   #pragma keylist C_Button_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Represents different available screen formats. RDE_18440_
+   // 
+   struct C_Display_Screen_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_screenTypeName;
+      P_LDM_Common::T_Int64 A_maxGainLevel;
+      P_LDM_Common::T_Int64 A_minGainLevel;
+      P_LDM_Common::T_Int64 A_maxOffsetLevel;
+      P_LDM_Common::T_Int64 A_minOffsetLevel;
+      P_LDM_Common::T_Position2DType A_topLeft;
+      P_LDM_Common::T_Position2DType A_bottomRight;
+      sequence <P_LDM_Common::T_IdentifierType> A_screens_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_itsStaticElementSpecifications_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableCrewRole_sourceID;
+      P_LDM_Common::T_IdentifierType A_backgroundColour_sourceID;
+   };
+   #pragma keylist C_Display_Screen_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_On_Screen_Key_setState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_On_Screen_Key_StateType A_state;
+   };
+   #pragma keylist C_On_Screen_Key_setState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The key of a on screen keyboard.
+   // 
+   struct C_On_Screen_Key
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_keyName;
+      T_On_Screen_Key_StateType A_actualOnScreenKeyState;
+      P_LDM_Common::T_IdentifierType A_itsKeyboard_sourceID;
+      P_LDM_Common::T_IdentifierType A_keySpecification_sourceID;
+   };
+   #pragma keylist C_On_Screen_Key A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Specification for an on-screen key.
+   struct C_On_Screen_Key_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Position2DType A_keyboardPosition;
+      P_LDM_Common::T_Size2DType A_keySize;
+      P_LDM_Common::T_ShortString A_keyLabel;
+      P_LDM_Common::T_Size2DType A_activeArea;
+      sequence <P_LDM_Common::T_IdentifierType> A_itsKeys_sourceID;
+      P_LDM_Common::T_IdentifierType A_keyColour_sourceID;
+   };
+   #pragma keylist C_On_Screen_Key_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Cursor_setState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Cursor_StateType A_state;
+   };
+   #pragma keylist C_Cursor_setState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The cursor that can be controlled by input devices and is displayed by the HMI Presentation. e.g. Mouse cursor
+   // 
+   struct C_Cursor
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Position2DType A_position;
+      T_Cursor_StateType A_actualCursorState;
+      P_LDM_Common::T_IdentifierType A_Dynamic_Display_Element_sourceID;
+   };
+   #pragma keylist C_Cursor A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // 
+   // Specification for a dynamic screen object
+   struct C_Dynamic_Display_Element_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_shapeName;
+      sequence <P_LDM_Common::T_IdentifierType> A_actualElements_sourceID;
+      P_LDM_Common::T_IdentifierType A_itsColour_sourceID;
+   };
+   #pragma keylist C_Dynamic_Display_Element_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the crew role state. RDE_18527_
+   // 
+   // Rationale: The PIM is not meant to carry log in information. Thus this state is just an information.
+   struct C_Crew_Role_setCrewRoleStatus
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Crew_Role_StateType A_CrewRoleState;
+   };
+   #pragma keylist C_Crew_Role_setCrewRoleStatus A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the crew role name. RDE_18486_
+   struct C_Crew_Role_setCrewRoleName
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_crewRoleName;
+   };
+   #pragma keylist C_Crew_Role_setCrewRoleName A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Commander, driver, gunner etc
+   struct C_Crew_Role
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_crewRoleName;
+      T_Crew_Role_StateType A_crewRoleState;
+      sequence <P_LDM_Common::T_IdentifierType> A_displayedOnScreens_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_crewRoleMissionStateLinks_sourceID;
+   };
+   #pragma keylist C_Crew_Role A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the State name of the mission. RDE_18486_
+   struct C_Mission_State_setMissionStateName
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_missionStateName;
+   };
+   #pragma keylist C_Mission_State_setMissionStateName A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // e.g. vehicle moving, vehicle stopped
+   struct C_Mission_State
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_missionStateName;
+      sequence <P_LDM_Common::T_IdentifierType> A_associatedCrewRoles_sourceID;
+   };
+   #pragma keylist C_Mission_State A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Allows setting the mission state for a certain crew role. RDE_18528_
+   struct C_Crew_Role_In_Mission_State_setMissionStateForCrewRole
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_crewRole;
+      P_LDM_Common::T_IdentifierType A_missionState;
+   };
+   #pragma keylist C_Crew_Role_In_Mission_State_setMissionStateForCrewRole A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The crew role in the current mission context. The mission state of a crew role can differ between screens. Thus this class is needed for correlation.  RDE_18442_ RDE_18528_
+   // 
+   // This correlation is changed by any application (e.g. C4I) that has information about the mission state (e.g. preparation).  
+   // 
+   // What does this class do?
+   // It is a join-class between mission state and crew role. Different mission states like "preparation", "combat", "reconnaissance" are possible. Most of the time all crew members will be in one mission state, but it could be, that the commander switches to "preparation" while the rest of the crew is in "reconnaissance". To make it more complex a crew member can be in different mission state on different screens. Thus, it must be possible to have a crew member to be in different mission states at a time.
+   struct C_Crew_Role_In_Mission_State
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_associatedCrewRole_sourceID;
+      P_LDM_Common::T_IdentifierType A_missionState_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_applicableDisplayScreenSpecifications_sourceID;
+   };
+   #pragma keylist C_Crew_Role_In_Mission_State A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The specification for a static display element. RDE_18469_
+   struct C_Static_Display_Element_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Position2DType A_bottomRight;
+      P_LDM_Common::T_Position2DType A_topLeft;
+      sequence <P_LDM_Common::T_IdentifierType> A_itsDisplayScreenSpecifications_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedStaticElements_sourceID;
+   };
+   #pragma keylist C_Static_Display_Element_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the display element name
+   struct C_Static_Display_Element_setDisplayElementName
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_name;
+   };
+   #pragma keylist C_Static_Display_Element_setDisplayElementName A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Static display elements are elements that may not change their position on a regular basis (or never).
+   struct C_Static_Display_Element
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_displayElementName;
+      P_LDM_Common::T_IdentifierType A_itsElementSpecification_sourceID;
+      P_LDM_Common::T_IdentifierType A_screen_sourceID;
+   };
+   #pragma keylist C_Static_Display_Element A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Status_Information_Bar_setState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Status_Information_Bar_StateType A_state;
+   };
+   #pragma keylist C_Status_Information_Bar_setState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the status information text.
+   struct C_Status_Information_Bar_setStatusInformationText
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_MediumString A_text;
+   };
+   #pragma keylist C_Status_Information_Bar_setStatusInformationText A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The status information bar is a part of the screen to indicate new information.
+   struct C_Status_Information_Bar
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_MediumString A_statusInformationText;
+      T_Status_Information_Bar_StateType A_actualStatusInformationBarState;
+      P_LDM_Common::T_IdentifierType A_Static_Display_Element_sourceID;
+   };
+   #pragma keylist C_Status_Information_Bar A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Plan_Position_Indicator_setState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Plan_Position_Indicator_StateType A_state;
+   };
+   #pragma keylist C_Plan_Position_Indicator_setState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the vehicle position. RDE_18486_
+   struct C_Plan_Position_Indicator_setVehicleOrientation
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_vehPosition;
+   };
+   #pragma keylist C_Plan_Position_Indicator_setVehicleOrientation A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Shows a threat warning. 
+   struct C_Plan_Position_Indicator_threatWarning
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Plan_Position_Indicator_threatWarning A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Represents a static position indicator. It will not rotate when the vehicle turns.
+   struct C_Plan_Position_Indicator
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_vehicleOrientation;
+      T_Plan_Position_Indicator_StateType A_actualPlanPositionIndicatorState;
+      P_LDM_Common::T_IdentifierType A_Static_Display_Element_sourceID;
+   };
+   #pragma keylist C_Plan_Position_Indicator A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A symbol that can be displayed on the screen. Symbols are more or less complex pictures.
+   // 
+   struct C_Symbol
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_symbolSpecification_sourceID;
+      P_LDM_Common::T_IdentifierType A_Dynamic_Display_Element_sourceID;
+   };
+   #pragma keylist C_Symbol A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the label of the element.
+   struct C_Dynamic_Display_Element_setElementLabel
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_text;
+   };
+   #pragma keylist C_Dynamic_Display_Element_setElementLabel A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the position of a dynamic display element. RDE_18486_
+   // 
+   struct C_Dynamic_Display_Element_setPosition
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Position2DType A_pos;
+   };
+   #pragma keylist C_Dynamic_Display_Element_setPosition A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Dynamic display elements are display elements that change their position and style on a regular basis.
+   // 
+   // 
+   struct C_Dynamic_Display_Element
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Position2DType A_screenPosition;
+      P_LDM_Common::T_ShortString A_elementLabel;
+      P_LDM_Common::T_IdentifierType A_screen_sourceID;
+      P_LDM_Common::T_IdentifierType A_elementSpecification_sourceID;
+   };
+   #pragma keylist C_Dynamic_Display_Element A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Definition of a colour
+   struct C_Colour_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_colourName;
+      P_LDM_Common::T_Int32 A_redValue;
+      P_LDM_Common::T_Int32 A_greenValue;
+      P_LDM_Common::T_Int32 A_blueValue;
+   };
+   #pragma keylist C_Colour_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Specifies the states of a soft button. Defines e.g. the used colour scheme of the button for the state (e.g. Pressed). It will switch in case the button is pressed/unpressed. RDE_18468_
+   // 
+   // 
+   struct C_Button_Display_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_stateName;
+      sequence <P_LDM_Common::T_IdentifierType> A_actualSoftButtons_sourceID;
+      P_LDM_Common::T_IdentifierType A_textColour_sourceID;
+      P_LDM_Common::T_IdentifierType A_backgroundColour_sourceID;
+      P_LDM_Common::T_IdentifierType A_borderColour_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_actualMultiButtons_sourceID;
+   };
+   #pragma keylist C_Button_Display_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The actual screen input device. These devices are often a virtual version of a physical device.
+   struct C_Screen_Input_Device
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_inputDeviceName;
+      P_LDM_Common::T_IdentifierType A_displayScreen_sourceID;
+   };
+   #pragma keylist C_Screen_Input_Device A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the z-Level of an application. RDE_18486_
+   // 
+   // 
+   struct C_HMI_Application_setZLevel
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_HmiWindowDepthPosition A_zLevel;
+   };
+   #pragma keylist C_HMI_Application_setZLevel A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the size of the application in pixel. Changing the size does not affect the position of the application.
+   struct C_HMI_Application_setSize
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Size2DType A_size;
+   };
+   #pragma keylist C_HMI_Application_setSize A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the Position of the application.
+   struct C_HMI_Application_setPosition
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Position2DType A_position;
+   };
+   #pragma keylist C_HMI_Application_setPosition A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the application display mode. This operation sets the states defined in the class state machine.
+   // 
+   // 
+   // 
+   struct C_HMI_Application_setDisplayMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_HMI_Application_StateType A_setMode;
+   };
+   #pragma keylist C_HMI_Application_setDisplayMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A screen may display several different hmi applications at a time, the HMI system may run several HMI application in background (for fast switching) between them and may have application that are available but not active. A HMI application is a software module containing the logic for information processing. It controls the HMI representation to display the needed elements or it is displayed in the OS context.
+   // 
+   // The display elements of the application are not controllable via DDS.
+   struct C_HMI_Application
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Position2DType A_topLeft;
+      P_LDM_Common::T_Size2DType A_size;
+      T_HmiWindowDepthPosition A_zLevel;
+      T_HMI_Application_StateType A_appDisplayMode;
+      sequence <P_LDM_Common::T_IdentifierType> A_applicationsDisplayedOn_sourceID;
+      P_LDM_Common::T_IdentifierType A_ApplicationSpecification_sourceID;
+   };
+   #pragma keylist C_HMI_Application A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Specification for a symbol.
+   struct C_Symbol_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_symbolTypeName;
+      P_LDM_Common::T_MediumString A_symbolGraphicFileName;
+      sequence <P_LDM_Common::T_IdentifierType> A_symbols_sourceID;
+   };
+   #pragma keylist C_Symbol_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Up_Down_Button_setState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Up_Down_Button_StateType A_state;
+   };
+   #pragma keylist C_Up_Down_Button_setState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A up/down button is used to change values in defined intervals or in a defined order by single stepping through the options. It consists of a edit filed with integrated up/down Buttons. The selection/selectionComplete Signals are used to inform the system about changes of the button
+   // 
+   // Example: the current value is 10 and the plus button is pressed the count increases to 11 and a selected / SelectionComplete signal is emitted. RDE_18471_
+   struct C_Up_Down_Button
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Up_Down_Button_StateType A_upDownButtonState;
+      P_LDM_Common::T_IdentifierType A_Dynamic_Display_Element_sourceID;
+   };
+   #pragma keylist C_Up_Down_Button A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Graticule_setState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Graticule_StateType A_state;
+   };
+   #pragma keylist C_Graticule_setState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // setter for the illumination level.
+   struct C_Graticule_setIlluminationLevel
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_PercentageType A_illuminationLevel;
+   };
+   #pragma keylist C_Graticule_setIlluminationLevel A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The graticule is the representation of imaginary lines defined by the coordinate system.
+   // 
+   // 
+   struct C_Graticule
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_PercentageType A_illuminationLevel;
+      T_Graticule_StateType A_state;
+      P_LDM_Common::T_IdentifierType A_Static_Display_Element_sourceID;
+   };
+   #pragma keylist C_Graticule A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the menu name. RDE_18486_
+   struct C_Menu_setMenuName
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_menuName;
+   };
+   #pragma keylist C_Menu_setMenuName A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A menu is used to display buttons as a group. It can be hierarchically ordered into a menu structure. 
+   // RDE_7911_
+   struct C_Menu
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_menuName;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableSoftButton_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_displayedOnScreen_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_subMenus_sourceID;
+      P_LDM_Common::T_IdentifierType A_superMenu_sourceID;
+   };
+   #pragma keylist C_Menu A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Multi_Soft_Button_selectionResponse
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_nextState;
+   };
+   #pragma keylist C_Multi_Soft_Button_selectionResponse A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Multi_Soft_Button_setState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Multi_Soft_Button_StateType A_state;
+   };
+   #pragma keylist C_Multi_Soft_Button_setState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the button label. RDE_18486_
+   struct C_Multi_Soft_Button_setButtonLabel
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_label;
+   };
+   #pragma keylist C_Multi_Soft_Button_setButtonLabel A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A multi-button can be clicked several time and switches its state as requested by the application. It needs an answer from the application that defines the new state of the button.
+   // RDE_7912_
+   // RDE_18449_
+   struct C_Multi_Soft_Button
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_buttonLabel;
+      T_Multi_Soft_Button_StateType A_multiSoftbuttonState;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableStates_sourceID;
+      P_LDM_Common::T_IdentifierType A_activeState_sourceID;
+      P_LDM_Common::T_IdentifierType A_defaultState_sourceID;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_displaySpecification_sourceID;
+      P_LDM_Common::T_IdentifierType A_Static_Display_Element_sourceID;
+   };
+   #pragma keylist C_Multi_Soft_Button A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure defines the different state of a multi button
+   // RDE_7912_
+   // RDE_18448_
+   struct C_Multi_Soft_Button_States_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_stateName;
+      P_LDM_Common::T_MediumString A_stateLabel;
+      sequence <P_LDM_Common::T_IdentifierType> A_associatedMultiButtons_sourceID;
+   };
+   #pragma keylist C_Multi_Soft_Button_States_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Specifies the static parameters of a HMI Application. RDE_18486_
+   struct C_HMI_Application_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_applicationName;
+      T_HmiPositionDisplay A_positionFormat;
+      sequence <P_LDM_Common::T_IdentifierType> A_associatedApplication_sourceID;
+   };
+   #pragma keylist C_HMI_Application_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+};

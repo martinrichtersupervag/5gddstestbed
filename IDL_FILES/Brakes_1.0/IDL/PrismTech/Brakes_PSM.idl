@@ -1,0 +1,259 @@
+#include "LDM_Common.idl"
+
+// Responsiblities of this domain are:
+// 
+// controlling the brake system which includes
+//         controlling of the park brake system
+//         controlling of the ABS
+//         controlling of an optional engine brake
+//     
+// monitoring the status of the braking system which includes
+//         monitoring the status of the ABS system
+//         monitoring the status of the brake linings (if available)
+//         monitoring the status of the brake fluids (if available)
+//         monitoring the status of the optional engine brake
+// 
+// 
+module P_Brakes_PSM
+{
+   // enumeration representing the status of the ABS system
+   // 
+   // Possible values are:
+   // 
+   // ABS passive -> ABS system is active but there is no engagement
+   // ABS active -> ABS system is active and in engagement
+   // ABS off -> ABS system is deactivated
+   // 
+   enum T_AbsStatusType
+   {
+      L_AbsStatusType_AbsPassive,
+      L_AbsStatusType_AbsOff,
+      L_AbsStatusType_AbsActive
+   };
+
+   // enumeration representing the status of the brake pedal
+   // 
+   // Possible values are:
+   // 
+   // released - the brake pedal is released
+   // depressed - the brake pedal is pressed
+   // error - an error has occurred (the position of the brake pedal is not valid)
+   enum T_BrakePedalStatusType
+   {
+      L_BrakePedalStatusType_Released,
+      L_BrakePedalStatusType_Depressed,
+      L_BrakePedalStatusType_Error
+   };
+
+   // enumeration representing the status of the ABS logic
+   // 
+   // Possible values are:
+   // 
+   // ABS logic not available
+   // ABS off-road logic active
+   // ABS street logic active
+   enum T_AbsLogicType
+   {
+      L_AbsLogicType_NotAvailabe,
+      L_AbsLogicType_OffroadActive,
+      L_AbsLogicType_StreetActive
+   };
+
+   // enumeration representing the status of the hydraulic brake level.
+   // 
+   // Possible values are:
+   // 
+   // Fluid level is not sufficient
+   // Fluid level is sufficient
+   // Error
+   enum T_BrakeFluidStatusType
+   {
+      L_BrakeFluidStatusType_Sufficient,
+      L_BrakeFluidStatusType_NotSufficient,
+      L_BrakeFluidStatusType_Error
+   };
+
+   // enumeration representing the state of the parking brake.
+   // 
+   // Possible values are:
+   // 
+   // not set - the parking brake is not set
+   // set - the parking brake is set
+   // error - an error has occurred (the position of the parking brake is not valid)
+   enum T_ParkingBrakeStatusType
+   {
+      L_ParkingBrakeStatusType_NotSet,
+      L_ParkingBrakeStatusType_Set,
+      L_ParkingBrakeStatusType_Error
+   };
+
+   enum T_EngineBrakeStatusType
+   {
+      L_EngineBrakeStatusType_NotAvailable,
+      L_EngineBrakeStatusType_Active,
+      L_EngineBrakeStatusType_NotActive
+   };
+
+   // command to activate respectively deactivate the engine brake
+   // 
+   // PARAMETER
+   // 
+   // active
+   // 
+   // true -> the engine brake should be activated
+   // false -> the engine brake should be deactivated
+   struct C_Braking_System_commandEngineBrake
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_active;
+   };
+   #pragma keylist C_Braking_System_commandEngineBrake A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // command to release respectively apply the parking brake
+   // 
+   // PARAMETER:
+   // 
+   // apply
+   // 
+   // true = parking brake should be applied
+   // false = parking brake should be released
+   struct C_Braking_System_commandParkingBrake
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_apply;
+   };
+   #pragma keylist C_Braking_System_commandParkingBrake A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This provides information about the brake system.
+   struct C_Braking_System
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_PercentageType A_brakePedalPosition;
+      P_LDM_Common::T_PressureInPascalType A_brakeApplicationPressure;
+      T_ParkingBrakeStatusType A_parkingBrakeState;
+      T_BrakePedalStatusType A_brakePedalState;
+      T_EngineBrakeStatusType A_engineBrakeState;
+      P_LDM_Common::T_IdentifierType A_abs_sourceID;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_brakeLining_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_brakeFluidReservoir_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_brakeCircuit_sourceID;
+   };
+   #pragma keylist C_Braking_System A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This provides a specification for the brakes.
+   struct C_Braking_System_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_absSupported;
+      P_LDM_Common::T_Boolean A_engineBrakeAvailable;
+      P_LDM_Common::T_Int16 A_brakeFluidSensorCount;
+      P_LDM_Common::T_Int16 A_brakeLiningSensorCount;
+      P_LDM_Common::T_Int16 A_brakeCircuitCount;
+      P_LDM_Common::T_Boolean A_brakePedalMeasurementSupported;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedBrakingSystem_sourceID;
+   };
+   #pragma keylist C_Braking_System_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This provides information about the brake linings.
+   struct C_Brake_Lining
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_PercentageType A_brakeLiningRemaining;
+      P_LDM_Common::T_IdentifierType A_correspondingBrakingSystem_sourceID;
+   };
+   #pragma keylist C_Brake_Lining A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // command to activate respectively deactivate the ABS system
+   // 
+   // PARAMETER:
+   // 
+   // active
+   // 
+   // true -> ABS system should be activated 
+   // false -> ABS system should be deactivated
+   struct C_Abs_commandAbs
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_activate;
+   };
+   #pragma keylist C_Abs_commandAbs A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // command to activate respectively deactivate the ABS off-road logic
+   // 
+   // PARAMETER:
+   // 
+   // active
+   // 
+   // true -> ABS off road logic should be activated -> ABS street logic is inactive
+   // false -> ABS off road logic should be deactivated -> ABS street logic is active
+   // 
+   // 
+   struct C_Abs_commandAbsStreetLogic
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_active;
+   };
+   #pragma keylist C_Abs_commandAbsStreetLogic A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This provides information about the ABS system.
+   struct C_Abs
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_AbsStatusType A_absState;
+      P_LDM_Common::T_Boolean A_absFullyOperational;
+      T_AbsLogicType A_absLogicState;
+      P_LDM_Common::T_IdentifierType A_correspondingBrakingSystem_sourceID;
+   };
+   #pragma keylist C_Abs A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This provides information about the brake fluids within the braking system.
+   struct C_Brake_Fluid_Reservoir
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_BrakeFluidStatusType A_brakeFluidState;
+      P_LDM_Common::T_PercentageType A_currentLevel;
+      P_LDM_Common::T_IdentifierType A_correspondingBrakingSystem_sourceID;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+   };
+   #pragma keylist C_Brake_Fluid_Reservoir A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This provides information about the brake pressures within the braking system.
+   struct C_Brake_Circuit
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_PressureInPascalType A_brakePressure;
+      P_LDM_Common::T_Boolean A_brakePressureOk;
+      P_LDM_Common::T_IdentifierType A_correspondingBrakingSystem_sourceID;
+   };
+   #pragma keylist C_Brake_Circuit A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This provides a specification for a Brake Fluid reservoir
+   struct C_Brake_Fluid_Reservoir_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_PercentageType A_minLevel;
+      P_LDM_Common::T_Boolean A_supportsLevelMeasurement;
+      sequence <P_LDM_Common::T_IdentifierType> A_brakeFluidReservoir_sourceID;
+   };
+   #pragma keylist C_Brake_Fluid_Reservoir_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+};
