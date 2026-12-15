@@ -1,0 +1,171 @@
+#include "LDM_Common.idl"
+
+// This domain provides:
+// 
+// the arbitration protocol that should be observed when one or more resources require exclusive control of another resource.
+// 
+// This domain uses:
+// 
+// External rules concerning which resource has priority of other resources when requesting exclusive control of a resource. 
+module P_Arbitration_PSM
+{
+   enum T_Controllable_Resource_StateType
+   {
+      L_Controllable_Resource_StateType_UNALLOCATED,
+      L_Controllable_Resource_StateType_ALLOCATED,
+      L_Controllable_Resource_StateType_PENDING_RELEASE,
+      L_Controllable_Resource_StateType_PENDING_ALLOCATION
+   };
+
+   // A resource that can control or be controlled by other resources. 
+   struct C_Actual_Resource
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+   };
+   #pragma keylist C_Actual_Resource A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Indicates to the Arbitration Service that a Commanding_Resource has acknowledged a request to release exclusive access to a resource.
+   struct C_Arbitration_Service_releaseControlAcknowledge
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_resource;
+      P_LDM_Common::T_Boolean A_released;
+   };
+   #pragma keylist C_Arbitration_Service_releaseControlAcknowledge A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Requests the Arbitration service to provide exclusive control of a resource.
+   // 
+   struct C_Arbitration_Service_requestExclusiveAccess
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_resourceRequest;
+   };
+   #pragma keylist C_Arbitration_Service_requestExclusiveAccess A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Requests the Arbitration service to place the resource back into the pool of unallocated resources.
+   // 
+   // 
+   // 
+   struct C_Arbitration_Service_releaseExclusiveAccess
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_releaseResource;
+   };
+   #pragma keylist C_Arbitration_Service_releaseExclusiveAccess A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Represents an independent entity to perform the functions:
+   // 
+   // Monitor the current allocated state of resources
+   // Consult an external set of rules for allocation of resources
+   // Allocate resources based on the external rule set and their current allocated state
+   // Inform resources of changes in their allocated state.
+   // 
+   struct C_Arbitration_Service
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      sequence <P_LDM_Common::T_IdentifierType> A_allocatedResource_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_controllingResource_sourceID;
+   };
+   #pragma keylist C_Arbitration_Service A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Informs a Commanding_Resource that it should release control of a Controllable_Rresource. 
+   struct C_Commanding_Resource_releaseControl
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_controller;
+      P_LDM_Common::T_IdentifierType A_releasedResource;
+      P_LDM_Common::T_Boolean A_forceRelease;
+   };
+   #pragma keylist C_Commanding_Resource_releaseControl A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Informs a Commanding_Resource that requested control of  a Controllable_Rresourcehas either been granted or denied.
+   struct C_Commanding_Resource_allocationRequestAcknowledge
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_granted;
+   };
+   #pragma keylist C_Commanding_Resource_allocationRequestAcknowledge A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A resource that can control other entities. Examples of this type of resource are:
+   // 
+   // a crew position
+   // 
+   struct C_Commanding_Resource
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_arbitrationService_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_controllingResource_sourceID;
+      P_LDM_Common::T_IdentifierType A_Actual_Resource_sourceID;
+   };
+   #pragma keylist C_Commanding_Resource A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Informs a Controllable_Rresource that it has been allocated to a Commanding_Rresource .
+   struct C_Controllable_Resource_allocateResource
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_controller;
+      P_LDM_Common::T_IdentifierType A_requestedResource;
+   };
+   #pragma keylist C_Controllable_Resource_allocateResource A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Informs a Controllable_Rresource that it is no longer allocated to its current controlling resource.
+   // 
+   // In the case where there is of a competitive access between two entities and a following reallocation of the resource this message is not emitted.
+   // 
+   struct C_Controllable_Resource_releaseResource
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_releasedResource;
+   };
+   #pragma keylist C_Controllable_Resource_releaseResource A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A resource that can be controlled by other entities. Examples of this type of resource are:
+   // 
+   // a singular resource e.g a Laser Range Finder 
+   // a composite resource (i.e a number of resources acting as a singular resource). An example of a composite resource could be the main armament and the laser range finder both assigned to the Gunner..
+   // 
+   struct C_Controllable_Resource
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Controllable_Resource_StateType A_controlledState;
+      P_LDM_Common::T_IdentifierType A_arbitrationService_sourceID;
+      P_LDM_Common::T_IdentifierType A_controlledResource_sourceID;
+      P_LDM_Common::T_IdentifierType A_Actual_Resource_sourceID;
+   };
+   #pragma keylist C_Controllable_Resource A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Resource_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_isControllable;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedResource_sourceID;
+   };
+   #pragma keylist C_Resource_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+};

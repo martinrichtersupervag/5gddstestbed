@@ -1,0 +1,761 @@
+#include "LDM_Common.idl"
+
+// This package defines 
+// - data produced by all mounts and mounted entities and intended to be shared with other subsystems,
+// - commands exposed by all mounts and mounted entities and expected to be called by other subsystems.
+// 
+// 
+module P_Mount_PSM
+{
+   enum T_LockState
+   {
+      L_LockState_Locked,
+      L_LockState_Unlocked_RemotelyOperated,
+      L_LockState_RemotelyOperated_OnPosition,
+      L_LockState_RemotelyOperated_AutoMovementInProgress,
+      L_LockState_RemotelyOperated_CommandedMovementInProgress,
+      L_LockState_Unlocked_ManuallyOperated
+   };
+
+   enum T_RotationalMountLockState
+   {
+      L_RotationalMountLockState_Locked,
+      L_RotationalMountLockState_Unlocked_RemotelyOperated,
+      L_RotationalMountLockState_RemotelyOperated_OnPosition,
+      L_RotationalMountLockState_RemotelyOperated_AutoMovementInProgress,
+      L_RotationalMountLockState_RemotelyOperated_CommandedMovementInProgress,
+      L_RotationalMountLockState_Unlocked_ManuallyOperated
+   };
+
+   enum T_MovementInhibitZoneState
+   {
+      L_MovementInhibitZoneState_Activated,
+      L_MovementInhibitZoneState_Deactivated
+   };
+
+   enum T_LinearMountState
+   {
+      L_LinearMountState_Locked,
+      L_LinearMountState_Unlocked_RemotelyOperated,
+      L_LinearMountState_RemotelyOperated_OnPosition,
+      L_LinearMountState_RemotelyOperated_AutoMovementInProgress,
+      L_LinearMountState_RemotelyOperated_CommandedMovementInProgress,
+      L_LinearMountState_Unlocked_ManuallyOperated
+   };
+
+   // Describes the movement lock states of a mount (locked, unlocked).
+   enum T_MountLockState
+   {
+      L_MountLockState_LOCKED,
+      L_MountLockState_UNLOCKED
+   };
+
+   // Describes the ways a mount can be operated.
+   enum T_MountOperationMode
+   {
+      L_MountOperationMode_NORMAL,
+      L_MountOperationMode_MANUAL
+   };
+
+   // Enumeration of the stabilisation types that may be applied.
+   enum T_StabilisationMode
+   {
+      L_StabilisationMode_NO_STABILISATION,
+      L_StabilisationMode_STABILISATION_HORIZONTAL,
+      L_StabilisationMode_STABILISATION_VERTICAL,
+      L_StabilisationMode_STABILISATION_FULL,
+      L_StabilisationMode_TARGET_ASSIGNMENT_STABILISATION,
+      L_StabilisationMode_LINE_OF_SIGHT_STABILISATION
+   };
+
+   // A list of elements of type MountOperationMode.
+   typedef sequence <T_MountOperationMode> T_ListOfMountOperationModes;
+
+   // A list of elements of type StabilisationMode.
+   typedef sequence <T_StabilisationMode> T_ListOfStabilisationModes;
+
+   // The precision of a set of angular parameters (azimuth, elevation, cross elevation).
+   // Each component of the precision is given as a number p, which indicates that the actual parameter belongs to the interval [a-p, a+p], where a is the value of the component.
+   struct T_AngularPrecision
+   {
+      P_LDM_Common::T_AngleInRadiansType A_azimuthPrecision;
+      P_LDM_Common::T_AngleInRadiansType A_elevationPrecision;
+      P_LDM_Common::T_AngleInRadiansType A_crossElevationPrecision;
+   };
+
+   // An enumeration of the Orthogonal_Rotational axes i.e pitch, roll or yaw 
+   enum T_ExternalFrameAxis
+   {
+      L_ExternalFrameAxis_PITCH,
+      L_ExternalFrameAxis_ROLL,
+      L_ExternalFrameAxis_YAW
+   };
+
+   // An enumeration of the Horizontal_Rotational axes i.e azimuth, elevation or cross-elevation. 
+   enum T_RotationalAxisType
+   {
+      L_RotationalAxisType_AZIMUTH,
+      L_RotationalAxisType_ELEVATION,
+      L_RotationalAxisType_CROSS_ELEVATION
+   };
+
+   // Describes the states that the current scan can be in.
+   enum T_CurrentScanState
+   {
+      L_CurrentScanState_SCAN_IN_PROGRESS,
+      L_CurrentScanState_SCAN_PAUSED,
+      L_CurrentScanState_SCAN_COMPLETED
+   };
+
+   // Enumeration of the actions applied to a scan
+   enum T_ScanAction
+   {
+      L_ScanAction_NO_SCAN,
+      L_ScanAction_START_SCAN,
+      L_ScanAction_STOP_SCAN,
+      L_ScanAction_PAUSE_SCAN,
+      L_ScanAction_RESUME_SCAN
+   };
+
+   // Describes the scan parameters to for a particular axis.
+   struct T_ScanParameters
+   {
+      P_LDM_Common::T_AngleInRadiansType A_offset;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_demand;
+      P_LDM_Common::T_AngleInRadiansType A_scanWidth;
+   };
+
+   // The parameters that allow to define a rotational position.
+   struct T_RotationalPosition
+   {
+      P_LDM_Common::T_AngleInRadiansType A_azimuthPosition;
+      P_LDM_Common::T_AngleInRadiansType A_elevationPosition;
+      P_LDM_Common::T_AngleInRadiansType A_crossElevationPosition;
+   };
+
+   // The parameters that allow to define a rotational angular velocity.
+   struct T_RotationalAngularVelocity
+   {
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_azimuthAngularVelocity;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_elevationAngularVelocity;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_crossElevationAngularVelocity;
+   };
+
+   // The parameters that allow to define a rotational angular acceleration.
+   struct T_RotationalAngularAcceleration
+   {
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_azimuthAngularAcceleration;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_elevationAngularAcceleration;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_crossElevationAngularAcceleration;
+   };
+
+   // The parameters that allow to describe an angle hard or soft limit.
+   // 
+   struct T_RotationalAngleLimit
+   {
+      P_LDM_Common::T_AngleInRadiansType A_azimuthAnglePositiveLimit;
+      P_LDM_Common::T_AngleInRadiansType A_azimuthAngleNegativeLimit;
+      P_LDM_Common::T_AngleInRadiansType A_elevationAnglePositiveLimit;
+      P_LDM_Common::T_AngleInRadiansType A_elevationAngleNegativeLimit;
+      P_LDM_Common::T_AngleInRadiansType A_crossElevationAnglePositiveLimit;
+      P_LDM_Common::T_AngleInRadiansType A_crossElevationAngleNegativeLimit;
+   };
+
+   // The parameters that allow to describe a rotational angular velocity soft or hard limit.
+   struct T_RotationalAngularVelocityLimit
+   {
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_azimuthAngularVelocityPositiveLimit;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_azimuthAngularVelocityNegativeLimit;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_elevationAngularVelocityPositiveLimit;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_elevationAngularVelocityNegativeLimit;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_crossElevationAngularVelocityPositiveLimit;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_crossElevationAngularVelocityNegativeLimit;
+   };
+
+   // The parameters that allow to describe a rotational angular acceleration soft or hard limit.
+   struct T_RotationalAngularAccelerationLimit
+   {
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_azimuthAngularAccelerationPositiveLimit;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_azimuthAngularAccelerationNegativeLimit;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_elevationAngularAccelerationPositiveLimit;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_elevationAngularAccelerationNegativeLimit;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_crossElevationAngularAccelerationPositiveLimit;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_crossElevationAngularAccelerationNegativeLimit;
+   };
+
+   // Describes the two supported kinds of mounts : internal frame rotation (a.k.a. intrinsic rotation) and external frame mounts (extrinsic rotations). 
+   enum T_RotationalMountType
+   {
+      L_RotationalMountType_INTERNAL_FRAME_ROTATION,
+      L_RotationalMountType_EXTERNAL_FRAME_ROTATION
+   };
+
+   // Describes the type of a movement inhibit zone.
+   // Three types of movement inhibit zones are taken into consideration :
+   // - Elevation depression zones aims at preventing the mount from being directed into the platform it is part of (ex. vehicle). Elevation depression zones cannot be added / removed and cannot be overridden or deactivated.
+   // - Traverse inhibit zones are associated with the platform topology (ex. hatches). Traverse inhibit zones cannot be added / removed but can be overridden and deactivated.
+   // - User-defined safety zones can be added / removed to define additional movement inhibit zones specific to the platform. They can be overridden and deactivated.
+   enum T_MovementInhibitZoneType
+   {
+      L_MovementInhibitZoneType_ELEVATION_DEPRESSION_ZONE,
+      L_MovementInhibitZoneType_TRAVERSE_INHIBIT_ZONE,
+      L_MovementInhibitZoneType_USER_DEFINED_MOVEMENT_INHIBIT_ZONE
+   };
+
+   // The parameters that allow to describe a linear position.
+   // 
+   struct T_LinearPosition
+   {
+      P_LDM_Common::T_DistanceInMetresType A_xPosition;
+      P_LDM_Common::T_DistanceInMetresType A_yPosition;
+      P_LDM_Common::T_DistanceInMetresType A_zPosition;
+   };
+
+   // The parameters that allow to describe a linear velocity.
+   struct T_LinearVelocity
+   {
+      P_LDM_Common::T_SpeedInMetresPerSecType A_xVelocity;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_yVelocity;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_zVelocity;
+   };
+
+   // The parameters that allow to describe a linear acceleration.
+   struct T_LinearAcceleration
+   {
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_xAcceleration;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_yAcceleration;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_zAcceleration;
+   };
+
+   // The parameters that allow to describe a linear position soft or hard limit.
+   struct T_LinearPositionLimit
+   {
+      P_LDM_Common::T_DistanceInMetresType A_xPositiveLimit;
+      P_LDM_Common::T_DistanceInMetresType A_xNegativeLimit;
+      P_LDM_Common::T_DistanceInMetresType A_yPositiveLimit;
+      P_LDM_Common::T_DistanceInMetresType A_yNegativeLimit;
+      P_LDM_Common::T_DistanceInMetresType A_zPositiveLimit;
+      P_LDM_Common::T_DistanceInMetresType A_zNegativeLimit;
+   };
+
+   // The parameters that allow to describe a linear velocity soft or hard limit.
+   struct T_LinearVelocityLimit
+   {
+      P_LDM_Common::T_SpeedInMetresPerSecType A_xVelocityPositiveLimit;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_xVelocityNegativeLimit;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_yVelocityPositiveLimit;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_yVelocityNegativeLimit;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_zVelocityPositiveLimit;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_zVelocityNegativeLimit;
+   };
+
+   // The parameters that allow to describe a linear acceleration soft or hard limit.
+   struct T_LinearAccelerationLimit
+   {
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_xAccelerationPositiveLimit;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_xAccelerationNegativeLimit;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_yAccelerationPositiveLimit;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_yAccelerationNegativeLimit;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_zAccelerationPositiveLimit;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_zAccelerationNegativeLimit;
+   };
+
+   // The precision of a set of linear parameters (x, y, z).
+   struct T_LinearPrecision
+   {
+      P_LDM_Common::T_DistanceInMetresType A_xPrecision;
+      P_LDM_Common::T_DistanceInMetresType A_yPrecision;
+      P_LDM_Common::T_DistanceInMetresType A_zPrecision;
+   };
+
+   // Set the mount the considered mounted entity is mounted on.
+   struct C_Mounted_Equipment_setMount
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_mount;
+   };
+   #pragma keylist C_Mounted_Equipment_setMount A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Allows to set the installation position of the mounted entity.
+   struct C_Mounted_Equipment_setInstallationPosition
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_LinearOffsetType A_installationPosition;
+   };
+   #pragma keylist C_Mounted_Equipment_setInstallationPosition A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Allows to set the installation attitude of the mounted entity.
+   struct C_Mounted_Equipment_setInstallationAttitude
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_RotationalOffsetType A_installationAttitude;
+   };
+   #pragma keylist C_Mounted_Equipment_setInstallationAttitude A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Describes the parameters of an entity mounted on a mount.
+   struct C_Mounted_Equipment
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_RotationalOffsetType A_installationAttitude;
+      P_LDM_Common::T_LinearOffsetType A_installationPosition;
+      P_LDM_Common::T_IdentifierType A_mount_sourceID;
+   };
+   #pragma keylist C_Mounted_Equipment A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the operation mode of a mount.
+   struct C_Actual_Mount_setOperationMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_MountOperationMode A_mode;
+   };
+   #pragma keylist C_Actual_Mount_setOperationMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to set the type of stabilisation applied to the axis.
+   struct C_Actual_Mount_setStabilisationMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_StabilisationMode A_stabilisation;
+   };
+   #pragma keylist C_Actual_Mount_setStabilisationMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Allows to set the installation position of the mount on its parent mount.
+   // 
+   struct C_Actual_Mount_setInstallationPosition
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_LinearOffsetType A_installationPosition;
+   };
+   #pragma keylist C_Actual_Mount_setInstallationPosition A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Allows to set the installation attitude of the mount on its parent mount.
+   struct C_Actual_Mount_setInstallationAttitude
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_RotationalOffsetType A_installationAttitude;
+   };
+   #pragma keylist C_Actual_Mount_setInstallationAttitude A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the movement lock state (locked / unlocked) of the mount.
+   // If the mount is locked, then no movement command will be taken into account.
+   struct C_Actual_Mount_setLockState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_MountLockState A_newLockState;
+   };
+   #pragma keylist C_Actual_Mount_setLockState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the mount the considered mount is mounted on.
+   struct C_Actual_Mount_setParentMount
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_mount;
+   };
+   #pragma keylist C_Actual_Mount_setParentMount A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Describes the status of a generic mount.
+   struct C_Actual_Mount
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_LinearOffsetType A_installationPosition;
+      P_LDM_Common::T_RotationalOffsetType A_installationAttitude;
+      T_StabilisationMode A_stabilisationMode;
+      T_LockState A_currentLockState;
+      P_LDM_Common::T_IdentifierType A_parentMount_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_mountedMounts_sourceID;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+   };
+   #pragma keylist C_Actual_Mount A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The static parameters of a generic mount.
+   struct C_Mount_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_positionOutputSupported;
+      P_LDM_Common::T_Boolean A_velocityOutputSupported;
+      P_LDM_Common::T_Boolean A_accelerationOutputSupported;
+      P_LDM_Common::T_Boolean A_setPositionSupported;
+      P_LDM_Common::T_Boolean A_setVelocitySupported;
+      P_LDM_Common::T_Boolean A_setMountPointSupported;
+      P_LDM_Common::T_Boolean A_setRelativePositionSupported;
+      P_LDM_Common::T_Boolean A_precisionOutputSupported;
+      P_LDM_Common::T_Boolean A_softLimitsSupported;
+      P_LDM_Common::T_Boolean A_setLockStateSupported;
+      T_ListOfMountOperationModes A_supportedOperationModes;
+      T_ListOfStabilisationModes A_supportedStabilisationModes;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedMounts_sourceID;
+   };
+   #pragma keylist C_Mount_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Add a user-defined movement inhibit zone to this rotational mount.
+   struct C_Rotational_Mount_addUserDefinedMovementInhibitZone
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_startPositionAzimuth;
+      P_LDM_Common::T_AngleInRadiansType A_endPositionAzimuth;
+      P_LDM_Common::T_AngleInRadiansType A_startPositionElevation;
+      P_LDM_Common::T_AngleInRadiansType A_endPositionElevation;
+   };
+   #pragma keylist C_Rotational_Mount_addUserDefinedMovementInhibitZone A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Request a movement of the mount relative to its current position (offset).
+   struct C_Rotational_Mount_setRelativePosition
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_azimuthOffset;
+      P_LDM_Common::T_AngleInRadiansType A_elevationOffset;
+      P_LDM_Common::T_AngleInRadiansType A_crossElevationOffset;
+   };
+   #pragma keylist C_Rotational_Mount_setRelativePosition A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the velocity of the mount.
+   struct C_Rotational_Mount_setVelocity
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_RotationalAngularVelocity A_velocity;
+   };
+   #pragma keylist C_Rotational_Mount_setVelocity A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Request the mount to reach an absolute position.
+   // 
+   struct C_Rotational_Mount_setPosition
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_RotationalPosition A_position;
+   };
+   #pragma keylist C_Rotational_Mount_setPosition A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This command sets the parameters for applying a scan to the axis under control.
+   struct C_Rotational_Mount_setScanParameters
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ScanParameters A_scanParameters;
+   };
+   #pragma keylist C_Rotational_Mount_setScanParameters A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This command controls the scan action applied to all of the axes for which scan parameters are set. 
+   // 
+   // For a 2 dimensional scan (typically Azimuth & Elevation), controlScan starts the scanning procedure. startAxis is the axis which shall be moved first, e.g. from left to right in azimuth. After reaching right, "interAxisOffset" is used to increase (or decrease) elevation. Afterwards, azimuth scanning from right to left starts, and so on, until the whole sector has been covered.
+   struct C_Rotational_Mount_controlScan
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ScanAction A_set;
+      T_RotationalAxisType A_startAxis;
+      P_LDM_Common::T_AngleInRadiansType A_interAxisOffset;
+   };
+   #pragma keylist C_Rotational_Mount_controlScan A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Describes the status of a horizontal rotational mount.
+   // 
+   // A horizontal rotational mount is a platform that has one, two or three axes on which other resources can be attached. Movement is about the azimuth, elevation  & cross-elevation axes.
+   // 
+   struct C_Rotational_Mount
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_CurrentScanState A_scan;
+      T_RotationalPosition A_mountPosition;
+      T_RotationalAngularVelocity A_mountAngularVelocity;
+      T_RotationalAngularAcceleration A_mountAngularAcceleration;
+      T_RotationalMountType A_rotationalMountType;
+      T_ScanParameters A_scanParameters;
+      P_LDM_Common::T_Boolean A_softLimitsAndMovementInhibitZonesOverriden;
+      T_RotationalMountLockState A_currentState;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_softLimits_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_movementInhibitZones_sourceID;
+      P_LDM_Common::T_IdentifierType A_targetPosition_sourceID;
+      P_LDM_Common::T_IdentifierType A_Actual_Mount_sourceID;
+   };
+   #pragma keylist C_Rotational_Mount A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The static parameters of a rotational mount.
+   // 
+   struct C_Rotational_Mount_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_RotationalAngleLimit A_mountAngleHardLimits;
+      T_RotationalAngularVelocityLimit A_mountAngularVelocityHardLimits;
+      T_RotationalAngularAccelerationLimit A_mountlAngularAccelerationHardLimit;
+      T_AngularPrecision A_angularPrecision;
+      P_LDM_Common::T_Boolean A_userDefinedMovementInhibitZonesSupported;
+      P_LDM_Common::T_Boolean A_scanSupported;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedRotationalMounts_sourceID;
+      P_LDM_Common::T_IdentifierType A_Mount_Specification_sourceID;
+   };
+   #pragma keylist C_Rotational_Mount_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the angular acceleration soft limits (software limitations of the mount).
+   struct C_Rotational_Soft_Limits_setAccelerationLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_RotationalAngularAccelerationLimit A_limits;
+   };
+   #pragma keylist C_Rotational_Soft_Limits_setAccelerationLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the angular velocity soft limits (software limitations of the mount).
+   struct C_Rotational_Soft_Limits_setVelocityLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_RotationalAngularVelocityLimit A_limits;
+   };
+   #pragma keylist C_Rotational_Soft_Limits_setVelocityLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the position soft limits (software limitations of the mount).
+   struct C_Rotational_Soft_Limits_setAngleLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_RotationalAngleLimit A_limits;
+   };
+   #pragma keylist C_Rotational_Soft_Limits_setAngleLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Represents motion limitations of the mount. 
+   // Contrary to hard limits, soft limits are not due to physical limitations but to software ones and thus may be modified.
+   // 
+   struct C_Rotational_Soft_Limits
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_RotationalAngleLimit A_angleSoftLimit;
+      T_RotationalAngularVelocityLimit A_velocitySoftLimit;
+      T_RotationalAngularAccelerationLimit A_accelerationSoftLimit;
+      P_LDM_Common::T_IdentifierType A_rotationalMount_sourceID;
+   };
+   #pragma keylist C_Rotational_Soft_Limits A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the activation of the zone (activated, deactivated).
+   // This command is not valid on a zone of type Elevation Depression Zone.
+   struct C_Movement_Inhibit_Zone_setActivation
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_isActivated;
+   };
+   #pragma keylist C_Movement_Inhibit_Zone_setActivation A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Remove the user-defined movement inhibit zone from the set of movement inhibit zones of the supporting rotational mount.
+   struct C_Movement_Inhibit_Zone_removeUserDefinedMovementInhibitZone
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Movement_Inhibit_Zone_removeUserDefinedMovementInhibitZone A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Describes areas where the mount cannot be pointed at. This kind of restrictions is defined when the mobile element cannot be requested to move to certain positions for safety reasons (for example in order to avoid hitting a part of a vehicle). 
+   // 
+   // For the azimuth angle, the information is provided in the clockwise direction. So for example, an area with startPositionAzimuth = 3.0, endPositionAzimuth = -3 is a 0.28 radians exclusion area.
+   // 
+   // Three types of movement inhibit zones are taken into consideration :
+   // - Elevation depression zones aims at preventing the mount from being directed into the platform it is part of (ex. vehicle). Elevation depression zones cannot be added / removed and cannot be overridden or deactivated.
+   // - Traverse inhibit zones are associated with the platform topology (ex. hatches). Traverse inhibit zones cannot be added / removed but can be overridden and deactivated.
+   // - User-defined safety zones can be added / removed to define additional movement inhibit zones specific to the platform. They can be overridden and deactivated.
+   struct C_Movement_Inhibit_Zone
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_startPositionAzimuth;
+      P_LDM_Common::T_AngleInRadiansType A_endPositionAzimuth;
+      P_LDM_Common::T_AngleInRadiansType A_startPositionElevation;
+      P_LDM_Common::T_AngleInRadiansType A_endPositionElevation;
+      T_MovementInhibitZoneType A_type;
+      T_MovementInhibitZoneState A_currentState;
+      P_LDM_Common::T_IdentifierType A_rotationalMount_sourceID;
+   };
+   #pragma keylist C_Movement_Inhibit_Zone A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The target position of a rotational mount. This is only relevant if the mount is being commanded in position.
+   struct C_Rotational_Target_Position
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_RotationalPosition A_position;
+      P_LDM_Common::T_IdentifierType A_rotationalMount_sourceID;
+   };
+   #pragma keylist C_Rotational_Target_Position A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Request a movement of the mount relative to its current position (offset).
+   struct C_Linear_Mount_setRelativePosition
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LinearPosition A_positionOffset;
+   };
+   #pragma keylist C_Linear_Mount_setRelativePosition A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the velocity of the mount.
+   struct C_Linear_Mount_setVelocity
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LinearVelocity A_velocity;
+   };
+   #pragma keylist C_Linear_Mount_setVelocity A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Request the mount to reach an absolute position.
+   struct C_Linear_Mount_setPosition
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LinearPosition A_position;
+   };
+   #pragma keylist C_Linear_Mount_setPosition A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Describes the status of a linear mount.
+   // 
+   // A linear mount is a platform that has one, two or three orthogonal axes on which other resources can be attached. Movement is in the x, y or z direction.
+   // The axes addressed by the mount are described by the hard limits.
+   struct C_Linear_Mount
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LinearPosition A_mountPosition;
+      T_LinearVelocity A_mountVelocity;
+      T_LinearAcceleration A_mountAcceleration;
+      P_LDM_Common::T_Boolean A_softLimitsOverridden;
+      T_LinearMountState A_currentState;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_softLimits_sourceID;
+      P_LDM_Common::T_IdentifierType A_targetPosition_sourceID;
+      P_LDM_Common::T_IdentifierType A_Actual_Mount_sourceID;
+   };
+   #pragma keylist C_Linear_Mount A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The static parameters of a linear mount.
+   struct C_Linear_Mount_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LinearPositionLimit A_mountPositionHardLimits;
+      T_LinearVelocityLimit A_mountVelocityHardLimits;
+      T_LinearAccelerationLimit A_mountAccelerationHardLimits;
+      T_LinearPrecision A_mountPrecision;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedLinearMounts_sourceID;
+   };
+   #pragma keylist C_Linear_Mount_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the acceleration soft limits (software limitations of the mount).
+   // 
+   struct C_Linear_Soft_Limits_setAccelerationLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LinearAccelerationLimit A_limits;
+   };
+   #pragma keylist C_Linear_Soft_Limits_setAccelerationLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the velocity soft limits (software limitations of the mount).
+   // 
+   struct C_Linear_Soft_Limits_setVelocityLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LinearVelocityLimit A_limits;
+   };
+   #pragma keylist C_Linear_Soft_Limits_setVelocityLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the position soft limits (software limitations of the mount).
+   // 
+   struct C_Linear_Soft_Limits_setPositionLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LinearPositionLimit A_limits;
+   };
+   #pragma keylist C_Linear_Soft_Limits_setPositionLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Describes the soft limits of a linear mount. 
+   // Contrary to hard limits, soft limits are not due to physical limitations but to software ones and thus may be modified.
+   struct C_Linear_Soft_Limits
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LinearPositionLimit A_positionSoftLimit;
+      T_LinearVelocityLimit A_velocitySoftLimit;
+      T_LinearAccelerationLimit A_accelerationSoftLimit;
+      P_LDM_Common::T_IdentifierType A_linearMount_sourceID;
+   };
+   #pragma keylist C_Linear_Soft_Limits A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The target position of a linear mount. This is only relevant if the mount is being commanded in position.
+   struct C_Linear_Target_Position
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LinearPosition A_position;
+      P_LDM_Common::T_IdentifierType A_linearMount_sourceID;
+   };
+   #pragma keylist C_Linear_Target_Position A_sourceID.A_resourceId A_sourceID.A_instanceId
+};
