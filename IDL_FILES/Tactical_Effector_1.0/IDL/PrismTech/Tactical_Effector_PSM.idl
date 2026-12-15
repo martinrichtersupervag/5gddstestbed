@@ -1,0 +1,190 @@
+#include "LDM_Common.idl"
+
+// This module defines the base structure for data and commands applicable to all kinds of effectors.
+// The scope of this module, relative to the whole effector system, includes the effector physical platform and the associated ballistic calculator.
+// 
+// 
+module P_Tactical_Effector_PSM
+{
+   enum T_TacticalEffectorState
+   {
+      L_TacticalEffectorState_Nominal_Safe,
+      L_TacticalEffectorState_Nominal_Armed,
+      L_TacticalEffectorState_Nominal_Jammed,
+      L_TacticalEffectorState_Training,
+      L_TacticalEffectorState_Off,
+      L_TacticalEffectorState_Maintenance
+   };
+
+   enum T_SafetyZoneState
+   {
+      L_SafetyZoneState_Activated,
+      L_SafetyZoneState_Deactivated
+   };
+
+   // Describes the readiness of the firing circuit of an effector.
+   enum T_EffectorReadiness
+   {
+      L_EffectorReadiness_LOADED,
+      L_EffectorReadiness_READY_TO_FIRE,
+      L_EffectorReadiness_NOT_READY_TO_FIRE,
+      L_EffectorReadiness_ARMED
+   };
+
+   // Describes the target tracking mode of an effector.
+   enum T_TrackingMode
+   {
+      L_TrackingMode_OBSERVATION,
+      L_TrackingMode_FIRE_ON_MOVING_TARGET,
+      L_TrackingMode_DEACTIVATED
+   };
+
+   // Describes the type of a safety zone.
+   // Three types of safety zones are taken into consideration :
+   // - Elevation depression zones aims at preventing the effector from firing into the platform it is part of (ex. vehicle). Elevation depression zones cannot be added / removed and cannot be overridden or deactivated.
+   // - Firing inhibit zones are associated with the platform topology (ex. hatches). Firing inhibit zones cannot be added / removed but can be overridden and deactivated.
+   // - User-defined safety zones can be added / removed to define additional safety zones specific to the platform. They can be overridden and deactivated.
+   enum T_SafetyZoneType
+   {
+      L_SafetyZoneType_ELEVATION_DEPRESSION_ZONE,
+      L_SafetyZoneType_FIRING_INHIBIT_ZONE,
+      L_SafetyZoneType_USER_DEFINED_SAFETY_ZONE
+   };
+
+   // Describes the ways a tactical effector can be operated.
+   enum T_EffectorOperationMode
+   {
+      L_EffectorOperationMode_NORMAL,
+      L_EffectorOperationMode_MANUAL
+   };
+
+   // A list of elements of type OperationMode.
+   typedef sequence <T_EffectorOperationMode> T_ListOfOperationModes;
+
+   // Set the operation mode of an effector.
+   struct C_Tactical_Effector_setOperationMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_EffectorOperationMode A_mode;
+   };
+   #pragma keylist C_Tactical_Effector_setOperationMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Define a new user-defined safety zone for the effector.
+   // User-defined safety zones can be added / removed and can be overridden.
+   struct C_Tactical_Effector_addUserDefinedSafetyZone
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_areaEndPositionAzimuth;
+      P_LDM_Common::T_AngleInRadiansType A_areaEndPositionElevation;
+      P_LDM_Common::T_AngleInRadiansType A_areaStartPositionAzimuth;
+      P_LDM_Common::T_AngleInRadiansType A_areaStartPositionElevation;
+   };
+   #pragma keylist C_Tactical_Effector_addUserDefinedSafetyZone A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the tracking mode of an effector.
+   struct C_Tactical_Effector_setTrackingMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_TrackingMode A_mode;
+   };
+   #pragma keylist C_Tactical_Effector_setTrackingMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Describes the status of a generic tactical effector (offensive or defensive weapon).
+   // The scope of this status, relative to the whole effector system, includes the effector physical platform and the associated ballistic calculator.
+   // 
+   struct C_Tactical_Effector
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_EffectorReadiness A_readiness;
+      T_TrackingMode A_trackingMode;
+      P_LDM_Common::T_Boolean A_safetyZonesOverridden;
+      P_LDM_Common::T_DistanceInMetresType A_ammunitionMaximumRange;
+      P_LDM_Common::T_DistanceInMetresType A_effectiveRange;
+      P_LDM_Common::T_DistanceInMetresType A_maximumRange;
+      T_EffectorOperationMode A_operationMode;
+      T_TacticalEffectorState A_currentState;
+      P_LDM_Common::T_IdentifierType A_effectorSpecification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_safetyZones_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_fireEvents_sourceID;
+   };
+   #pragma keylist C_Tactical_Effector A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Describes the static parameters of a generic tactical effector (offensive or defensive weapon).
+   struct C_Tactical_Effector_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_trackingModesSupported;
+      P_LDM_Common::T_Boolean A_safetyZonesOverrideSupported;
+      P_LDM_Common::T_Boolean A_fireRequestSupported;
+      P_LDM_Common::T_Boolean A_rangeDependsOnAmmunition;
+      P_LDM_Common::T_ShortString A_systemName;
+      T_ListOfOperationModes A_supportedOperationModes;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedEffectors_sourceID;
+   };
+   #pragma keylist C_Tactical_Effector_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the activation of the zone (activated, deactivated).
+   // This command is not valid on a zone of type Elevation Depression Zone.
+   // 
+   struct C_Safety_Zone_setActivation
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_isActivated;
+   };
+   #pragma keylist C_Safety_Zone_setActivation A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Remove a user-defined safety zone.
+   struct C_Safety_Zone_removeUserDefinedSafetyZone
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Safety_Zone_removeUserDefinedSafetyZone A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Describes an angular zone where fire is inhibited for safety reasons (ex. to avoid hitting other equipment mounted next to the weapon).
+   // Three types of safety zones are taken into consideration :
+   // - Elevation depression zones aims at preventing the effector from firing into the platform it is part of (ex. vehicle). Elevation depression zones cannot be added / removed and cannot be overridden or deactivated.
+   // - Firing inhibit zones are associated with the platform topology (ex. hatches). Firing inhibit zones cannot be added / removed but can be overridden and deactivated.
+   // - User-defined safety zones can be added / removed to define additional safety zones specific to the platform. They can be overridden and deactivated.
+   struct C_Safety_Zone
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_StartPositionElevation;
+      P_LDM_Common::T_AngleInRadiansType A_StartPositionAzimuth;
+      P_LDM_Common::T_AngleInRadiansType A_EndPositionElevation;
+      P_LDM_Common::T_AngleInRadiansType A_EndPositionAzimuth;
+      P_LDM_Common::T_Boolean A_Entered;
+      T_SafetyZoneType A_Type;
+      T_SafetyZoneState A_currentState;
+      P_LDM_Common::T_IdentifierType A_tacticalEffector_sourceID;
+   };
+   #pragma keylist C_Safety_Zone A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Describes the single data source for all fire events, whatever the kind of effector that was involved.
+   // 
+   struct C_Fire_Event
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_fireInSafetyZone;
+      P_LDM_Common::T_IdentifierType A_tacticalEffector_sourceID;
+   };
+   #pragma keylist C_Fire_Event A_sourceID.A_resourceId A_sourceID.A_instanceId
+};

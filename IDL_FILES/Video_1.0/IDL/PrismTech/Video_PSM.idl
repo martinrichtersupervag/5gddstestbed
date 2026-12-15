@@ -1,0 +1,1733 @@
+#include "LDM_Common.idl"
+
+// The primary purpose of this module is to abstract and control video devices. The video device is split into three functional parts:
+// 
+//     Video Source
+//     Video Stream
+//     Video Processing
+// 
+// Video Source: This submodule is used to control an optical sensor (e.g. a camera) with its functions like zoom or focus. Modifying the video source attributes will lead to a change in all video streams based on the video source. Video stream: This submodule is used to control and provide video streams and meta information about them. It allows controlling properties like the resolution, framerate or a digital zoom and provides information like the encoding parameters, height/width, compression and the pixel format. Video Processing: This submodule is used to control and handle video processing functions like white balance or noise reduction. 
+// 
+// $Rev: 4721 $
+module P_Video_PSM
+{
+   enum T_Video_Source_Processor_StateType
+   {
+      L_Video_Source_Processor_StateType_Operational_SubMode_Blank_Video,
+      L_Video_Source_Processor_StateType_Operational_SubMode_Built_In_Test,
+      L_Video_Source_Processor_StateType_Operational_SubMode_Daytime,
+      L_Video_Source_Processor_StateType_Operational_SubMode_Low_Light,
+      L_Video_Source_Processor_StateType_Maintenance_SubMode_Boresight,
+      L_Video_Source_Processor_StateType_Maintenance_SubMode_Calibration,
+      L_Video_Source_Processor_StateType_Maintenance_SubMode_Software_Update,
+      L_Video_Source_Processor_StateType_Maintenance_SubMode_Test
+   };
+
+   enum T_Exposure_StateType
+   {
+      L_Exposure_StateType_MANUAL_SHUTTER_OPEN,
+      L_Exposure_StateType_MANUAL_SHUTTER_CLOSED,
+      L_Exposure_StateType_AUTO_SHUTTER
+   };
+
+   enum T_Gain_StateType
+   {
+      L_Gain_StateType_AUTO_ON,
+      L_Gain_StateType_AUTO_OFF
+   };
+
+   enum T_Offset_StateType
+   {
+      L_Offset_StateType_AUTO_ON,
+      L_Offset_StateType_AUTO_OFF
+   };
+
+   enum T_Black_Level_StateType
+   {
+      L_Black_Level_StateType_AUTO_ON,
+      L_Black_Level_StateType_AUTO_OFF
+   };
+
+   enum T_White_Clip_StateType
+   {
+      L_White_Clip_StateType_AUTO_ON,
+      L_White_Clip_StateType_AUTO_OFF
+   };
+
+   enum T_Source_Zoom_StateType
+   {
+      L_Source_Zoom_StateType_STATIC,
+      L_Source_Zoom_StateType_TRANSITIONING
+   };
+
+   // RDE_18535_
+   enum T_Focus_StateType
+   {
+      L_Focus_StateType_AUTO,
+      L_Focus_StateType_MANUAL_Hold,
+      L_Focus_StateType_MANUAL_Plus,
+      L_Focus_StateType_MANUAL_Minus
+   };
+
+   enum T_IR_Band_Sensor_StateType
+   {
+      L_IR_Band_Sensor_StateType_Operational_SubMode_Blank_Video,
+      L_IR_Band_Sensor_StateType_Operational_SubMode_Built_In_Test,
+      L_IR_Band_Sensor_StateType_Operational_SubMode_Daytime,
+      L_IR_Band_Sensor_StateType_Operational_SubMode_Low_Light,
+      L_IR_Band_Sensor_StateType_Maintenance_SubMode_Boresight,
+      L_IR_Band_Sensor_StateType_Maintenance_SubMode_Calibration,
+      L_IR_Band_Sensor_StateType_Maintenance_SubMode_Software_Update,
+      L_IR_Band_Sensor_StateType_Maintenance_SubMode_Test
+   };
+
+   enum T_Cooler_StateType
+   {
+      L_Cooler_StateType_ON,
+      L_Cooler_StateType_OFF
+   };
+
+   enum T_Polarity_StateType
+   {
+      L_Polarity_StateType_WHITE_HOT,
+      L_Polarity_StateType_BLACK_HOT
+   };
+
+   //  
+   enum T_Visual_Band_Sensor_StateType
+   {
+      L_Visual_Band_Sensor_StateType_Operational_SubMode_Blank_Video,
+      L_Visual_Band_Sensor_StateType_Operational_SubMode_Built_In_Test,
+      L_Visual_Band_Sensor_StateType_Operational_SubMode_Daytime,
+      L_Visual_Band_Sensor_StateType_Operational_SubMode_Low_Light,
+      L_Visual_Band_Sensor_StateType_Maintenance_SubMode_Boresight,
+      L_Visual_Band_Sensor_StateType_Maintenance_SubMode_Calibration,
+      L_Visual_Band_Sensor_StateType_Maintenance_SubMode_Software_Update,
+      L_Visual_Band_Sensor_StateType_Maintenance_SubMode_Test
+   };
+
+   enum T_Stream_Zoom_StateType
+   {
+      L_Stream_Zoom_StateType_STATIC,
+      L_Stream_Zoom_StateType_TRANSITIONING
+   };
+
+   enum T_White_Balance_StateType
+   {
+      L_White_Balance_StateType_AUTO_ON,
+      L_White_Balance_StateType_AUTO_OFF
+   };
+
+   enum T_Wide_Dynamic_Range_StateType
+   {
+      L_Wide_Dynamic_Range_StateType_ON_Auto,
+      L_Wide_Dynamic_Range_StateType_ON_Manual,
+      L_Wide_Dynamic_Range_StateType_OFF
+   };
+
+   // This enumerator defines the available video inputs.
+   //  
+   enum T_VideoInputSelectType
+   {
+      L_VideoInputSelectType_BLANK_VIDEO,
+      L_VideoInputSelectType_VISUAL_IMAGE,
+      L_VideoInputSelectType_TEST_PATTERN_SELECTION,
+      L_VideoInputSelectType_THERMAL_IMAGE
+   };
+
+   // This enumerator defines the available colour manipulation modes for thermal Imaging cameras.
+   // 
+   //  
+   enum T_ColourManipulationType
+   {
+      L_ColourManipulationType_FALSE_COLOUR_IMAGES,
+      L_ColourManipulationType_MONOCHROME_IMAGES
+   };
+
+   // This enumerator defines the available frame integration modes. Frame Integration combines different frames to improve the picture.
+   // 
+   //  
+   enum T_FrameIntegrationSettingType
+   {
+      L_FrameIntegrationSettingType_ON,
+      L_FrameIntegrationSettingType_OFF
+   };
+
+   // This enumerator defines the available encoding settings.
+   //  
+   enum T_EncodingType
+   {
+      L_EncodingType_BAYER_ENCODING,
+      L_EncodingType_MONO_ENCODING,
+      L_EncodingType_RGB_ENCODING,
+      L_EncodingType_RGBA_ENCODING,
+      L_EncodingType_YUV_ENCODING
+   };
+
+   // This enumerator defines the available video compression formats.
+   // 
+   enum T_VideoCompressionType
+   {
+      L_VideoCompressionType_JPEG_2000COMPRESSED,
+      L_VideoCompressionType_MPEG_2,
+      L_VideoCompressionType_MPEG_4,
+      L_VideoCompressionType_UNCOMPRESSED,
+      L_VideoCompressionType_UNCOMPRESSED_PACKED,
+      L_VideoCompressionType_JPEG2000
+   };
+
+   // This enumerator defines the available scan modes.
+   enum T_ScanType
+   {
+      L_ScanType_SCAN_TYPE__DIGITAL_INTERLACED,
+      L_ScanType_SCAN_TYPE__DIGITAL_PROGRESSIVE
+   };
+
+   // This enumerator defines the available video formats.
+   enum T_DisplayFormatType
+   {
+      L_DisplayFormatType_DISPLAY_FORMAT__NTSC,
+      L_DisplayFormatType_DISPLAY_FORMAT__PAL,
+      L_DisplayFormatType_DISPLAY_FORMAT__PROGRESSIVEmerationliteral_2
+   };
+
+   // This enumerator defines the available colour selection.
+   enum T_ColourSelectType
+   {
+      L_ColourSelectType_COLOUR_SELECT__GREYSCALE,
+      L_ColourSelectType_COLOUR_SELECT__RED,
+      L_ColourSelectType_COLOUR_SELECT__BLUE,
+      L_ColourSelectType_COLOUR_SELECT__GREEN,
+      L_ColourSelectType_COLOUR_SELECT__GREEN_ON_RED,
+      L_ColourSelectType_COLOUR_SELECT__GREEN_ON_BLUE
+   };
+
+   // This enumerator defines the available resolution types.
+   enum T_ResolutionAdjustType
+   {
+      L_ResolutionAdjustType_BINNINIG,
+      L_ResolutionAdjustType_DECIMATION,
+      L_ResolutionAdjustType_INTERPOLATION
+   };
+
+   // Shutter speed in fractions of a second.
+   enum T_ShutterSpeedType
+   {
+      L_ShutterSpeedType_Sec_1,
+      L_ShutterSpeedType_Sec_1_2,
+      L_ShutterSpeedType_Sec_1_3,
+      L_ShutterSpeedType_Sec_1_6,
+      L_ShutterSpeedType_Sec_1_12,
+      L_ShutterSpeedType_Sec_1_25,
+      L_ShutterSpeedType_Sec_1_50,
+      L_ShutterSpeedType_Sec_1_75,
+      L_ShutterSpeedType_Sec_1_100,
+      L_ShutterSpeedType_Sec_1_120,
+      L_ShutterSpeedType_Sec_1_150,
+      L_ShutterSpeedType_Sec_1_215,
+      L_ShutterSpeedType_Sec_1_300,
+      L_ShutterSpeedType_Sec_1_425,
+      L_ShutterSpeedType_Sec_1_600,
+      L_ShutterSpeedType_Sec_1_1000,
+      L_ShutterSpeedType_Sec_1_1250,
+      L_ShutterSpeedType_Sec_1_1750,
+      L_ShutterSpeedType_Sec_1_2500,
+      L_ShutterSpeedType_Sec_1_3500,
+      L_ShutterSpeedType_Sec_1_6000,
+      L_ShutterSpeedType_Sec_1_10000
+   };
+
+   // Orientation of a video source
+   //  
+   //  
+   enum T_OrientationType
+   {
+      L_OrientationType_BOTH_NORMAL,
+      L_OrientationType_X_REVERSED,
+      L_OrientationType_Y_REVERSED,
+      L_OrientationType_BOTH_REVERSED
+   };
+
+   // Defines the available formats for the pixel in the picture.
+   //  
+   //  
+   enum T_PixelFormatType
+   {
+      L_PixelFormatType_UNDEFINED,
+      L_PixelFormatType_GRAY8,
+      L_PixelFormatType_RGB8_PLANAR,
+      L_PixelFormatType_RGB8_PACKED,
+      L_PixelFormatType_BGR8_PLANAR,
+      L_PixelFormatType_BGR8_PACKED,
+      L_PixelFormatType_YUV420_PLANAR,
+      L_PixelFormatType_YUV422_PLANAR,
+      L_PixelFormatType_YUV422_PACKED,
+      L_PixelFormatType_YUV444_PLANAR,
+      L_PixelFormatType_YUV444_PACKED
+   };
+
+   // Defines 2D coordinates in pixel.
+   //  
+   struct T_Coords2DType
+   {
+      P_LDM_Common::T_Int32 A_x;
+      P_LDM_Common::T_Int32 A_y;
+   };
+
+   // Defines a rectangle with its position and size.
+   //  
+   struct T_RectangleType
+   {
+      T_Coords2DType A_topLeft;
+      T_Coords2DType A_size;
+   };
+
+   // Type to hold binary picture data.
+   // 
+   // Rational: 2500000 bytes are enough to hold a slightly compressed HD-Ready picture.
+   // 
+   // 
+   //  
+   typedef sequence <P_LDM_Common::T_Char, 2500000> T_PictureDataType;
+
+   // Type to hold the line sizes for the video data.
+   //  
+   typedef sequence <P_LDM_Common::T_Int16, 5000> T_DataLineSizeType;
+
+   // Array Type for the available field of views
+   typedef sequence <P_LDM_Common::T_Double, 20> T_FieldOfViewArrayType;
+
+   // list of available operation modes for the shutter. RDE_18531_
+   enum T_ShutterOperationModeType
+   {
+      L_ShutterOperationModeType_MANUAL,
+      L_ShutterOperationModeType_AUTO
+   };
+
+   // Enumeration about shutter actions
+   enum T_ShutterActionType
+   {
+      L_ShutterActionType_OPEN,
+      L_ShutterActionType_CLOSE
+   };
+
+   // List of pixel formats
+   typedef sequence <T_PixelFormatType> T_PixelFormatListType;
+
+   // List of encodings.
+   typedef sequence <T_EncodingType> T_EncodingListType;
+
+   // Sets the colour mode of the video source.
+   struct C_Actual_Video_Source_setColourModel
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_EncodingType A_imageFormat;
+   };
+   #pragma keylist C_Actual_Video_Source_setColourModel A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The actual video source provides the video stream information.
+   struct C_Actual_Video_Source
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_EncodingType A_colourModel;
+      sequence <P_LDM_Common::T_IdentifierType> A_providesVideoStream_sourceID;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+   };
+   #pragma keylist C_Actual_Video_Source A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the frame rate of the stream.
+   //  
+   //  
+   struct C_Actual_Video_Stream_setFrameRate
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_frameRate;
+   };
+   #pragma keylist C_Actual_Video_Stream_setFrameRate A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the region of interest.
+   //  
+   //  
+   struct C_Actual_Video_Stream_setRegionOfInterest
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_RectangleType A_roi;
+   };
+   #pragma keylist C_Actual_Video_Stream_setRegionOfInterest A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Stops the distribution of the video stream.
+   //  
+   struct C_Actual_Video_Stream_cancelVideoStream
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Actual_Video_Stream_cancelVideoStream A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Requesting a video stream starts the transmission of the video stream. All attribute values can be changed while the stream is active by the set-operations of the attributes.
+   //  
+   struct C_Actual_Video_Stream_requestVideoStream
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_EncodingType A_encodingProperties;
+      T_RectangleType A_regionOfInterest;
+      T_Coords2DType A_scaleToSize;
+      T_PixelFormatType A_pixelFormat;
+      P_LDM_Common::T_Double A_FrameRate;
+      P_LDM_Common::T_IdentifierType A_videoSource;
+   };
+   #pragma keylist C_Actual_Video_Stream_requestVideoStream A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The video stream state consists of several information like the compression, encoding and format. 
+   //  
+   struct C_Actual_Video_Stream
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_RectangleType A_regionOfInterest;
+      P_LDM_Common::T_Double A_frameRate;
+      P_LDM_Common::T_MediumString A_streamLocation;
+      P_LDM_Common::T_IdentifierType A_compression_sourceID;
+      P_LDM_Common::T_IdentifierType A_format_sourceID;
+      P_LDM_Common::T_IdentifierType A_streamOrientation_sourceID;
+      P_LDM_Common::T_IdentifierType A_encoding_sourceID;
+      P_LDM_Common::T_IdentifierType A_resolution_sourceID;
+      P_LDM_Common::T_IdentifierType A_statistics_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_isProcessedBy_sourceID;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_streamZoom_sourceID;
+      P_LDM_Common::T_IdentifierType A_videoSource_sourceID;
+   };
+   #pragma keylist C_Actual_Video_Stream A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to select the video stream of a video source for a video sink, e.g. an image processing application. If one active video channel is required (e.g. the image processing only operates on one channel), the lowest stream ID denotes this active channel. 
+   struct C_Actual_Video_Sink_setVideoStream
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_VideoInputSelectType A_videoInput;
+      P_LDM_Common::T_IdentifierType A_videoStreamId;
+   };
+   #pragma keylist C_Actual_Video_Sink_setVideoStream A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The video stream input selection is handled by this entity. The Video Sink can either be a video display or a video processor.
+   struct C_Actual_Video_Sink
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_VideoInputSelectType A_streamInput;
+      sequence <P_LDM_Common::T_IdentifierType> A_selectedVideoStream_sourceID;
+   };
+   #pragma keylist C_Actual_Video_Sink A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The information about the actual video processing parameters is represented by this entity.
+   // 
+   struct C_Actual_Video_Processing
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_whiteBalance_sourceID;
+      P_LDM_Common::T_IdentifierType A_processingFunction_sourceID;
+      P_LDM_Common::T_IdentifierType A_wideDynamicRange_sourceID;
+      P_LDM_Common::T_IdentifierType A_videostream_sourceID;
+      P_LDM_Common::T_IdentifierType A_videoSink_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableFunctions_sourceID;
+   };
+   #pragma keylist C_Actual_Video_Processing A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure reports the video source specification data.
+   struct C_Video_Source_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_supports_Image_sourceID;
+      P_LDM_Common::T_IdentifierType A_supports_Sensor_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedVideoSource_sourceID;
+   };
+   #pragma keylist C_Video_Source_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure reports the support for setting for sensor functionality of the video source.
+   struct C_Video_Source_Sensor_Support
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_coolerSupported;
+      P_LDM_Common::T_Boolean A_focusSupported;
+      P_LDM_Common::T_Boolean A_polaritySupported;
+      P_LDM_Common::T_Boolean A_exposureSupported;
+      P_LDM_Common::T_Boolean A_zoomSupported;
+      P_LDM_Common::T_Boolean A_autoFocusSupported;
+      P_LDM_Common::T_Boolean A_autoExposureSupported;
+      P_LDM_Common::T_IdentifierType A_supports_Focus_sourceID;
+      P_LDM_Common::T_IdentifierType A_supports_Zoom_sourceID;
+      P_LDM_Common::T_IdentifierType A_supports_FOV_sourceID;
+      P_LDM_Common::T_IdentifierType A_videoSourceSpecification_sourceID;
+   };
+   #pragma keylist C_Video_Source_Sensor_Support A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure reports the support for setting for image functionality of the video source.
+   struct C_Video_Source_Image_Support
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_orientationSupported;
+      P_LDM_Common::T_Boolean A_falseColourSupported;
+      P_LDM_Common::T_Boolean A_boreSightSupported;
+      P_LDM_Common::T_Boolean A_gainSupported;
+      P_LDM_Common::T_Boolean A_whiteClipSupported;
+      P_LDM_Common::T_Boolean A_blackLevelSupported;
+      P_LDM_Common::T_Boolean A_offsetSupported;
+      P_LDM_Common::T_IdentifierType A_supports_Gain_sourceID;
+      P_LDM_Common::T_IdentifierType A_supports_black_Level_sourceID;
+      P_LDM_Common::T_IdentifierType A_supports_Offset_sourceID;
+      P_LDM_Common::T_IdentifierType A_supports_White_Clip_sourceID;
+      P_LDM_Common::T_IdentifierType A_videoSourceSpecification_sourceID;
+   };
+   #pragma keylist C_Video_Source_Image_Support A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure reports the video stream specification data.
+   struct C_Video_Stream_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_formatSupported;
+      P_LDM_Common::T_Boolean A_orientationSupported;
+      P_LDM_Common::T_Boolean A_zoomSupported;
+      P_LDM_Common::T_Boolean A_resolutionSupported;
+      P_LDM_Common::T_Boolean A_encodingSupported;
+      P_LDM_Common::T_Boolean A_compressionSupported;
+      P_LDM_Common::T_Boolean A_statisticsSupported;
+      T_EncodingListType A_supportedEncodings;
+      T_PixelFormatListType A_supportedPixelFormats;
+      P_LDM_Common::T_Boolean A_userDefinedRegionOfInterestSupported;
+      P_LDM_Common::T_Boolean A_scaleToSizeSupported;
+      P_LDM_Common::T_Boolean A_userDefinedFrameRateSupported;
+      P_LDM_Common::T_Boolean A_supportWhiteBalance;
+      P_LDM_Common::T_Boolean A_supportWideDynamicRange;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedVideoStream_sourceID;
+   };
+   #pragma keylist C_Video_Stream_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure reports the support for setting the zoom functionality of the video source.
+   struct C_Video_Source_Zoom_Support
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_maximumZoomLevel;
+      P_LDM_Common::T_Double A_minimumZoomLevel;
+      P_LDM_Common::T_IdentifierType A_videoSourceSensorSupport_sourceID;
+   };
+   #pragma keylist C_Video_Source_Zoom_Support A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure reports the support for setting the gain functionality of the video source.
+   struct C_Video_Source_Gain_Support
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_maximumGainValue;
+      P_LDM_Common::T_Double A_minimumGainValue;
+      P_LDM_Common::T_IdentifierType A_videoSourceImageSupport_sourceID;
+   };
+   #pragma keylist C_Video_Source_Gain_Support A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure reports the support for setting the focus functionality of the video source.
+   struct C_Video_Source_Focus_Support
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_maximumFocusValue;
+      P_LDM_Common::T_Double A_minimumFocusValue;
+      P_LDM_Common::T_Boolean A_discreteFocusSupported;
+      P_LDM_Common::T_Boolean A_continuousFocusSupported;
+      P_LDM_Common::T_IdentifierType A_videoSourceSensorSupport_sourceID;
+   };
+   #pragma keylist C_Video_Source_Focus_Support A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure reports the support for setting the black level functionality of the video source.
+   struct C_Video_Source_Black_Level_Support
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_maximumBlackLevelValue;
+      P_LDM_Common::T_Double A_minimumBlackLevelValue;
+      P_LDM_Common::T_IdentifierType A_videoSourceImageSupport_sourceID;
+   };
+   #pragma keylist C_Video_Source_Black_Level_Support A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure reports the support for setting the white clip functionality of the video source.
+   struct C_Video_Source_White_Clip_Support
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_maximumWhiteClipLevel;
+      P_LDM_Common::T_Double A_minimumWhiteClipLevel;
+      P_LDM_Common::T_IdentifierType A_videoSourceImageSupport_sourceID;
+   };
+   #pragma keylist C_Video_Source_White_Clip_Support A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure reports the support for setting the offset functionality of the video source.
+   // 
+   // Rationale: Offset is not the camera offset from a certain point in pixel or meters, it is a value commonly used by camera sensors to adjust the image processing. RDE_18541_
+   struct C_Video_Source_Offset_Support
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_maximumOffsetLevel;
+      P_LDM_Common::T_Double A_minimumOffsetLevel;
+      P_LDM_Common::T_IdentifierType A_videoSourceImageSupport_sourceID;
+   };
+   #pragma keylist C_Video_Source_Offset_Support A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   //  
+   struct C_Video_Source_Processor_setSourceProcessorMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Video_Source_Processor_StateType A_mode;
+   };
+   #pragma keylist C_Video_Source_Processor_setSourceProcessorMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The current video processor state can be manipulated by this data structure.
+   //  
+   // 
+   struct C_Video_Source_Processor
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Video_Source_Processor_StateType A_sourceSubmodeState;
+      P_LDM_Common::T_IdentifierType A_Actual_Video_Source_sourceID;
+   };
+   #pragma keylist C_Video_Source_Processor A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The optical sensor information is represented by several information like the black level and the focus.
+   struct C_Optical_Sensor
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_focus_sourceID;
+      P_LDM_Common::T_IdentifierType A_sourceZoom_sourceID;
+      P_LDM_Common::T_IdentifierType A_whiteClip_sourceID;
+      P_LDM_Common::T_IdentifierType A_black_Level_sourceID;
+      P_LDM_Common::T_IdentifierType A_exposure_sourceID;
+      P_LDM_Common::T_IdentifierType A_boresight_sourceID;
+      P_LDM_Common::T_IdentifierType A_sourceOrientation_sourceID;
+      P_LDM_Common::T_IdentifierType A_gain_sourceID;
+      P_LDM_Common::T_IdentifierType A_offset_sourceID;
+      P_LDM_Common::T_IdentifierType A_Actual_Video_Source_sourceID;
+   };
+   #pragma keylist C_Optical_Sensor A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Allows to set the shutter state manually. RDE_18533_
+   struct C_Exposure_operateShutterManually
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Exposure_StateType A_shutterState;
+      T_ShutterActionType A_mode;
+   };
+   #pragma keylist C_Exposure_operateShutterManually A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the operation mode. RDE_18531_
+   struct C_Exposure_setOperationMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ShutterOperationModeType A_mode;
+   };
+   #pragma keylist C_Exposure_setOperationMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to open or close the shutter.
+   struct C_Exposure_operateShutter
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ShutterSpeedType A_speed;
+   };
+   #pragma keylist C_Exposure_operateShutter A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to set the exposure settings of the selected video source.
+   struct C_Exposure_setExposure
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_frameRate;
+      T_FrameIntegrationSettingType A_frameIntegration;
+   };
+   #pragma keylist C_Exposure_setExposure A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The exposure settings can be altered for every video source. It consists of the exposure settings and the shutter operation.
+   // 
+   // State-chart represents the states of the shutter:
+   // OPEN
+   // TRANSITIONING
+   // CLOSED
+   // 
+   //  
+   struct C_Exposure
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_FrameIntegrationSettingType A_frameIntegration;
+      P_LDM_Common::T_Double A_frameRate;
+      T_ShutterOperationModeType A_operationMode;
+      T_ShutterSpeedType A_lastShutterSpeed;
+      T_Exposure_StateType A_shutterState;
+      P_LDM_Common::T_IdentifierType A_opticalSensorWithExposure_sourceID;
+   };
+   #pragma keylist C_Exposure A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to set the bore-sight settings in x and y axes of a video source.
+   struct C_Boresight_setBoresight
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_boresightXAxis;
+      P_LDM_Common::T_Double A_boresightYAxis;
+   };
+   #pragma keylist C_Boresight_setBoresight A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The current boresight settings per video source are represented by settings for the x and y axis.
+   struct C_Boresight
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_boresightXAxis;
+      P_LDM_Common::T_Double A_boresightYAxis;
+      P_LDM_Common::T_IdentifierType A_opticalSensorWithBoresight_sourceID;
+   };
+   #pragma keylist C_Boresight A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to reverse the orientation of the image in the x axis within the selected video source.
+   //  
+   struct C_Source_Orientation_setOrientation
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_OrientationType A_orientation;
+   };
+   #pragma keylist C_Source_Orientation_setOrientation A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the state of the image orientation of the selected video source.
+   // 
+   //  
+   struct C_Source_Orientation
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_OrientationType A_orientation;
+      P_LDM_Common::T_IdentifierType A_opticalSensorWiithOrientation_sourceID;
+   };
+   #pragma keylist C_Source_Orientation A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the step size per nudge step. RDE_18551_
+   //  
+   // 
+   struct C_Gain_setStepSize
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_stepSize;
+   };
+   #pragma keylist C_Gain_setStepSize A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to auto.
+   // 
+   // 
+   struct C_Gain_setAutoOn
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Gain_setAutoOn A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to manual.
+   struct C_Gain_setAutoOff
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Gain_setAutoOff A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually nudge the absolute gain value of the selected video source a number of steps.
+   struct C_Gain_nudgeGain
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_numberOfSteps;
+   };
+   #pragma keylist C_Gain_nudgeGain A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually set the absolute gain value for the selected video source.
+   // Absolute value is a value between 0 and 1 where 0 represents minimum gain value and 1 represents maximum gain value as defined in the specification class.
+   //  
+   struct C_Gain_setGainAbsolute
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_gainAbsolute;
+   };
+   #pragma keylist C_Gain_setGainAbsolute A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the video gain state for the selected video source.
+   //  
+   struct C_Gain
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_gainAbsolute;
+      P_LDM_Common::T_Double A_gainStepSize;
+      T_Gain_StateType A_gainState;
+      P_LDM_Common::T_IdentifierType A_opticalSensorWithGain_sourceID;
+   };
+   #pragma keylist C_Gain A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to auto.
+   // 
+   // 
+   struct C_Offset_setAutoOn
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Offset_setAutoOn A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to manual.
+   struct C_Offset_setAutoOff
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Offset_setAutoOff A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually nudge the absolute offset value of the selected video source a number of steps.
+   struct C_Offset_nudgeOffset
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_numberOfSteps;
+   };
+   #pragma keylist C_Offset_nudgeOffset A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually set the absolute offset value of the selected video source.
+   // Absolute value is a value between 0 and 1 where 0 represents minimum offset value and 1 represents maximum offset value as defined in the specification class.
+   //  
+   struct C_Offset_setOffsetAbsolute
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_offsetAbsolute;
+   };
+   #pragma keylist C_Offset_setOffsetAbsolute A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the step size per nudge step. RDE_18542_
+   //  
+   // 
+   struct C_Offset_setStepSize
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_stepSize;
+   };
+   #pragma keylist C_Offset_setStepSize A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the video offset (brightness) state of the selected video source.
+   //  
+   struct C_Offset
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_offsetAbsolute;
+      P_LDM_Common::T_Double A_offsetStepSize;
+      T_Offset_StateType A_offsetState;
+      P_LDM_Common::T_IdentifierType A_opticalSensorWithOffset_sourceID;
+   };
+   #pragma keylist C_Offset A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the step size of the nudge step. RDE_18540_
+   //  
+   // 
+   struct C_Black_Level_setStepSize
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_stepSize;
+   };
+   #pragma keylist C_Black_Level_setStepSize A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to auto.
+   // 
+   struct C_Black_Level_setAutoOn
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Black_Level_setAutoOn A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to manual.
+   struct C_Black_Level_setAutoOff
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Black_Level_setAutoOff A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually nudge the absolute black level value of the selected video source a number of steps.
+   struct C_Black_Level_nudgeBlackLevel
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_numberOfSteps;
+   };
+   #pragma keylist C_Black_Level_nudgeBlackLevel A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually set the absolute black level value of the selected video source.
+   // Absolute value is a value between 0 and 1 where 0 represents minimum black level value and 1 represents maximum black level value as defined in the specification class.
+   //  
+   struct C_Black_Level_setBlackLevelAbsolute
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_blackLevelAbsolute;
+   };
+   #pragma keylist C_Black_Level_setBlackLevelAbsolute A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the video black level state of the selected video source. The black level is the the minimal intensity taken by the video signal before it reaches saturation.
+   //  
+   struct C_Black_Level
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_blackLevelAbsolute;
+      P_LDM_Common::T_Double A_blackLevelStepSize;
+      T_Black_Level_StateType A_blackLevelState;
+      P_LDM_Common::T_IdentifierType A_opticalSensorWithBlackLevel_sourceID;
+   };
+   #pragma keylist C_Black_Level A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to auto.
+   // 
+   // 
+   struct C_White_Clip_setAutoOn
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_White_Clip_setAutoOn A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to manual.
+   struct C_White_Clip_setAutoOff
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_White_Clip_setAutoOff A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually nudge the absolute white clip value of the selected video source a number of steps.
+   struct C_White_Clip_nudgeWhiteClip
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_numberOfSteps;
+   };
+   #pragma keylist C_White_Clip_nudgeWhiteClip A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually set the absolute white clip value of the selected video source.
+   // Absolute value is a value between 0 and 1 where 0 represents minimum white clip value and 1 represents maximum white clip value as defined in the specification class.
+   //  
+   struct C_White_Clip_setWhiteClipAbsolute
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_whiteClipAbsolute;
+   };
+   #pragma keylist C_White_Clip_setWhiteClipAbsolute A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the step size of the nudge step. RDE_18539_
+   //  
+   // 
+   struct C_White_Clip_setStepSize
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_stepSize;
+   };
+   #pragma keylist C_White_Clip_setStepSize A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the video white clip state of the selected video source. White clip represents the maximal intensity taken by the video signal before it reaches saturation.
+   //  
+   struct C_White_Clip
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_whiteClipAbsolute;
+      P_LDM_Common::T_Double A_whiteClipStepSize;
+      T_White_Clip_StateType A_whiteClipStatus;
+      P_LDM_Common::T_IdentifierType A_opticalSensorWithWhiteClip_sourceID;
+   };
+   #pragma keylist C_White_Clip A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the field of view. RDE_18538_
+   //  
+   struct C_Source_Zoom_setFoV
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_verticalFoV;
+      P_LDM_Common::T_Double A_horizontalFoV;
+   };
+   #pragma keylist C_Source_Zoom_setFoV A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually nudge the absolute zoom value of the selected video source a number of steps.
+   struct C_Source_Zoom_nudgeZoom
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_numberOfSteps;
+   };
+   #pragma keylist C_Source_Zoom_nudgeZoom A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually set the absolute zoom value of the selected video source.
+   // Absolute value is a value between 0 and 1 where 0 represents minimum zoom value and 1 represents maximum zoom value as defined in the specification class.
+   //  
+   struct C_Source_Zoom_setZoomAbsolute
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_zoomAbsolute;
+   };
+   #pragma keylist C_Source_Zoom_setZoomAbsolute A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the step size for one nudge step. RDE_18537_
+   //  
+   // 
+   struct C_Source_Zoom_setStepSize
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_stepSize;
+   };
+   #pragma keylist C_Source_Zoom_setStepSize A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the video zoom state of the selected video source.
+   //  
+   struct C_Source_Zoom
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_zoomAbsolute;
+      P_LDM_Common::T_Double A_zoomStepSize;
+      P_LDM_Common::T_Double A_fieldOfViewHorizontal;
+      P_LDM_Common::T_Double A_fieldOfViewVertical;
+      T_Source_Zoom_StateType A_sourceZoomStatus;
+      sequence <P_LDM_Common::T_IdentifierType> A_associatedOpticalSensor_sourceID;
+   };
+   #pragma keylist C_Source_Zoom A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Focus_increaseFocus
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Focus_increaseFocus A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Focus_decreaseFocus
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Focus_decreaseFocus A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Focus_holdFocus
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Focus_holdFocus A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to auto.
+   // 
+   // 
+   struct C_Focus_setAutoOn
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Focus_setAutoOn A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to manual.
+   // 
+   struct C_Focus_setAutoOff
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Focus_setAutoOff A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually nudge the absolute focus value of the selected video source a number of steps.
+   struct C_Focus_nudgeFocus
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_numberOfSteps;
+   };
+   #pragma keylist C_Focus_nudgeFocus A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually set the absolute focus value of the selected video source. 
+   // Absolute value is a value between 0 and 1 where 0 represents minimum focus value and 1 represents maximum focus value as defined in the specification class.
+   //  
+   struct C_Focus_setFocusAbsolute
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_focusAbsolute;
+   };
+   #pragma keylist C_Focus_setFocusAbsolute A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the stepsize for the nudge command. RDE_18534_
+   //  
+   // 
+   struct C_Focus_setStepSize
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_stepSize;
+   };
+   #pragma keylist C_Focus_setStepSize A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the video focus state of the selected video source.
+   //  
+   struct C_Focus
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_focusAbsolute;
+      P_LDM_Common::T_Double A_focusStepSize;
+      T_Focus_StateType A_focusStatus;
+      P_LDM_Common::T_IdentifierType A_opticalSensorWithFocus_sourceID;
+   };
+   #pragma keylist C_Focus A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   //  
+   struct C_IR_Band_Sensor_setIRBandSensorMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_IR_Band_Sensor_StateType A_mode;
+   };
+   #pragma keylist C_IR_Band_Sensor_setIRBandSensorMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Represents the IR band sensor.
+   //  
+   struct C_IR_Band_Sensor
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_IR_Band_Sensor_StateType A_sensorSubMode;
+      P_LDM_Common::T_IdentifierType A_colour_sourceID;
+      P_LDM_Common::T_IdentifierType A_cooler_sourceID;
+      P_LDM_Common::T_IdentifierType A_polarity_sourceID;
+      P_LDM_Common::T_IdentifierType A_Optical_Sensor_sourceID;
+   };
+   #pragma keylist C_IR_Band_Sensor A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Commands the video source to set the output to either monochrome images or false colour images.
+   // 
+   struct C_IRColourScheme_setFalseColour
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ColourManipulationType A_colour;
+   };
+   #pragma keylist C_IRColourScheme_setFalseColour A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the state of the video source with respect to monochrome or false color images for TI video sources.
+   // 
+   struct C_IRColourScheme
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ColourManipulationType A_falseColour;
+      P_LDM_Common::T_IdentifierType A_itsSensor_sourceID;
+   };
+   #pragma keylist C_IRColourScheme A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the cooler state to on/off. RDE_18545_
+   struct C_Cooler_setCoolerState
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Cooler_StateType A_coolerState;
+   };
+   #pragma keylist C_Cooler_setCoolerState A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This topic reports the current state of the cooler associated with the video source and information about its usage for TI video sources.
+   //  
+   struct C_Cooler
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_DurationType A_coolerOnTime;
+      P_LDM_Common::T_DurationType A_coolerOnTotalTime;
+      T_Cooler_StateType A_coolerState;
+      P_LDM_Common::T_IdentifierType A_itsSensor_sourceID;
+   };
+   #pragma keylist C_Cooler A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to invert the polarity of the image contained within the video source i.e white hot to black hot or vice versa. Between the polarity is made by commanding the switch a second time. RDE_18543_
+   // 
+   // 
+   struct C_Polarity_invertPolarity
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Polarity_invertPolarity A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the polarity of the image contained within the video source i.e white hot to black hot or vice versa for TI video sources.
+   // 
+   struct C_Polarity
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Polarity_StateType A_videoPolarityStatus;
+      P_LDM_Common::T_IdentifierType A_itsSensor_sourceID;
+   };
+   #pragma keylist C_Polarity A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   //  
+   struct C_Visual_Band_Sensor_setVisualBandSensorMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Visual_Band_Sensor_StateType A_mode;
+   };
+   #pragma keylist C_Visual_Band_Sensor_setVisualBandSensorMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the sub mode of the visual band sensor.
+   //  
+   struct C_Visual_Band_Sensor
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Visual_Band_Sensor_StateType A_visualSensorSubMode;
+      P_LDM_Common::T_IdentifierType A_Optical_Sensor_sourceID;
+   };
+   #pragma keylist C_Visual_Band_Sensor A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the pixel format for the stream, which may differ from the pixel format of the source.
+   //  
+   //  
+   struct C_Format_setPixelFormat
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_PixelFormatType A_format;
+   };
+   #pragma keylist C_Format_setPixelFormat A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The video may be scaled to a certain size. While the region of interest may define an area of 1000x500 pixels in the original video source, it may scaled to 500x250 pixels. It is necessary to scale the video before transmitting it, to reduce the load on the network.
+   //  
+   //  
+   // 
+   struct C_Format_setScaleToSize
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Coords2DType A_scaleToSize;
+   };
+   #pragma keylist C_Format_setScaleToSize A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the format of the selected video stream.
+   // 
+   struct C_Format
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ScanType A_frameMode;
+      T_DisplayFormatType A_videoDisplayMode;
+      P_LDM_Common::T_Int32 A_videoHeight;
+      P_LDM_Common::T_Int32 A_videoWidth;
+      T_PixelFormatType A_pixelFormat;
+      P_LDM_Common::T_Int32 A_videoHeightOriginal;
+      P_LDM_Common::T_Int32 A_videoWidthOriginal;
+      T_DataLineSizeType A_dataLineSizes;
+      P_LDM_Common::T_IdentifierType A_videoStreamWithFormat_sourceID;
+   };
+   #pragma keylist C_Format A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to reverse the orientation of the image in the x-axis within the selected video stream.
+   //  
+   struct C_Stream_Orientation_setOrientation
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_OrientationType A_orientation;
+   };
+   #pragma keylist C_Stream_Orientation_setOrientation A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the state of the image orientation of the selected video stream.
+   struct C_Stream_Orientation
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_OrientationType A_orientation;
+      P_LDM_Common::T_IdentifierType A_videoStreamWithFormat_sourceID;
+   };
+   #pragma keylist C_Stream_Orientation A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the step size per nudge step. RDE_18552_
+   //  
+   // 
+   struct C_Stream_Zoom_setStepSize
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_stepSize;
+   };
+   #pragma keylist C_Stream_Zoom_setStepSize A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually nudge the absolute zoom value of the selected video stream a number of steps.
+   struct C_Stream_Zoom_nudgeZoom
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_numberOfSteps;
+   };
+   #pragma keylist C_Stream_Zoom_nudgeZoom A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually set the absolute zoom value of the selected video stream.
+   // Absolute value is a value between 0 and 1 where 0 represents minimum zoom value and 1 represents maximum zoom value as defined in the specification class.
+   //  
+   struct C_Stream_Zoom_setZoomAbsolute
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_zoomAbsolute;
+   };
+   #pragma keylist C_Stream_Zoom_setZoomAbsolute A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the video zoom state for the selected video stream.
+   struct C_Stream_Zoom
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_zoomAbsolute;
+      P_LDM_Common::T_Double A_zoomStepSize;
+      T_Stream_Zoom_StateType A_streamZoomStatus;
+      P_LDM_Common::T_IdentifierType A_videoStreamWithZoom_sourceID;
+   };
+   #pragma keylist C_Stream_Zoom A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents statistics associated with the selected video stream.
+   struct C_Statistics
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_meanReport;
+      P_LDM_Common::T_Double A_stdDev;
+      P_LDM_Common::T_IdentifierType A_videoStreamWithStatistics_sourceID;
+      P_LDM_Common::T_IdentifierType A_itsSpecification_sourceID;
+   };
+   #pragma keylist C_Statistics A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Commands to set the parameters related to video compression.
+   struct C_Compression_setCompression
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_factor;
+      T_VideoCompressionType A_format;
+      P_LDM_Common::T_Double A_frameRate;
+   };
+   #pragma keylist C_Compression_setCompression A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the video compression state of the selected video stream.
+   struct C_Compression
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_VideoCompressionType A_compressionFormat;
+      P_LDM_Common::T_Double A_compressionFrameRate;
+      P_LDM_Common::T_Double A_compressionFactor;
+      P_LDM_Common::T_IdentifierType A_videoStreamWithCompression_sourceID;
+   };
+   #pragma keylist C_Compression A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the colour channel
+   //  
+   struct C_Encoding_setColourChannel
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ColourSelectType A_colourChannel;
+   };
+   #pragma keylist C_Encoding_setColourChannel A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the encoding
+   struct C_Encoding_setEncodingType
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_EncodingType A_imageFormat;
+   };
+   #pragma keylist C_Encoding_setEncodingType A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the status of video encoding parameters of the selected video stream.
+   struct C_Encoding
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ColourSelectType A_colourChannel;
+      T_EncodingType A_imageFormat;
+      P_LDM_Common::T_IdentifierType A_videoStreamWithEncoding_sourceID;
+   };
+   #pragma keylist C_Encoding A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to set parameters which control the resolution of the output image, via the methods of binning and decimation & interpolation.
+   struct C_Resolution_setResolution
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_horizontal;
+      P_LDM_Common::T_Int32 A_vertical;
+      T_ResolutionAdjustType A_resolutionAdjustMethod;
+   };
+   #pragma keylist C_Resolution_setResolution A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the state of the parameters which control the resolution of the output image, via the methods of binning and decimation & interpolation.
+   struct C_Resolution
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_horizontal;
+      P_LDM_Common::T_Int32 A_vertical;
+      T_ResolutionAdjustType A_resolutionAdjustMethod;
+      P_LDM_Common::T_IdentifierType A_videoStreamWithResolution_sourceID;
+   };
+   #pragma keylist C_Resolution A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to auto.
+   // 
+   // 
+   struct C_White_Balance_setAutoOn
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_White_Balance_setAutoOn A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the mode to manual.
+   struct C_White_Balance_setAutoOff
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_White_Balance_setAutoOff A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually nudge the absolute white balance value of the selected video stream a number of steps.
+   struct C_White_Balance_nudgeWhiteBalance
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_numberOfSteps;
+   };
+   #pragma keylist C_White_Balance_nudgeWhiteBalance A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to manually set the absolute white balance value of the selected video stream.
+   // Absolute value is a value between 0 and 1 where 0 represents minimum white balance value and 1 represents maximum white balance value.
+   //  
+   struct C_White_Balance_setWhiteBalanceAbsolute
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_whiteBalanceAbsolute;
+   };
+   #pragma keylist C_White_Balance_setWhiteBalanceAbsolute A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set the step size of a nudge step.
+   //  
+   // 
+   struct C_White_Balance_setStepSize
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_stepSize;
+   };
+   #pragma keylist C_White_Balance_setStepSize A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the parameters related to white balance applied to the selected video stream. White balance is the intensity ratio coefficient to be applied to the colour channel during the white balancing.
+   // Absolute value is a value between 0 and 1 where 0 represents minimum white balance value and 1 represents maximum white balance value.
+   //  
+   struct C_White_Balance
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_whiteBalanceRatioAbsolute;
+      P_LDM_Common::T_Double A_whiteBalanceStepSize;
+      T_White_Balance_StateType A_whiteBalanceStatus;
+      P_LDM_Common::T_IdentifierType A_videoProcessorWithWhiteBalance_sourceID;
+   };
+   #pragma keylist C_White_Balance A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the video processing parameters.
+   // 
+   struct C_Processing_Function_setVideoProcessingFunction
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_functionName;
+      P_LDM_Common::T_ShortString A_mode;
+      P_LDM_Common::T_LongString A_parameters;
+   };
+   #pragma keylist C_Processing_Function_setVideoProcessingFunction A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the available image processing functions. RDE_18547_
+   struct C_Processing_Function
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_imageProcessingFunction;
+      P_LDM_Common::T_ShortString A_imageProcessingMode;
+      P_LDM_Common::T_LongString A_imageProcessingParameters;
+      P_LDM_Common::T_IdentifierType A_videoProcessorWithFunction_sourceID;
+   };
+   #pragma keylist C_Processing_Function A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   //  
+   struct C_Wide_Dynamic_Range_setDynamicRangeMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Wide_Dynamic_Range_StateType A_mode;
+   };
+   #pragma keylist C_Wide_Dynamic_Range_setDynamicRangeMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setting the dynamic range value.
+   struct C_Wide_Dynamic_Range_setDynamicRangeValue
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_dynamicRange;
+   };
+   #pragma keylist C_Wide_Dynamic_Range_setDynamicRangeValue A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the wide dynamic range settings of the video sink processor.
+   //  
+   struct C_Wide_Dynamic_Range
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_dynamicRange;
+      T_Wide_Dynamic_Range_StateType A_wideDynamicRangeStatus;
+      P_LDM_Common::T_IdentifierType A_videoStreamWithResolution_sourceID;
+   };
+   #pragma keylist C_Wide_Dynamic_Range A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The video frame is used to represent a frame from the video stream. The actual video frame (single picture from the video source) is split into chunks (data block).
+   //  
+   struct C_VideoFrame
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_frameNumber;
+      P_LDM_Common::T_Int32 A_StreamVersionNumber;
+      P_LDM_Common::T_IdentifierType A_videoStream_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_dataBlock_sourceID;
+   };
+   #pragma keylist C_VideoFrame A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Reports the supported Fields of View (continuous-min/max or discrete ones)
+   //  
+   struct C_Video_Source_FOV_Support
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_discreteFOVSupported;
+      T_FieldOfViewArrayType A_horizontalFOV;
+      T_FieldOfViewArrayType A_verticalFOV;
+      P_LDM_Common::T_IdentifierType A_videoSourceSensorSupport_sourceID;
+   };
+   #pragma keylist C_Video_Source_FOV_Support A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The data block defines a part of the actual video frame (single picture from the video source). The actual frame may be split into several data blocks in case the binary data of the frame are bigger than the defined frame data. 
+   // The underlying software (DDS, OS+TCP, OS+UDP, ...) splits the data block to packets of the configured MTU. 
+   // 
+   //  
+   //  
+   // 
+   struct C_DataBlock
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_dataBlockNumber;
+      T_PictureDataType A_frameBlock;
+      P_LDM_Common::T_IdentifierType A_videoFrame_sourceID;
+   };
+   #pragma keylist C_DataBlock A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The specification allows a more clearer definition what the data associated to the class mean.
+   // 
+   // Rationale: Statistics are not well definable and may be used in different ways. Thus the specification can be used to define the values of the statistic better.RDE_18550_
+   struct C_Statistics_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_name;
+      P_LDM_Common::T_LongString A_description;
+      sequence <P_LDM_Common::T_IdentifierType> A_associatedStatistics_sourceID;
+   };
+   #pragma keylist C_Statistics_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This data structure represents the available image processing functions. RDE_18547_
+   struct C_Processing_Function_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_imageProcessingFunction;
+      P_LDM_Common::T_ShortString A_imageProcessingMode;
+      P_LDM_Common::T_LongString A_imageProcessingParameters;
+      P_LDM_Common::T_IdentifierType A_providingVideoProcessor_sourceID;
+   };
+   #pragma keylist C_Processing_Function_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+};

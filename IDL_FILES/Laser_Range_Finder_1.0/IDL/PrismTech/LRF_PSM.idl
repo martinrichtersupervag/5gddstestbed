@@ -1,0 +1,238 @@
+#include "LDM_Common.idl"
+
+// This module defines the data model for a laser range finder.
+// 
+// $Rev: 4094 $
+module P_LRF_PSM
+{
+   enum T_TacticalSensorState
+   {
+      L_TacticalSensorState_BLANKING,
+      L_TacticalSensorState_ENABLED,
+      L_TacticalSensorState_OFF
+   };
+
+   // Identifies the detected size of a detection. This may not apply to all detection types. 
+   // Already identified sensors that can output this information (either fully or partially) are radars and motion detection inside a video stream.
+   struct T_BoundingBox
+   {
+      P_LDM_Common::T_AngleInRadiansType A_bearingSize;
+      P_LDM_Common::T_AngleInRadiansType A_elevationSize;
+      P_LDM_Common::T_DistanceInMetresType A_rangeSize;
+   };
+
+   // Accuracy of the location of a detection. This may be determined by the native precision of the sensor / detector, and the operational conditions.
+   // Each component of the precision is given as a number p, which indicates that the actual coordinate component belongs to the interval [c-p, c+p], where c is the value of the coordinate component. 
+   struct T_DetectionAccuracy
+   {
+      P_LDM_Common::T_AngleInRadiansType A_bearingAccuracy;
+      P_LDM_Common::T_AngleInRadiansType A_elevationAccuracy;
+      P_LDM_Common::T_DistanceInMetresType A_rangeAccuracy;
+   };
+
+   enum T_Laser_Range_Finder_StateType
+   {
+      L_Laser_Range_Finder_StateType_Inhibit,
+      L_Laser_Range_Finder_StateType_On,
+      L_Laser_Range_Finder_StateType_MultiPulseMode,
+      L_Laser_Range_Finder_StateType_SinglePulseMode
+   };
+
+   // Enumeration for the possible range order.
+   enum T_FirstOrLastType
+   {
+      L_FirstOrLastType_FIRST,
+      L_FirstOrLastType_LAST
+   };
+
+   // The status of a generic tactical sensor. 
+   struct C_Tactical_Sensor
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_falseAlarmProbability;
+      P_LDM_Common::T_Double A_detectionProbability;
+      T_TacticalSensorState A_currentState;
+      P_LDM_Common::T_IdentifierType A_sensorSpecification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_detections_sourceID;
+   };
+   #pragma keylist C_Tactical_Sensor A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The static capabilities of a generic tactical detector and the characteristics of the detections it can issue
+   // 
+   struct C_Tactical_Sensor_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_rangeSupported;
+      P_LDM_Common::T_Boolean A_detectionSizeSupported;
+      P_LDM_Common::T_Boolean A_accuracySupported;
+      P_LDM_Common::T_Boolean A_setDetectorStateSupported;
+      P_LDM_Common::T_Boolean A_detectionThreatLevelSupported;
+      P_LDM_Common::T_Int16 A_maxNumberOfDetectionLocations;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedSensors_sourceID;
+   };
+   #pragma keylist C_Tactical_Sensor_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This describes the location information for a detection. 
+   // There are three main information related to a detection location :
+   //  - detection coordinates
+   //  - precision of the coordinates if available
+   //  - size of the detected object if available
+   // 
+   // The set of available information depends on the originating sensor and detection condition. 
+   // For example, a Laser Warning System will return information about detection precision and detection orientation (coordinates without range), and an Acoustic Gunshot Detection System will return full coordinates if it can detect muzzle and mach waves. 
+   struct C_Detection_Location
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_BoundingBox A_detectionSize;
+      P_LDM_Common::T_CoordinatePolar3DType A_relativeLocation;
+      T_DetectionAccuracy A_relativeLocationAccuracy;
+      P_LDM_Common::T_Boolean A_rangeAvailable;
+      P_LDM_Common::T_IdentifierType A_detection_sourceID;
+   };
+   #pragma keylist C_Detection_Location A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The single data source for all detections, whatever the kind of sensor that issued them.
+   struct C_Detection
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_PercentageType A_confidence;
+      P_LDM_Common::T_Boolean A_threatIndicator;
+      sequence <P_LDM_Common::T_IdentifierType> A_detectionLocations_sourceID;
+      P_LDM_Common::T_IdentifierType A_sensor_sourceID;
+   };
+   #pragma keylist C_Detection A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The specification provides general data about the Laser Range Finder.
+   struct C_Laser_Range_Finder_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_DistanceInMetresType A_maximumRange;
+      P_LDM_Common::T_DistanceInMetresType A_minimumRange;
+      P_LDM_Common::T_Boolean A_multiPulseSupported;
+      P_LDM_Common::T_DistanceInMetresType A_rangeAccuracy;
+      P_LDM_Common::T_Int32 A_maximumDetectionsPerMeasurement;
+      sequence <P_LDM_Common::T_IdentifierType> A_associatedLaserRangeFinder_sourceID;
+   };
+   #pragma keylist C_Laser_Range_Finder_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Activates the laser range finder and changes it to on mode. 
+   struct C_Laser_Range_Finder_activateLaser
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Laser_Range_Finder_activateLaser A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Switches the laser range finder into inhibit mode. 
+   struct C_Laser_Range_Finder_inhibitFire
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Laser_Range_Finder_inhibitFire A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to fire the laser.
+   struct C_Laser_Range_Finder_singleFireLaser
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Laser_Range_Finder_singleFireLaser A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to stop the measurement of the laser.
+   struct C_Laser_Range_Finder_stopFiringLaser
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Laser_Range_Finder_stopFiringLaser A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to start the measurement of the laser in pulse mode.
+   // 
+   // 
+   // 
+   struct C_Laser_Range_Finder_startFiringLaser
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Laser_Range_Finder_startFiringLaser A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // indicate whether the first or the last range returned contains the strongest measurement
+   struct C_Laser_Range_Finder_setFirstOrLast
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_FirstOrLastType A_value;
+   };
+   #pragma keylist C_Laser_Range_Finder_setFirstOrLast A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // activates or deactivates the user defined minimum range.
+   struct C_Laser_Range_Finder_setMinimumRangeOn
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_minimumRangeOn;
+   };
+   #pragma keylist C_Laser_Range_Finder_setMinimumRangeOn A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the user defined minimum range. additionally the LRF has a minimum range that is defined by the device specification.
+   struct C_Laser_Range_Finder_setMinimumRange
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_DistanceInMetresType A_minimumRange;
+   };
+   #pragma keylist C_Laser_Range_Finder_setMinimumRange A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // 
+   // 
+   // 
+   // 
+   // The laser range finder data reports results of measuring activities.
+   struct C_Laser_Range_Finder
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_DistanceInMetresType A_userDefinedMinimumRange;
+      P_LDM_Common::T_Boolean A_userDefinedMinimumRangeOn;
+      T_FirstOrLastType A_firstOrLast;
+      T_Laser_Range_Finder_StateType A_lrfState;
+      P_LDM_Common::T_IdentifierType A_itsSpecification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_measurements_sourceID;
+      P_LDM_Common::T_IdentifierType A_Tactical_Sensor_Tactical_Sensor_sourceID;
+   };
+   #pragma keylist C_Laser_Range_Finder A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The actual measurement result of the laser range finder.
+   struct C_Laser_Range_Finder_Measurement
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_FirstOrLastType A_firstOrLast;
+      P_LDM_Common::T_IdentifierType A_associatedLRF_sourceID;
+      P_LDM_Common::T_IdentifierType A_Tactical_Sensor_Detection_sourceID;
+   };
+   #pragma keylist C_Laser_Range_Finder_Measurement A_sourceID.A_resourceId A_sourceID.A_instanceId
+};

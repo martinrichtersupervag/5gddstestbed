@@ -1,0 +1,639 @@
+#include "LDM_Common.idl"
+
+// Supports the setup and operation of all navigation devices installed on a platform.
+// 
+// Responsibilities of this domain are:
+// provide access to navigation data provided by the various navigation resources (GPS, INS etc) on the platform;
+// provide integrated navigation data for the platform, derived from multiple navigation resources;
+// support configuration of the various navigation resources on the platform.
+module P_Navigation_Reference_PSM
+{
+   // Specifies the possible values for reference datum.
+   enum T_HeadingReferenceDatum
+   {
+      L_HeadingReferenceDatum_MAGNETIC_FOR,
+      L_HeadingReferenceDatum_DATUM__TRUE_FOR,
+      L_HeadingReferenceDatum_DATUM__GRID_FOR
+   };
+
+   // Indicates the status of the current GPS key.
+   enum T_GpsKeyedStatusType
+   {
+      L_GpsKeyedStatusType_KEY_REQUIRED,
+      L_GpsKeyedStatusType_INVALID_KEY_RECEIVED,
+      L_GpsKeyedStatusType_KEY_ACCEPTED,
+      L_GpsKeyedStatusType_NO_ACTION_REQUIRED
+   };
+
+   // Indicates the mode of the current INS.
+   enum T_ModeStateType
+   {
+      L_ModeStateType_INITIALISING,
+      L_ModeStateType_GYRO_COMPASS_NOT_READY,
+      L_ModeStateType_INS_GYRO_COMPASS_DEGRADED,
+      L_ModeStateType_INS_GYRO_COMPASS_FULL,
+      L_ModeStateType_INS_NAV_MODE,
+      L_ModeStateType_INS_OFF
+   };
+
+   // Provides an indication of accuracy.  Values are:
+   // 
+   // GDOP -  Geometric Dilution of Precision
+   // 
+   // GPS ranging errors are magnified by the range vector differences between the receiver and the SVs. The volume of the shape described by the unit-vectors from the receiver to the SVs used in a position fix is inversely proportional to GDOP.
+   // 
+   // GDOP is computed from the geometric relationships between the receiver position and the positions of the satellites the receiver is using for navigation. For planning purposes GDOP is often computed from Almanacs and an estimated position. Estimated GDOP does not take into account obstacles that block the line-of-sight from the position to the satellites. Estimated GDOP may not be realizable in the field.
+   // 
+   // CEP - Circular Error Probable
+   // This is the value of the radius of a circle, centered at the actual position that contains 50% of the position estimates. Spherical Error Probable (SEP) is the spherical equivalent of CEP, that is the radius of a sphere, centered at the actual position, that contains 50% of the three dimension position estimates. As opposed to 2drms, drms, or RMS figures, CEP and SEP are not affected by large blunder errors making them an overly optimistic accuracy measure.
+   // 
+   // FOM - Figure of Merit
+   // A FOM is an indicator of receiver positioning or time accuracy which may be displayed to the operator or communicated to an integrated system. A FOM may be either a qualitative or quantitative measure, depending on the accuracy and integrity of the data used to calculate the FOM. In general, a FOM is not suitable for making integrity decisions where safety of life is concerned. However, a qualitative FOM may be perfectly suitable for integrity decisions regarding unmanned missions.
+   enum T_UncertaintyType
+   {
+      L_UncertaintyType_GDOP,
+      L_UncertaintyType_FOM,
+      L_UncertaintyType_CEP,
+      L_UncertaintyType_ERROR_RATING,
+      L_UncertaintyType_NONE_AVAILABLE
+   };
+
+   // Specifies the possible set of navigation resource types.
+   enum T_NavResourceType
+   {
+      L_NavResourceType_COMPASS_ONLY,
+      L_NavResourceType_GPS_ONLY,
+      L_NavResourceType_KEY_GPS_ONLY,
+      L_NavResourceType_INS_ONLY,
+      L_NavResourceType_GPS_AIDED_INS,
+      L_NavResourceType_KEY_GPS_AIDED_INS
+   };
+
+   // Requests the specified navigation resource to refresh the grid convergence value.
+   struct C_Navigation_Resource_requestGridConvergence
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Navigation_Resource_requestGridConvergence A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Requests the specified navigation resource to refresh the magnetic variation value.
+   struct C_Navigation_Resource_requestMagneticVariation
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Navigation_Resource_requestMagneticVariation A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Navigation_Resource_setMagneticVariation
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_magneticVariation;
+   };
+   #pragma keylist C_Navigation_Resource_setMagneticVariation A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // See attribute description.
+   // 
+   struct C_Navigation_Resource_setUTC
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_DateTimeType A_timeOfDay;
+   };
+   #pragma keylist C_Navigation_Resource_setUTC A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // See attribute description.
+   struct C_Navigation_Resource_setZeroVelocityUpdateMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_modeOn;
+   };
+   #pragma keylist C_Navigation_Resource_setZeroVelocityUpdateMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // See attribute description.
+   struct C_Navigation_Resource_setDataOutputRate
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_FrequencyInHertzType A_statusOutput;
+   };
+   #pragma keylist C_Navigation_Resource_setDataOutputRate A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // See attribute description.
+   struct C_Navigation_Resource_setCoordinateSystem
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_coordinateDatumTypeName;
+      P_LDM_Common::T_ShortString A_cordinateSystemTypeName;
+   };
+   #pragma keylist C_Navigation_Resource_setCoordinateSystem A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // See attribute description.
+   struct C_Navigation_Resource_setNorthReference
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_HeadingReferenceDatum A_datum;
+   };
+   #pragma keylist C_Navigation_Resource_setNorthReference A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Any device or integration service that provides navigation data.  Provides a starting point for accessing various items of navigation data.
+   struct C_Navigation_Resource
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_NavResourceType A_resourceType;
+      T_HeadingReferenceDatum A_northReference;
+      P_LDM_Common::T_FrequencyInHertzType A_dataOutputRate;
+      P_LDM_Common::T_Boolean A_zeroVelocityUpdateMode;
+      P_LDM_Common::T_DateTimeType A_UTC;
+      P_LDM_Common::T_AngleInRadiansType A_magneticVariation;
+      P_LDM_Common::T_AngleInRadiansType A_gridConvergence;
+      sequence <P_LDM_Common::T_IdentifierType> A_navigationResourceProvidingInputs_sourceID;
+      P_LDM_Common::T_IdentifierType A_motion_Limit_Setting_sourceID;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_selectedCoordinateDatumSpecification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType, 3> A_reportedAngularMotion_sourceID;
+      P_LDM_Common::T_IdentifierType A_reportedAttitude_sourceID;
+      P_LDM_Common::T_IdentifierType A_reportedHeading_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType, 3> A_reportedLinearMotion_sourceID;
+      P_LDM_Common::T_IdentifierType A_reportedNavigationFrameVelocity_sourceID;
+      P_LDM_Common::T_IdentifierType A_reportedPosition_sourceID;
+   };
+   #pragma keylist C_Navigation_Resource A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Any device that provides navigation data.
+   struct C_Navigation_Sensor
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_installation_Alignment_Setting_sourceID;
+      P_LDM_Common::T_IdentifierType A_Navigation_Resource_sourceID;
+   };
+   #pragma keylist C_Navigation_Sensor A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A GPS receiver is a device that accurately calculates geographical location by receiving information from GPS satellites.
+   // 
+   // The Global Positioning System (GPS) is a satellite-based navigation system made up of a network of a minimum of 24, but currently 30, satellites placed into orbit by the U.S. Department of Defense.
+   struct C_GPS_Receiver
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_GpsKeyedStatusType A_gpsKeyStatus;
+      P_LDM_Common::T_Boolean A_gpsReady;
+      P_LDM_Common::T_Boolean A_gpsInitialisationFail;
+      P_LDM_Common::T_Boolean A_spoofersDetected;
+      P_LDM_Common::T_Double A_positionError;
+      P_LDM_Common::T_Boolean A_gpsCriticalFailure;
+      P_LDM_Common::T_Int16 A_numberOfSatellitesAvailable;
+      P_LDM_Common::T_IdentifierType A_Navigation_Sensor_sourceID;
+   };
+   #pragma keylist C_GPS_Receiver A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Used to correct giro errors when no GPS position is available.
+   struct C_Inertial_Navigation_System_storeHeadingAlignment
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_BearingType A_heading;
+   };
+   #pragma keylist C_Inertial_Navigation_System_storeHeadingAlignment A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // An inertial navigation system (INS) is a navigation aid that uses a computer, motion sensors (accelerometers) and rotation sensors (gyroscopes) to continuously calculate via dead reckoning the position, orientation, and velocity (direction and speed of movement) of a moving object without the need for external references.
+   struct C_Inertial_Navigation_System
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_DurationType A_alignTimeToGo;
+      P_LDM_Common::T_Boolean A_positionRequest;
+      P_LDM_Common::T_Boolean A_positionFixReceived;
+      P_LDM_Common::T_Boolean A_positionFixAccepted;
+      P_LDM_Common::T_Boolean A_zeroVelocityUpdateRequest;
+      P_LDM_Common::T_Boolean A_insCriticalFailure;
+      P_LDM_Common::T_Boolean A_odometerNotCompatible;
+      P_LDM_Common::T_Double A_positionError;
+      P_LDM_Common::T_DurationType A_insTimeToReadiness;
+      T_ModeStateType A_insModeStatus;
+      P_LDM_Common::T_IdentifierType A_Navigation_Sensor_sourceID;
+   };
+   #pragma keylist C_Inertial_Navigation_System A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This allows calibration of the magnetometer to ensure generation of good navigation data.
+   struct C_Magnetometer_calibrateMagnetometer
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_BearingType A_bearingFromMagneticNorth;
+   };
+   #pragma keylist C_Magnetometer_calibrateMagnetometer A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // An instrument used for measuring magnetic forces, especially the earth's magnetism.
+   // 
+   // Used here to provide a North Reference.
+   struct C_Magnetometer
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_Navigation_Sensor_sourceID;
+   };
+   #pragma keylist C_Magnetometer A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the odometer distance travelled to zero.
+   struct C_Odometer_resetDistanceTravelled
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Odometer_resetDistanceTravelled A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This provides a measure of distance travelled, either during the lifetime of the platform (a standard odometer) or since a specified point (a trip odometer).
+   struct C_Odometer
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_DistanceInMetresType A_distanceTravelled;
+      P_LDM_Common::T_IdentifierType A_Navigation_Sensor_sourceID;
+   };
+   #pragma keylist C_Odometer A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the uncertainty types selected to qualify the height & position outputs from the Navigation Resource.
+   struct C_Position_setUncertaintyTypes
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_UncertaintyType A_height;
+      T_UncertaintyType A_position;
+   };
+   #pragma keylist C_Position_setUncertaintyTypes A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Provides the ability to enter current position manually in the case where there is no available navigation resource capable of providing current position.
+   struct C_Position_setCurrentPosition
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Coordinate3DType A_position;
+   };
+   #pragma keylist C_Position_setCurrentPosition A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The reported position. Additionally, an estimation of the position and  height errors are represented. 
+   // 
+   // The LDM standard coordinate datum for this is WGS84 (reference STANAG 2211).
+   struct C_Position
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Coordinate3DType A_currentPosition;
+      P_LDM_Common::T_IdentifierType A_positionUncertainty_sourceID;
+      P_LDM_Common::T_IdentifierType A_heightUncertainty_sourceID;
+      P_LDM_Common::T_IdentifierType A_reportingNavigationResource_sourceID;
+   };
+   #pragma keylist C_Position A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Used on occasions when it is required to set heading, for example for an IMU / INS that doesn�t have a North Finding capability, there is no heading sensor or situations where a sensor such as a magnetic compass is giving known incorrect readings.
+   // 
+   struct C_Heading_setCurrentHeading
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_BearingType A_heading;
+   };
+   #pragma keylist C_Heading_setCurrentHeading A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The reported heading.
+   struct C_Heading
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_BearingType A_heading;
+      P_LDM_Common::T_IdentifierType A_reportingNavigationResource_sourceID;
+   };
+   #pragma keylist C_Heading A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The reported attitude.
+   struct C_Attitude
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AttitudeType A_attitude;
+      P_LDM_Common::T_IdentifierType A_reportingNavigationResource_sourceID;
+   };
+   #pragma keylist C_Attitude A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Specifies the set of relevant capabilities provided by the specified type of navigation resource.
+   struct C_Navigation_Resource_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_FrequencyInHertzType A_maximumDataCalculationRate;
+      P_LDM_Common::T_Boolean A_worldMagneticModelSupported;
+      P_LDM_Common::T_IdentifierType A_supportedOutputs_sourceID;
+      P_LDM_Common::T_IdentifierType A_supportedSetup_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedNavigationResource_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_supportedCoordinateDatumSpecification_sourceID;
+   };
+   #pragma keylist C_Navigation_Resource_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The combination of axes available from the specified type of navigation resource. This is any single combination of pitch, roll & yaw.
+   struct C_Navigation_Resource_Attitude_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_pitchSupported;
+      P_LDM_Common::T_Boolean A_rollSupported;
+      P_LDM_Common::T_Boolean A_yawSupported;
+      P_LDM_Common::T_IdentifierType A_supportingResourceOutputSpecification_sourceID;
+   };
+   #pragma keylist C_Navigation_Resource_Attitude_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This describes the uncertainty type and value applied to navigation resource reported position data.
+   struct C_Position_Uncertainty
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_value;
+      T_UncertaintyType A_type;
+      P_LDM_Common::T_IdentifierType A_applicableHeight_sourceID;
+      P_LDM_Common::T_IdentifierType A_applicablePosition_sourceID;
+   };
+   #pragma keylist C_Position_Uncertainty A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the values for the angular limits in the pitch and roll axes.
+   struct C_Motion_Limit_Setting_setRollAndPitchLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_rollLimit;
+      P_LDM_Common::T_AngleInRadiansType A_pitchLimit;
+   };
+   #pragma keylist C_Motion_Limit_Setting_setRollAndPitchLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the values for the linear acceleration limits in the x, y and z axes.
+   struct C_Motion_Limit_Setting_setLinearAccelerationLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_xLimit;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_yLimit;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_zLimit;
+   };
+   #pragma keylist C_Motion_Limit_Setting_setLinearAccelerationLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the values for the linear velocity limits in the x, y and z axes.
+   struct C_Motion_Limit_Setting_setVelocityLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_xLimit;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_yLimit;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_zLimit;
+   };
+   #pragma keylist C_Motion_Limit_Setting_setVelocityLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the values for the angular acceleration limits in the pitch, roll and yaw axes.
+   struct C_Motion_Limit_Setting_setAngularAccelerationLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_rollLimit;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_pitchLimit;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_YawLimit;
+   };
+   #pragma keylist C_Motion_Limit_Setting_setAngularAccelerationLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the values for the angular rate limits in the pitch, roll and yaw axes.
+   struct C_Motion_Limit_Setting_setAngularRateLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_rollRateLimit;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_pitchRateLimit;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_yawRateLimit;
+   };
+   #pragma keylist C_Motion_Limit_Setting_setAngularRateLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The state of the navigation resource with respect to the limits that have been set in angular and linear velocity and acceleration.
+   struct C_Motion_Limit_Setting
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_pitchRateLimit;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_rollRateLimit;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_yawRateLimit;
+      P_LDM_Common::T_Boolean A_pitchRateExceedance;
+      P_LDM_Common::T_Boolean A_rollRateExceedance;
+      P_LDM_Common::T_Boolean A_yawRateExceedance;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_pitchAccelerationLimit;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_rollAccelerationLimit;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_yawAccelerationLimit;
+      P_LDM_Common::T_Boolean A_pitchAccelerationExceedance;
+      P_LDM_Common::T_Boolean A_rollAccelerationExceedance;
+      P_LDM_Common::T_Boolean A_yawAccelerationExceedance;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_xAxisVelocityLimit;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_yAxisVelocityLimit;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_zAxisVelocityLimit;
+      P_LDM_Common::T_Boolean A_xAxisVelocityExceedance;
+      P_LDM_Common::T_Boolean A_yAxisVelocityExceedance;
+      P_LDM_Common::T_Boolean A_zAxisVelocityExceedance;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_xAxisAccelerationLimit;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_yAxisAccelerationLimit;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_zAxisAccelerationLimit;
+      P_LDM_Common::T_Boolean A_xAxisAccelerationExcedance;
+      P_LDM_Common::T_Boolean A_yAxisAccelerationExcedance;
+      P_LDM_Common::T_Boolean A_zAxisAccelerationExcedance;
+      P_LDM_Common::T_AngleInRadiansType A_rollAngleLimit;
+      P_LDM_Common::T_Boolean A_rollAngleExceedance;
+      P_LDM_Common::T_AngleInRadiansType A_pitchAngleLimit;
+      P_LDM_Common::T_Boolean A_pitchAngleExceedance;
+   };
+   #pragma keylist C_Motion_Limit_Setting A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The velocity referenced to the navigation frame rather than referenced to platform axes. 
+   struct C_Navigation_Frame_Velocity
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_northVelocity;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_eastVelocity;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_downVelocity;
+      P_LDM_Common::T_IdentifierType A_reportingNavigationResource_sourceID;
+   };
+   #pragma keylist C_Navigation_Frame_Velocity A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The reported linear velocity & acceleration.
+   struct C_Linear_Motion
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_platformFrameVelocity;
+      P_LDM_Common::T_LinearAccelerationInMetresPerSecPerSecType A_platformFrameAcceleration;
+      P_LDM_Common::T_Axis3DType A_axis;
+      P_LDM_Common::T_IdentifierType A_reportingNavigationResource_sourceID;
+   };
+   #pragma keylist C_Linear_Motion A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets values for the linear offset of the Navigation Resource resulting from installation.
+   struct C_Installation_Alignment_Setting_setInstallationOffset
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_LinearOffsetType A_installationOffset;
+   };
+   #pragma keylist C_Installation_Alignment_Setting_setInstallationOffset A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets values for the angular offset of the Navigation Resource resulting from installation.
+   struct C_Installation_Alignment_Setting_setInstallationAttitude
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AttitudeType A_installationAttitude;
+   };
+   #pragma keylist C_Installation_Alignment_Setting_setInstallationAttitude A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The linear offset of the installed device from the nominal center point of the platform, and the attitude of the installed device.  These data are used to correct for the misalignment of the Navigation Resource installation.
+   struct C_Installation_Alignment_Setting
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_LinearOffsetType A_installationOffset;
+      P_LDM_Common::T_RotationalOffsetType A_installationAttitude;
+   };
+   #pragma keylist C_Installation_Alignment_Setting A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The support for navigation information provided by the specified type of navigation resource.  
+   struct C_Navigation_Resource_Output_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_headingSupported;
+      P_LDM_Common::T_Boolean A_positionSupported;
+      P_LDM_Common::T_Boolean A_platformFrameVelocitySupported;
+      P_LDM_Common::T_Boolean A_navigationFrameVelocitySupported;
+      P_LDM_Common::T_Boolean A_positionUncertaintySupported;
+      P_LDM_Common::T_Boolean A_heightSupported;
+      P_LDM_Common::T_Boolean A_heightUncertaintySupported;
+      P_LDM_Common::T_Boolean A_dateSupported;
+      P_LDM_Common::T_Boolean A_timeSupported;
+      P_LDM_Common::T_Boolean A_platformFrameAccelerationSupported;
+      P_LDM_Common::T_Boolean A_distanceCalculatedSinceSystemReady;
+      P_LDM_Common::T_IdentifierType A_supportedAttitudes_sourceID;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+   };
+   #pragma keylist C_Navigation_Resource_Output_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The support for setting up various inputs to the specified type of navigation resource.  
+   struct C_Navigation_Resource_Setup_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_setPositionSupported;
+      P_LDM_Common::T_Boolean A_setNorthReferenceSupported;
+      P_LDM_Common::T_Boolean A_setCoordinateSystemSupported;
+      P_LDM_Common::T_Boolean A_installationAlignmentSupported;
+      P_LDM_Common::T_Boolean A_limitsSupported;
+      P_LDM_Common::T_Boolean A_setDataOutputRatesSupported;
+      P_LDM_Common::T_Boolean A_keyedGpsSupported;
+      P_LDM_Common::T_IdentifierType A_supportingResourceSpecification_sourceID;
+   };
+   #pragma keylist C_Navigation_Resource_Setup_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The reported angular motion expressed as angular velocity and angular acceleration.
+   struct C_Angular_Motion
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngularAccelerationInRadiansPerSecPerSecType A_angularAccelerationAboutAxis;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_angularVelocityAboutAxis;
+      P_LDM_Common::T_Axis3DType A_axis;
+      P_LDM_Common::T_IdentifierType A_reportingNavigationResource_sourceID;
+   };
+   #pragma keylist C_Angular_Motion A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The speedometer device mounted on the platform.
+   struct C_Speedometer
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_measuredSpeed;
+      P_LDM_Common::T_IdentifierType A_Navigation_Sensor_sourceID;
+   };
+   #pragma keylist C_Speedometer A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Represents a geographic coordinate system, which is a coordinate system that enables locations on the Earth to be specified by a set of numbers or letters, or symbols. The coordinates are often chosen such that one of the numbers represents vertical position, and two or three of the numbers represent horizontal position. A common choice of coordinates is latitude, longitude and elevation
+   // 
+   // For example,, the Universal Transverse Mercator (UTM) and Universal Polar Stereographic (UPS) coordinate systems both use a metric-based cartesian grid laid out on a conformally projected surface to locate positions on the surface of the Earth. The UTM system is not a single map projection but a series of sixty, each covering 6-degree bands of longitude. The UPS system is used for the polar regions, which are not covered by the UTM system.
+   // 
+   struct C_Coordinate_System_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_coordinateSystemTypeName;
+      sequence <P_LDM_Common::T_IdentifierType> A_itsCoordinateDatumSpecifications_sourceID;
+   };
+   #pragma keylist C_Coordinate_System_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The allowable datums and their codes for the Geodetic Datum fields.
+   // 
+   // All Spatial Data must be referenced to a coordinate system. Geographic Information on the earth must be referenced to a Coordinate Reference System (CRS) based on a set of Geodetic Parameters. ISO standard 19111:2007 defines the conceptual schema for the description of spatial referencing by coordinates.
+   // 
+   // In order to combine or use multiple data sources together they must make use of the same Coordinate Reference System (CRS). In some situations transformations are required between CRSs to convert data.
+   // 
+   // Default Coordinate System and Datum
+   // Coordinate based calculations, and coordinate data published within the platform, should be performed within the same datum and coordinate system.  The LDM standard for this is WGS84 (reference STANAG 2211),  and this should be used for offboard messages too.  Presentation of coordinate data to the user in a more meaningful format (e.g. local grid coordinate system) should be in the user defined format.
+   // Locally Displayed Coordinate System and Datum
+   // The transformation from the default coordinate system to the user coordinate system should be carried out locally at the point of presentation (e.g. at the crewstation).
+   struct C_Coordinate_Datum_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_coordinateDatumTypeName;
+      sequence <P_LDM_Common::T_IdentifierType> A_selectedNavigationResources_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_supportingNavigationResourceSpecification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_baseCoordinateSystemSpecification_sourceID;
+   };
+   #pragma keylist C_Coordinate_Datum_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+};

@@ -1,0 +1,802 @@
+#include "LDM_Common.idl"
+
+// This module is mostly derived from the  "ControlFeature" section of the MIP Information Model (MIM) v4.0.1
+module P_Routes_PSM
+{
+   // The general mobility of a unit, seen as a whole.
+   // 
+   enum T_MobilityCodeType
+   {
+      L_MobilityCodeType_Dismounted,
+      L_MobilityCodeType_Air,
+      L_MobilityCodeType_Fixed_Wing_Air,
+      L_MobilityCodeType_Rotary_Wing_Air,
+      L_MobilityCodeType_Composite_Air,
+      L_MobilityCodeType_VSTOL_Air,
+      L_MobilityCodeType_Horse,
+      L_MobilityCodeType_Amphibious,
+      L_MobilityCodeType_Land,
+      L_MobilityCodeType_Railed_Land,
+      L_MobilityCodeType_Towed_Land,
+      L_MobilityCodeType_Tracked_Land,
+      L_MobilityCodeType_Wheeled_Land
+   };
+
+   // The assigned direction for the traffic on a route.
+   // 
+   enum T_RouteDirectionUsageCodeType
+   {
+      L_RouteDirectionUsageCodeType_One_Way,
+      L_RouteDirectionUsageCodeType_Two_Way,
+      L_RouteDirectionUsageCodeType_Alternating
+   };
+
+   // The mode of transportation of a Route Segment.
+   // 
+   enum T_ModeOfTransportationCodeType
+   {
+      L_ModeOfTransportationCodeType_Terrain,
+      L_ModeOfTransportationCodeType_Road,
+      L_ModeOfTransportationCodeType_Rail,
+      L_ModeOfTransportationCodeType_Air,
+      L_ModeOfTransportationCodeType_Sea,
+      L_ModeOfTransportationCodeType_Inland_Waterway,
+      L_ModeOfTransportationCodeType_Multi_Mode,
+      L_ModeOfTransportationCodeType_Pipeline
+   };
+
+   // The status of an Object destined for demolition.
+   // 
+   enum T_DemolitionStatusCodeType
+   {
+      L_DemolitionStatusCodeType_Abandoned_Incomplete,
+      L_DemolitionStatusCodeType_Cancelled,
+      L_DemolitionStatusCodeType_Executed,
+      L_DemolitionStatusCodeType_Planned_Preliminary,
+      L_DemolitionStatusCodeType_Planned_Reserve,
+      L_DemolitionStatusCodeType_Prepared_For_Execution,
+      L_DemolitionStatusCodeType_Proposed,
+      L_DemolitionStatusCodeType_State1,
+      L_DemolitionStatusCodeType_State2
+   };
+
+   // The operational status of the Obstacle.
+   // 
+   enum T_ObstacleOperationalStatusCodeType
+   {
+      L_ObstacleOperationalStatusCodeType_Breached,
+      L_ObstacleOperationalStatusCodeType_Cleared,
+      L_ObstacleOperationalStatusCodeType_Covered_By_Fire,
+      L_ObstacleOperationalStatusCodeType_Marked,
+      L_ObstacleOperationalStatusCodeType_Passable
+   };
+
+   // The status of an ObstacleGap.
+   // 
+   enum T_ObstacleGapStatusCodeType
+   {
+      L_ObstacleGapStatusCodeType_Closed,
+      L_ObstacleGapStatusCodeType_Open,
+      L_ObstacleGapStatusCodeType_Proved
+   };
+
+   // The level of difficulty of an obstacle bypass manoeuvre.
+   // 
+   enum T_DifficultyLevelCodeType
+   {
+      L_DifficultyLevelCodeType_Easy,
+      L_DifficultyLevelCodeType_Difficult,
+      L_DifficultyLevelCodeType_Impossible
+   };
+
+   // The assessed CBRN threat level of a Control Feature that defines a given operational area for friendly forces.
+   enum T_ControlFeatureCBRNThreatLevelCodeType
+   {
+      L_ControlFeatureCBRNThreatLevelCodeType_Low,
+      L_ControlFeatureCBRNThreatLevelCodeType_Medium,
+      L_ControlFeatureCBRNThreatLevelCodeType_High
+   };
+
+   // The echelon at which a Unit is meant to operate.
+   // 
+   enum T_EchelonCodeType
+   {
+      L_EchelonCodeType_Division,
+      L_EchelonCodeType_Force
+   };
+
+   // The protection status of the site corresponding to an Object (being either a Facility or the site encompassed by a Control Feature).
+   // 
+   enum T_SecurityStatusCodeType
+   {
+      L_SecurityStatusCodeType_None,
+      L_SecurityStatusCodeType_Guarded,
+      L_SecurityStatusCodeType_Secured
+   };
+
+   // The investigation status of the site encompassed by a Control Feature.
+   // 
+   enum T_ControlFeatureInvestigationStatusCodeType
+   {
+      L_ControlFeatureInvestigationStatusCodeType_None,
+      L_ControlFeatureInvestigationStatusCodeType_Investigation_Denied,
+      L_ControlFeatureInvestigationStatusCodeType_Under_Investigation,
+      L_ControlFeatureInvestigationStatusCodeType_Positive_Investigated,
+      L_ControlFeatureInvestigationStatusCodeType_Negative_Investigated
+   };
+
+   // The subjective indication obtained by a diver of the hardness of the liquid/solid surface interface. It is the result of a single arm thrust.
+   // 
+   enum T_GeographicFeatureBottomHardnessCodeType
+   {
+      L_GeographicFeatureBottomHardnessCodeType_No_Penetration,
+      L_GeographicFeatureBottomHardnessCodeType_Hand_Penetrates_To_Knuckles,
+      L_GeographicFeatureBottomHardnessCodeType_Arm_Penetrates_To_Wrist,
+      L_GeographicFeatureBottomHardnessCodeType_Hand_Penetrates_To_Palm,
+      L_GeographicFeatureBottomHardnessCodeType_Arm_Penetrates_to_Elbow,
+      L_GeographicFeatureBottomHardnessCodeType_Arm_Penetrates_To_Shoulder
+   };
+
+   // The physical status of a LiquidSurface.
+   // 
+   enum T_LiquidSurfaceConditionCodeType
+   {
+      L_LiquidSurfaceConditionCodeType_Drained,
+      L_LiquidSurfaceConditionCodeType_Ice,
+      L_LiquidSurfaceConditionCodeType_Liquid,
+      L_LiquidSurfaceConditionCodeType_Mixed
+   };
+
+   // The range of wave heights on a liquid surface.
+   // 
+   enum T_LiquidSurfaceSeaStateCodeType
+   {
+      L_LiquidSurfaceSeaStateCodeType_Glassy_Calm,
+      L_LiquidSurfaceSeaStateCodeType_High,
+      L_LiquidSurfaceSeaStateCodeType_Moderate,
+      L_LiquidSurfaceSeaStateCodeType_Phenomenal,
+      L_LiquidSurfaceSeaStateCodeType_Rippled_Calm,
+      L_LiquidSurfaceSeaStateCodeType_Rough,
+      L_LiquidSurfaceSeaStateCodeType_Slight,
+      L_LiquidSurfaceSeaStateCodeType_Very_High,
+      L_LiquidSurfaceSeaStateCodeType_Very_Rough,
+      L_LiquidSurfaceSeaStateCodeType_Wavelets_Smooth
+   };
+
+   // The physical status of a solid surface area.
+   // 
+   enum T_SolidSurfaceConditionCodeType
+   {
+      L_SolidSurfaceConditionCodeType_Dust,
+      L_SolidSurfaceConditionCodeType_Earth,
+      L_SolidSurfaceConditionCodeType_Flood,
+      L_SolidSurfaceConditionCodeType_Ice,
+      L_SolidSurfaceConditionCodeType_Sand,
+      L_SolidSurfaceConditionCodeType_Snow
+   };
+
+   // The damage status of a solid surface.
+   // 
+   enum T_SolidSurfaceDamageCodeType
+   {
+      L_SolidSurfaceDamageCodeType_Cleared,
+      L_SolidSurfaceDamageCodeType_Contaminated,
+      L_SolidSurfaceDamageCodeType_Destroyed,
+      L_SolidSurfaceDamageCodeType_HeavilyDamaged,
+      L_SolidSurfaceDamageCodeType_LightlyDamaged,
+      L_SolidSurfaceDamageCodeType_ModeratelyDamaged,
+      L_SolidSurfaceDamageCodeType_Obstructed
+   };
+
+   // The firmness of a surface area, in terms of its ability to support land vehicles or helicopters.
+   // 
+   enum T_SolidSurfaceFirmnessCodeType
+   {
+      L_SolidSurfaceFirmnessCodeType_Very_Soft,
+      L_SolidSurfaceFirmnessCodeType_Soft,
+      L_SolidSurfaceFirmnessCodeType_Moderate,
+      L_SolidSurfaceFirmnessCodeType_Hard
+   };
+
+   // The composition of the surface of a Geographic Feature.
+   // 
+   enum T_GeographicFeatureSolidSurfaceCompositionCodeType
+   {
+      L_GeographicFeatureSolidSurfaceCompositionCodeType_Bedrock,
+      L_GeographicFeatureSolidSurfaceCompositionCodeType_Coral,
+      L_GeographicFeatureSolidSurfaceCompositionCodeType_Earth,
+      L_GeographicFeatureSolidSurfaceCompositionCodeType_Ice,
+      L_GeographicFeatureSolidSurfaceCompositionCodeType_Sand,
+      L_GeographicFeatureSolidSurfaceCompositionCodeType_Snow
+   };
+
+   // The type of surface of a GeographicFeature.
+   // 
+   enum T_GeographicfeatureSurfaceCategoryCodeType
+   {
+      L_GeographicfeatureSurfaceCategoryCodeType_Liquid_Surface,
+      L_GeographicfeatureSurfaceCategoryCodeType_Solid_Surface
+   };
+
+   // The nature of a tract of land.
+   // 
+   enum T_GeographicFeatureTerrainCode
+   {
+      L_GeographicFeatureTerrainCode_Flat,
+      L_GeographicFeatureTerrainCode_Hilly,
+      L_GeographicFeatureTerrainCode_Mountainous,
+      L_GeographicFeatureTerrainCode_Undulating,
+      L_GeographicFeatureTerrainCode_Urban
+   };
+
+   // The class of AirspaceControlMeans.
+   // 
+   enum T_AirspaceControlMeansCategoryCodeType
+   {
+      L_AirspaceControlMeansCategoryCodeType_Air_Contact_Point,
+      L_AirspaceControlMeansCategoryCodeType_Air_Control_Point,
+      L_AirspaceControlMeansCategoryCodeType_Air_Defence_Action_Area,
+      L_AirspaceControlMeansCategoryCodeType_Air_Defence_Area,
+      L_AirspaceControlMeansCategoryCodeType_Air_Defence_Identification_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Air_Defence_Operations_Area,
+      L_AirspaceControlMeansCategoryCodeType_Air_To_Air_Refuelling_Area,
+      L_AirspaceControlMeansCategoryCodeType_Air_Traffic_Control_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Airborne_Early_Warning_Area,
+      L_AirspaceControlMeansCategoryCodeType_Aircraft_Control_Position,
+      L_AirspaceControlMeansCategoryCodeType_Airspace_Boundary,
+      L_AirspaceControlMeansCategoryCodeType_Airspace_Control_Area,
+      L_AirspaceControlMeansCategoryCodeType_Airspace_Control_Subarea_Or_Sector,
+      L_AirspaceControlMeansCategoryCodeType_Airspace_Coordination_Area,
+      L_AirspaceControlMeansCategoryCodeType_Alert_Area,
+      L_AirspaceControlMeansCategoryCodeType_Altitude_Reservation_Area,
+      L_AirspaceControlMeansCategoryCodeType_Amphibious_Defence_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Amphibious_Objective_Area,
+      L_AirspaceControlMeansCategoryCodeType_Base_Defence_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Buffer_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Bullseye,
+      L_AirspaceControlMeansCategoryCodeType_Carrier_Control_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Class_A_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Class_B_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Class_C_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Class_D_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Class_E_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Class_F_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Class_G_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Close_Air_Support_Holding_Area,
+      L_AirspaceControlMeansCategoryCodeType_Combat_Air_Patrol_Area,
+      L_AirspaceControlMeansCategoryCodeType_Combat_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Control_Area,
+      L_AirspaceControlMeansCategoryCodeType_Coordinated_Air_Defence_Area,
+      L_AirspaceControlMeansCategoryCodeType_Coordinating_Altitude,
+      L_AirspaceControlMeansCategoryCodeType_Coordination_Fire_Line,
+      L_AirspaceControlMeansCategoryCodeType_Coordination_Level,
+      L_AirspaceControlMeansCategoryCodeType_Cross_Border_Area,
+      L_AirspaceControlMeansCategoryCodeType_Crossover_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Danger_Area,
+      L_AirspaceControlMeansCategoryCodeType_Deep_Battle_Synchronisation_Line,
+      L_AirspaceControlMeansCategoryCodeType_Drop_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Electronic_Combat_Area,
+      L_AirspaceControlMeansCategoryCodeType_End_Aerial_Refuelling_Point,
+      L_AirspaceControlMeansCategoryCodeType_Falcon_Radials_Area,
+      L_AirspaceControlMeansCategoryCodeType_Fighter_Engagement_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Final_Approach_Fix,
+      L_AirspaceControlMeansCategoryCodeType_Fire_Support_Coordination_Line,
+      L_AirspaceControlMeansCategoryCodeType_Fire_Umbrella,
+      L_AirspaceControlMeansCategoryCodeType_Flight_Information_Region,
+      L_AirspaceControlMeansCategoryCodeType_Force_Air_Coordination_Area,
+      L_AirspaceControlMeansCategoryCodeType_Forward_Edge_Of_The_Battle_Area,
+      L_AirspaceControlMeansCategoryCodeType_Forward_Line_Of_Troops,
+      L_AirspaceControlMeansCategoryCodeType_Forward_Operating_Location,
+      L_AirspaceControlMeansCategoryCodeType_Free_Fire_Area,
+      L_AirspaceControlMeansCategoryCodeType_Hand_Over_Gate,
+      L_AirspaceControlMeansCategoryCodeType_High_Altitude_Missile_Engagement_Zone,
+      L_AirspaceControlMeansCategoryCodeType_High_Density_Airspace_Control_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Identification_Friend_Foe_Switch_Off_Line,
+      L_AirspaceControlMeansCategoryCodeType_Identification_Friend_Foe_Switch_On_Line,
+      L_AirspaceControlMeansCategoryCodeType_Identification_Safety_Point,
+      L_AirspaceControlMeansCategoryCodeType_Identification_Safety_Range,
+      L_AirspaceControlMeansCategoryCodeType_Joint_Engagement_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Joint_Operations_Area,
+      L_AirspaceControlMeansCategoryCodeType_Kill_Box,
+      L_AirspaceControlMeansCategoryCodeType_Killing_Area,
+      L_AirspaceControlMeansCategoryCodeType_Land_Fighter_Engagement_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Land_Missile_Engagement_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Landing_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Low_Altitude_Missile_Engagement_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Main_Battle_Area,
+      L_AirspaceControlMeansCategoryCodeType_Maritime_Fighter_Engagement_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Maritime_Missile_Engagement_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Marshalling_Gate,
+      L_AirspaceControlMeansCategoryCodeType_Military_Operations_Area,
+      L_AirspaceControlMeansCategoryCodeType_Missile_Arc,
+      L_AirspaceControlMeansCategoryCodeType_No_Fire_Area,
+      L_AirspaceControlMeansCategoryCodeType_No_Fly_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Orbit_Point,
+      L_AirspaceControlMeansCategoryCodeType_Pickup_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Positive_Identification_Radar_Advisory_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Prohibited_Area,
+      L_AirspaceControlMeansCategoryCodeType_Reconnaissance_Area,
+      L_AirspaceControlMeansCategoryCodeType_Reduced_Coordination_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Reference_Point,
+      L_AirspaceControlMeansCategoryCodeType_Restricted_Fire_Area,
+      L_AirspaceControlMeansCategoryCodeType_Restricted_Fire_Line,
+      L_AirspaceControlMeansCategoryCodeType_Restricted_Operations_Area,
+      L_AirspaceControlMeansCategoryCodeType_Restricted_Operations_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Safe_Area_For_Evasion,
+      L_AirspaceControlMeansCategoryCodeType_Safe_Lane,
+      L_AirspaceControlMeansCategoryCodeType_Safety_Sector,
+      L_AirspaceControlMeansCategoryCodeType_Search_And_Rescue_Point,
+      L_AirspaceControlMeansCategoryCodeType_Ship_Control_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Short_Range_Air_Defence_Engagement_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Silent_Surface_To_AirMissile_Engagement_Zone,
+      L_AirspaceControlMeansCategoryCodeType_Special_Electronic_Mission_Area,
+      L_AirspaceControlMeansCategoryCodeType_Special_Operations_Forces_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Special_Use_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Surface_To_Air_Weapon_Control_Position,
+      L_AirspaceControlMeansCategoryCodeType_Surface_To_Surface_Missile_System_Area,
+      L_AirspaceControlMeansCategoryCodeType_Temporary_Segregated_Area,
+      L_AirspaceControlMeansCategoryCodeType_Terminal_Control_Area,
+      L_AirspaceControlMeansCategoryCodeType_Terminal_Radar_Service_Area,
+      L_AirspaceControlMeansCategoryCodeType_Training_Area,
+      L_AirspaceControlMeansCategoryCodeType_Transit_Corridor,
+      L_AirspaceControlMeansCategoryCodeType_Traverse_Level,
+      L_AirspaceControlMeansCategoryCodeType_Unmanned_Aerial_Vehicle_Airspace,
+      L_AirspaceControlMeansCategoryCodeType_Warning_Area,
+      L_AirspaceControlMeansCategoryCodeType_Weapons_Free_Zone
+   };
+
+   // The class of CBRNControlFeature.
+   // 
+   enum T_CBRNControlFeatureCategoryCodeType
+   {
+      L_CBRNControlFeatureCategoryCodeType_Biological_Atmospheric_Concentration_Contour_Line,
+      L_CBRNControlFeatureCategoryCodeType_Biological_Concentration_Time_Contour_Line,
+      L_CBRNControlFeatureCategoryCodeType_Biological_Surface_Deposition_Concentration_Contour_Line,
+      L_CBRNControlFeatureCategoryCodeType_Biologically_Contaminated_Area,
+      L_CBRNControlFeatureCategoryCodeType_CBRN_Cloud_Radius,
+      L_CBRNControlFeatureCategoryCodeType_CBRN_Hazard_Area,
+      L_CBRNControlFeatureCategoryCodeType_CBRN_Reading_Or_Sample_Or_Detection,
+      L_CBRNControlFeatureCategoryCodeType_CBRN_Release_Or_Attack_Area,
+      L_CBRNControlFeatureCategoryCodeType_CBRN_Zone_I,
+      L_CBRNControlFeatureCategoryCodeType_CBRN_Zone_II,
+      L_CBRNControlFeatureCategoryCodeType_Chemical_Atmospheric_Concentration_Contour_Line,
+      L_CBRNControlFeatureCategoryCodeType_Chemical_Concentration_Time_Contour_Line,
+      L_CBRNControlFeatureCategoryCodeType_Chemical_Surface_Deposition_Concentration_Contour_Line,
+      L_CBRNControlFeatureCategoryCodeType_Chemically_Contaminated_Area,
+      L_CBRNControlFeatureCategoryCodeType_Left_Radial_Line,
+      L_CBRNControlFeatureCategoryCodeType_Minimum_Safe_Distance_1,
+      L_CBRNControlFeatureCategoryCodeType_Minimum_Safe_Distance_2,
+      L_CBRNControlFeatureCategoryCodeType_Nuclear_Target,
+      L_CBRNControlFeatureCategoryCodeType_ROTA_Isolation_And_Hazard_Area,
+      L_CBRNControlFeatureCategoryCodeType_Radar_Determined_Contour_Of_Radioactive_Cloud,
+      L_CBRNControlFeatureCategoryCodeType_Radiation_Dose_Contour_Line,
+      L_CBRNControlFeatureCategoryCodeType_Radiation_Dose_Rate_Contour_Line,
+      L_CBRNControlFeatureCategoryCodeType_Radioactive_Area,
+      L_CBRNControlFeatureCategoryCodeType_Radioactive_Atmospheric_Concentration_Contour_Line,
+      L_CBRNControlFeatureCategoryCodeType_Radioactive_Surface_Deposition_Concentration_Contour_Line,
+      L_CBRNControlFeatureCategoryCodeType_Right_Radial_Line
+   };
+
+   // The class of Route.
+   // 
+   enum T_RouteCategoryCodeType
+   {
+      L_RouteCategoryCodeType_Advisory_Route,
+      L_RouteCategoryCodeType_Air_Corridor,
+      L_RouteCategoryCodeType_Air_Route,
+      L_RouteCategoryCodeType_Air_Traffic_Services_Route,
+      L_RouteCategoryCodeType_Airway,
+      L_RouteCategoryCodeType_Alternate_Supply_Route,
+      L_RouteCategoryCodeType_Approach_Corridor,
+      L_RouteCategoryCodeType_Area_Navigation_Route,
+      L_RouteCategoryCodeType_Conditional_Route,
+      L_RouteCategoryCodeType_Conventional_Route,
+      L_RouteCategoryCodeType_DCT,
+      L_RouteCategoryCodeType_Egress_Route,
+      L_RouteCategoryCodeType_Flight_Path,
+      L_RouteCategoryCodeType_Great_Circle_Route,
+      L_RouteCategoryCodeType_Ingress_Route,
+      L_RouteCategoryCodeType_Lateral_Route,
+      L_RouteCategoryCodeType_Low_Level_Transit_Route,
+      L_RouteCategoryCodeType_Main_Supply_Route,
+      L_RouteCategoryCodeType_Maritime_Minefield_Sweep_Track,
+      L_RouteCategoryCodeType_Maritime_Minelaying_Track,
+      L_RouteCategoryCodeType_Minimum_Risk_Route,
+      L_RouteCategoryCodeType_Polar_Route,
+      L_RouteCategoryCodeType_Q_Route,
+      L_RouteCategoryCodeType_Q_Route_Segment,
+      L_RouteCategoryCodeType_Reference_Track,
+      L_RouteCategoryCodeType_Return_To_Force_Route,
+      L_RouteCategoryCodeType_Rhumb_Line_Route,
+      L_RouteCategoryCodeType_Special_Corridor,
+      L_RouteCategoryCodeType_Standard_Route,
+      L_RouteCategoryCodeType_Standard_Use_Army_Aircraft_Flight_Route,
+      L_RouteCategoryCodeType_Supersonic_Route,
+      L_RouteCategoryCodeType_TACAN_Route,
+      L_RouteCategoryCodeType_Temporary_Minimum_Risk_Route,
+      L_RouteCategoryCodeType_Transit_Route,
+      L_RouteCategoryCodeType_Trunk_Route,
+      L_RouteCategoryCodeType_Unmanned_Aerial_Vehicle_Route,
+      L_RouteCategoryCodeType_Usual_Coastal_Route,
+      L_RouteCategoryCodeType_Variable_Track_Route
+   };
+
+   // The type of spatial association between an Organisation and a Control Feature.
+   // 
+   enum T_ControlFeatureSpatialAssociationCategoryCodeType
+   {
+      L_ControlFeatureSpatialAssociationCategoryCodeType_Encloses,
+      L_ControlFeatureSpatialAssociationCategoryCodeType_Intersects,
+      L_ControlFeatureSpatialAssociationCategoryCodeType_PartiallyEncloses
+   };
+
+   // The class of OtherControlFeature.
+   // 
+   enum T_otherControlFeatureCategoryCodeType
+   {
+      L_otherControlFeatureCategoryCodeType_Default1,
+      L_otherControlFeatureCategoryCodeType_Default2
+   };
+
+   // A line defined by 2 or more 3D co-ordinates.
+   typedef sequence <P_LDM_Common::T_Coordinate3DType> T_LineType;
+
+   // Represents another unit that is following the same route and must therefore collaborate with this unit.
+   struct C_Collaborating_Unit
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_unitId;
+      P_LDM_Common::T_IdentifierType A_leadPlatform_sourceID;
+   };
+   #pragma keylist C_Collaborating_Unit A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Represents the entity being routed.  Typically a vehicle or a soldier.
+   struct C_Platform_Following_Route
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_BearingType A_recommendedCourse;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_recommendedSpeed;
+      P_LDM_Common::T_DistanceInMetresType A_distanceRemaining;
+      P_LDM_Common::T_DurationType A_timeRemaining;
+      P_LDM_Common::T_Boolean A_outsidePlannedRoute;
+      P_LDM_Common::T_DistanceInMetresType A_distanceRemainingOnSegment;
+      P_LDM_Common::T_DurationType A_timeRemainingOnSegment;
+      P_LDM_Common::T_IdentifierType A_currentRoute_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_collaboratingUnit_sourceID;
+   };
+   #pragma keylist C_Platform_Following_Route A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The prescribed course to be travelled from a point of origin to a destination.
+   struct C_Route
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_MobilityCodeType A_mobility;
+      T_RouteCategoryCodeType A_categoryCode;
+      T_RouteDirectionUsageCodeType A_directionUsage;
+      T_ModeOfTransportationCodeType A_modeOfTransportation;
+      sequence <P_LDM_Common::T_IdentifierType> A_selectedPreferences_sourceID;
+      P_LDM_Common::T_IdentifierType A_routedPlatform_sourceID;
+      P_LDM_Common::T_IdentifierType A_Control_Feature_sourceID;
+   };
+   #pragma keylist C_Route A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A point to to be traversed on a route, with optional arrival and departure times.
+   struct C_Waypoint_On_Route
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_DateTimeType A_arrivalDateTime;
+      P_LDM_Common::T_DateTimeType A_departureDateTime;
+      P_LDM_Common::T_IdentifierType A_startOf_sourceID;
+      P_LDM_Common::T_IdentifierType A_endOf_sourceID;
+      P_LDM_Common::T_IdentifierType A_definedBy_sourceID;
+   };
+   #pragma keylist C_Waypoint_On_Route A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The specification of a portion of a route usually without an intermediate stop, as defined by two consecutive significant points.  Intended to be reused when planning routes.
+   // 
+   // BASTION_EXIT_ROUTE_1
+   // BASTION_EXIT_ROUTE_2
+   // 
+   // 
+   struct C_Route_Segment_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_MediumString A_routeSegmentName;
+      P_LDM_Common::T_IdentifierType A_start_sourceID;
+      P_LDM_Common::T_IdentifierType A_end_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_routeUsingComponent_sourceID;
+   };
+   #pragma keylist C_Route_Segment_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The specification of a point to be traversed.
+   struct C_Predefined_Waypoint
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Coordinate3DType A_waypointPosition;
+      P_LDM_Common::T_IdentifierType A_usedFor_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_starts_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_end_sourceID;
+      P_LDM_Common::T_IdentifierType A_poi_sourceID;
+   };
+   #pragma keylist C_Predefined_Waypoint A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A setting to determine the type of route that will be created.  Example instances are shown below:
+   // 
+   // FASTEST / YES
+   // AVOID TOLLS / NO
+   // AVOID MOTORWAYS / YES
+   // AVOID POTENTIAL CONTACTS / YES
+   struct C_Routing_Preference
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_preferenceName;
+      P_LDM_Common::T_Boolean A_preferenceValue;
+      sequence <P_LDM_Common::T_IdentifierType> A_routeWithPreference_sourceID;
+   };
+   #pragma keylist C_Routing_Preference A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A predefined location that can be used to define start / end and intermediate points on a route.  Example instances are shown below.
+   // 
+   // MILITARY SITE / CAMP BASTION
+   // MILITARY SITE / MOD ABBEY WOOD
+   // HOTEL / ALEXANDRA HOUSE HOTEL SWINDON
+   // RV/Company RV or Battlegroup RV
+   struct C_Point_Of_Interest_Or_Feature
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_MediumString A_poiTypeName;
+      P_LDM_Common::T_MediumString A_poiName;
+      P_LDM_Common::T_IdentifierType A_poiLocation_sourceID;
+   };
+   #pragma keylist C_Point_Of_Interest_Or_Feature A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A cleared route through an enemy or friendly obstacle that provides a passing force safe passage  sequentially. The route may be reduced and proofed as part of a breach operation, or constructed as part of a friendly obstacle.
+   struct C_Obstacle_Lane
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LineType A_laneLine;
+      P_LDM_Common::T_IdentifierType A_obstacleWithLane_sourceID;
+      P_LDM_Common::T_IdentifierType A_Control_Feature_sourceID;
+   };
+   #pragma keylist C_Obstacle_Lane A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Provides a placeholder for linking to a counterpart map that contains this control feature.
+   struct C_Map
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      sequence <P_LDM_Common::T_IdentifierType> A_featureOnMap_sourceID;
+   };
+   #pragma keylist C_Map A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A portion of a route usually without an intermediate stop, as defined by two consecutive significant points.
+   struct C_Route_Segment
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_RouteCategoryCodeType A_categoryCode;
+      T_MobilityCodeType A_mobility;
+      T_ModeOfTransportationCodeType A_modeOfTransportation;
+      T_LineType A_segmentLine;
+      P_LDM_Common::T_IdentifierType A_start_sourceID;
+      P_LDM_Common::T_IdentifierType A_end_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_componentReusedForRoute_sourceID;
+      P_LDM_Common::T_IdentifierType A_Control_Feature_sourceID;
+   };
+   #pragma keylist C_Route_Segment A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A Control Feature that represents a natural or man-made object that creates a physical impediment to or hazard for the movement of vehicles, personnel or formations.
+   // Remarks:
+   // The term 'obstacle' is preferred in the land environment whereas the term 'obstruction' is preferred in the air and water environments.
+   struct C_Obstacle
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_LongString A_assessmentText;
+      T_DemolitionStatusCodeType A_demolitionStatusCode;
+      P_LDM_Common::T_Boolean A_isCBRNThreat;
+      P_LDM_Common::T_Boolean A_isManMade;
+      P_LDM_Common::T_LongString A_observationText;
+      T_ObstacleOperationalStatusCodeType A_operationalStatusCode;
+      P_LDM_Common::T_Coordinate3DType A_position;
+      sequence <P_LDM_Common::T_IdentifierType> A_lane_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_gap_sourceID;
+      P_LDM_Common::T_IdentifierType A_obstacleBypass_sourceID;
+      P_LDM_Common::T_IdentifierType A_owningBarrier_sourceID;
+      P_LDM_Common::T_IdentifierType A_Control_Feature_sourceID;
+   };
+   #pragma keylist C_Obstacle A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A non-tangible Feature of military interest that is administratively specified, may be represented by a geometric figure, and is associated with the conduct of military operations.
+   // Remarks:
+   // A Control Feature is an abstract object created or assigned by military authorities for the purposes of planning and coordination, especially in operational areas. It is a non-permanent point (e.g., start point for a road move, or a reserved demolition), line (e.g., a Main supply route or No fire line), area (e.g., a Slow-go area), or volume (e.g., an air corridor) that may be overlaid on a map. A Control Feature would normally be drawn on a map overlay, traced, or superimposed onto digitised map data and assigned a descriptive title, symbol, or name (e.g., Line of departure, Corps boundary).
+   // 
+   struct C_Control_Feature
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_LongString A_descriptiveText;
+      T_EchelonCodeType A_echelonCode;
+      T_ControlFeatureCBRNThreatLevelCodeType A_cbrnThreatLevel;
+      T_ControlFeatureInvestigationStatusCodeType A_investigationStatus;
+      P_LDM_Common::T_Boolean A_isActive;
+      T_SecurityStatusCodeType A_securityStatus;
+      P_LDM_Common::T_MediumString A_name;
+      sequence <P_LDM_Common::T_IdentifierType> A_componentFeatures_sourceID;
+      P_LDM_Common::T_IdentifierType A_compositeFeature_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_mapContainingFeature_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_delineatingGeographicFeature_sourceID;
+      P_LDM_Common::T_IdentifierType A_itsSpatially_Related_Control_Features_2_sourceID;
+      P_LDM_Common::T_IdentifierType A_itsSpatially_Related_Control_Features_1_sourceID;
+   };
+   #pragma keylist C_Control_Feature A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // An area through an enemy or friendly obstacle that provides a passing force safe passage in tactical formation. The area (whose width and direction will allow a friendly force to pass through) may be reduced and proofed as part of a breach operation, or constructed as part of a friendly obstacle.
+   // 
+   struct C_Obstacle_Gap
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ObstacleGapStatusCodeType A_statusCode;
+      T_LineType A_area;
+      P_LDM_Common::T_IdentifierType A_obstacleWithGap_sourceID;
+      P_LDM_Common::T_IdentifierType A_Control_Feature_sourceID;
+   };
+   #pragma keylist C_Obstacle_Gap A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A coordinated series of obstacles designed or employed to detect, channel, direct, restrict, delay or stop the movement of an opposing force, and to impose additional losses in personnel, time and equipment on the opposing force.
+   // 
+   struct C_Barrier
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      sequence <P_LDM_Common::T_IdentifierType> A_constituentObstacles_sourceID;
+      P_LDM_Common::T_IdentifierType A_Control_Feature_sourceID;
+   };
+   #pragma keylist C_Barrier A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A tactical manoeuvring around an obstacle, position, or enemy force to maintain the momentum of advance.
+   // 
+   struct C_Obstacle_Bypass
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_DifficultyLevelCodeType A_difficultyLevel;
+      T_LineType A_bypassLine;
+      P_LDM_Common::T_IdentifierType A_bypassedObstacle_sourceID;
+      P_LDM_Common::T_IdentifierType A_Control_Feature_sourceID;
+   };
+   #pragma keylist C_Obstacle_Bypass A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A ControlFeature that reserves airspace for airspace users, restricts the action of airspace users, controls the actions of airspace users, and/or requires airspace users to accomplish specific actions.
+   // 
+   struct C_Airspace_Control_Means
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_AirspaceControlMeansCategoryCodeType A_categoryCode;
+      P_LDM_Common::T_LongString A_transitInstructionText;
+      P_LDM_Common::T_IdentifierType A_Control_Feature_sourceID;
+   };
+   #pragma keylist C_Airspace_Control_Means A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A Control Feature that involves chemical, biological, radiological or nuclear materiel individually or in combination.
+   struct C_CBRN_Control_Feature
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_CBRNControlFeatureCategoryCodeType A_categoryCode;
+      T_LineType A_area;
+      P_LDM_Common::T_IdentifierType A_Control_Feature_sourceID;
+   };
+   #pragma keylist C_CBRN_Control_Feature A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // 1. A line which delineates surface areas (or airspace) for the purpose of facilitating coordination and deconfliction of operations between adjacent units, formations or areas.
+   // 
+   // 2. A control measure normally drawn along identifiable terrain features and used to delineate areas of tactical responsibility between adjacent units and between higher headquarters to the rear of the subordinate units. Control measures which define the left and right limits of a unit's zone of action or sector. Together with the rear and forward boundary and a coordinating altitude, lateral boundaries define the area of operations for a commander.
+   // 
+   struct C_Organisation_Boundary
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_leftOrganisationName;
+      P_LDM_Common::T_ShortString A_rightOrganisationalName;
+      T_LineType A_boundary;
+      P_LDM_Common::T_IdentifierType A_Control_Feature_sourceID;
+   };
+   #pragma keylist C_Organisation_Boundary A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A Control Feature for which no further information is given other than its category.
+   // 
+   // This Class is not currently translated as no literals have been defined for the enum otherControlFeatureCategoryCode. If this Class is needed in future and literals are defined for the enum then translation needs to be re-enabled.
+   struct C_Other_Control_Feature
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_otherControlFeatureCategoryCodeType A_categoryCode;
+      P_LDM_Common::T_IdentifierType A_Control_Feature_sourceID;
+   };
+   #pragma keylist C_Other_Control_Feature A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Terrain characteristics of military significance.
+   // Remarks:
+   // A Geographic Feature is a permanent or durable natural feature.
+   // The Feature and Attribute Coding Catalog (FACC), Volume 4 of the DIGEST standard, provides a specification of GeographicFeatures. Supplemental information is drawn from STANAG 7074: Digital Geographic Exchange Standards (DIGEST), NATO UNCLASSIFIED, Edition 2.1, September 2001.
+   struct C_Geographic_Feature
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_minesArePresent;
+      T_GeographicFeatureBottomHardnessCodeType A_bottomHardnessCode;
+      P_LDM_Common::T_DistanceInMetresType A_bottomPenetrationDimension;
+      P_LDM_Common::T_Boolean A_hasRecirculatingSurface;
+      T_GeographicFeatureTerrainCode A_terrainCode;
+      P_LDM_Common::T_MediumString A_vegetation;
+      T_GeographicFeatureSolidSurfaceCompositionCodeType A_solidSurfaceCompositionCode;
+      P_LDM_Common::T_IdentifierType A_delineatedControlFeature_sourceID;
+      P_LDM_Common::T_IdentifierType A_liquidSurfaceAtFeature_sourceID;
+      P_LDM_Common::T_IdentifierType A_solidSurfaceAtFeature_sourceID;
+      P_LDM_Common::T_IdentifierType A_liquidBodyAtFeature_sourceID;
+   };
+   #pragma keylist C_Geographic_Feature A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The outermost boundary of a material body in a condition in which its particles move freely over each other.
+   // 
+   struct C_Liquid_Surface
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_LiquidSurfaceSeaStateCodeType A_seaStateCode;
+      T_LiquidSurfaceConditionCodeType A_surfaceConditionCode;
+      P_LDM_Common::T_BearingType A_waveDirectionCode;
+      P_LDM_Common::T_IdentifierType A_containingFeature_sourceID;
+   };
+   #pragma keylist C_Liquid_Surface A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The outermost boundary of a material body in a condition in which its particles are firmly and continuously coherent.
+   // 
+   struct C_Solid_Surface
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_SolidSurfaceDamageCodeType A_damageCode;
+      T_DemolitionStatusCodeType A_demolitionStatusCode;
+      T_SolidSurfaceConditionCodeType A_surfaceConditionCode;
+      T_SolidSurfaceFirmnessCodeType A_surfaceFirmnessCode;
+      P_LDM_Common::T_IdentifierType A_containingFeature_sourceID;
+   };
+   #pragma keylist C_Solid_Surface A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A physical structure in a condition in which its particles move freely over each other.
+   // 
+   struct C_Liquid_Body
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_bottomCurrentSpeed;
+      P_LDM_Common::T_DistanceInMetresType A_thermalLayerDepthDimension;
+      P_LDM_Common::T_SpeedInMetresPerSecType A_tidalStreamSpeed;
+      P_LDM_Common::T_DistanceInMetresType A_underwaterVisibilityDimension;
+      P_LDM_Common::T_IdentifierType A_containingFeature_sourceID;
+   };
+   #pragma keylist C_Liquid_Body A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Spatially_Related_Control_Features
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ControlFeatureSpatialAssociationCategoryCodeType A_categoryCode;
+      sequence <P_LDM_Common::T_IdentifierType> A_relatedFeature2_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_relatedFeature1_sourceID;
+   };
+   #pragma keylist C_Spatially_Related_Control_Features A_sourceID.A_resourceId A_sourceID.A_instanceId
+};
