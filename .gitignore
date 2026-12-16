@@ -17,6 +17,8 @@ __pycache__/
 
 # Podrizene repozitare s vlastnim lifecyclem
 Decosis_ROS2/
+Decosis_ROS/
 Decosis_gateway/
+Decosis_Gateway/
 Decosis_CID/
 Decosis_HUMS/
