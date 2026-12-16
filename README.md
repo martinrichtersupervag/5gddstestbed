@@ -14,6 +14,7 @@ Komponenta **Decosis_ROS2** představuje zdrojovou část (senzor / ROS 2 uzel) 
 - **Vstup (testovací fáze):** 3 statické testovací obrázky o rozlišení **400×400 px** (`cervena.jpg`, `modra.jpg`, `zelena.jpg`) rotované s frekvencí **1 snímek / s (1 Hz)**.
 - **Metadata:** Ke každému snímku jsou připojena **KLV (Key-Length-Value)** metadata *(v zadání označeno jako KVL)* obsahující **3 odlišné náhodné souřadnice** (např. GPS / lokální souřadnice cíle/senzoru pro daný snímek).
 - **Výstup:** Periodický stream snímků a doprovodných KLV metadat směrovaný přes 5G síť (`gateway-node` v `5Gtestbed`) do uzlu **Decosis_gateway**.
+- **NGVA řízení:** Přijímá NGVA příkazy `BLOCK` / `UNBLOCK` z `Decosis_HUMS` (pozastavení/obnovení odesílání pro testování výpadků) a filtruje CycloneDDS `InvalidSample`.
 
 ## Požadavky a prostředí
 
@@ -22,4 +23,5 @@ Komponenta **Decosis_ROS2** představuje zdrojovou část (senzor / ROS 2 uzel) 
 
 ## Další dokumentace
 
+- [FUNCTION.MD](./FUNCTION.MD) – stručný přehled výsledné činnosti komponenty a souborů.
 - [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) – podrobný implementační plán, datové formáty a testovací scénáře.

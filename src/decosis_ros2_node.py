@@ -31,10 +31,11 @@ def build_wire_packet(frame_id: int, klv_bytes: bytes, jpeg_bytes: bytes) -> byt
 
 
 class OptionalNgvaHeartbeat:
-    """Publishes Decosis_ROS2 NodeStatus on NGVA DDS if cyclonedds is available."""
+    """Publishes Decosis_ROS2 NodeStatus and listens for BLOCK/UNBLOCK commands on NGVA DDS."""
 
     def __init__(self, enabled: bool = True) -> None:
         self.writer = None
+        self.qos_reader = None
         self._cls = None
         if not enabled:
             return
@@ -43,6 +44,8 @@ class OptionalNgvaHeartbeat:
             from cyclonedds.domain import DomainParticipant
             from cyclonedds.topic import Topic
             from cyclonedds.pub import DataWriter
+            from cyclonedds.sub import DataReader
+            from cyclonedds.qos import Qos, Policy
             from cyclonedds.idl import IdlStruct
 
             @dataclass
@@ -58,27 +61,63 @@ class OptionalNgvaHeartbeat:
                 fps: float
                 detail: str
 
+            @dataclass
+            class DecosisQoSCommand(IdlStruct, typename="P_Video_PSM.DecosisQoSCommand"):
+                command_id: int
+                target_node: str
+                action: str
+                max_fps: float
+                timestamp_ns: int
+
             self._participant = DomainParticipant()
             self._topic = Topic(self._participant, "NGVA/Decosis/NodeStatus", DecosisNodeStatus)
+            self._qos_topic = Topic(self._participant, "NGVA/Decosis/QoSCommand", DecosisQoSCommand)
             self.writer = DataWriter(self._participant, self._topic)
+            self.qos_reader = DataReader(self._participant, self._qos_topic, qos=Qos(Policy.History.KeepLast(32)))
             self._cls = DecosisNodeStatus
         except Exception as exc:
             print(f"[Decosis_ROS2] NGVA DDS heartbeat disabled ({exc})", flush=True)
 
-    def publish(self, frames_sent: int, throughput_mb_s: float, fps: float, connected: bool) -> None:
+    def poll_block_state(self, currently_blocked: bool) -> bool:
+        if not self.qos_reader:
+            return currently_blocked
+        blocked = currently_blocked
+        for cmd in self.qos_reader.take(N=64):
+            if not hasattr(cmd, "target_node"):
+                continue
+            if cmd.target_node == "Decosis_ROS2":
+                act = cmd.action.upper()
+                if act == "BLOCK":
+                    blocked = True
+                    print("[Decosis_ROS2] Node BLOCKED via NGVA command", flush=True)
+                elif act == "UNBLOCK":
+                    blocked = False
+                    print("[Decosis_ROS2] Node UNBLOCKED via NGVA command", flush=True)
+        return blocked
+
+    def publish(self, frames_sent: int, throughput_mb_s: float, fps: float, connected: bool, blocked: bool = False) -> None:
         if not self.writer or not self._cls:
             return
+        if blocked:
+            status = "BLOCKED"
+            detail = "Zablokováno z HUMS (přenos pozastaven)"
+        elif connected:
+            status = "ONLINE"
+            detail = "Streaming 400x400 JPEG + KLV over 5G"
+        else:
+            status = "DEGRADED"
+            detail = "Reconnecting to Decosis_gateway"
         msg = self._cls(
             node_id="Decosis_ROS2",
-            status="ONLINE" if connected else "DEGRADED",
+            status=status,
             timestamp_ns=time.time_ns(),
-            video_source_connected=True,
+            video_source_connected=not blocked,
             cid_connected=False,
             qos_throttled=False,
-            throughput_mb_s=round(throughput_mb_s, 6),
+            throughput_mb_s=0.0 if blocked else round(throughput_mb_s, 8),
             frames_count=frames_sent,
-            fps=round(fps, 2),
-            detail="Streaming 400x400 JPEG + KLV over 5G" if connected else "Reconnecting to Decosis_gateway",
+            fps=0.0 if blocked else round(fps, 2),
+            detail=detail,
         )
         self.writer.write(msg)
 
@@ -107,6 +146,7 @@ def run_streamer(
 
     sock: Optional[socket.socket] = None
     frame_id = 0
+    blocked = False
     interval = 1.0 / max(fps, 0.05)
 
     print(
@@ -117,6 +157,18 @@ def run_streamer(
 
     while running:
         loop_start = time.monotonic()
+        blocked = heartbeat.poll_block_state(blocked)
+        if blocked:
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+                sock = None
+            heartbeat.publish(frame_id, 0.0, 0.0, connected=False, blocked=True)
+            time.sleep(interval)
+            continue
+
         if sock is None:
             try:
                 s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
