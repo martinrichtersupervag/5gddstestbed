@@ -12,7 +12,7 @@ Reference plan: [ISOLATION_PLAN.MD](../../../ISOLATION_PLAN.MD).
 
 ## Components
 - Firewall script: `files/dds_isolation_firewall.sh` → installed at `/usr/local/sbin/dds_isolation_firewall.sh` via `dds-isolation-firewall.service` (`Before=pve-container@.service`).
-- Exporter & passive `vmbr0` sniffer: `files/dds_isolation_exporter.py` → `dds-isolation-guard.service` on `192.168.20.1:9105/metrics` (internal only!).
+- Exporter & passive `vmbr0` sniffer: `files/dds_isolation_exporter.py` → `dds-isolation-guard.service` on `192.168.20.1:9105/metrics` (internal only!). Note: `/etc/cyclonedds.xml` checks (`pct exec`) run in a background thread (`_refresh_configs_loop`, 15 s) so `/metrics` never blocks Prometheus scrapes.
 - Mode switch: `./set_isolation_mode.sh strict|maintenance` (stored in `/etc/dds_isolation_mode`).
 
 ## Verification Procedure

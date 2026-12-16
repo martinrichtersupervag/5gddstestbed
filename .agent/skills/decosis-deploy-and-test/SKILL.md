@@ -29,7 +29,7 @@ description: >-
    - Upload via `scp` (never pipe UTF-8 text through PowerShell `| ssh`, which corrupts Czech characters).
    - Push into containers with `pct push` and restart using `pkill -f '[d]ecosis_...'` + `nohup python3 -u ... </dev/null >/var/log/decosis_*.log 2>&1 &` with `CYCLONEDDS_URI=file:///etc/cyclonedds.xml`.
 4. **Verify live end-to-end:**
-   - `GET http://192.168.0.233:8080/api/status` → all 4 nodes `ONLINE`, `overall_status: "OK"`, `alerts: []`.
+   - `GET http://192.168.100.6:8080/api/status` → all 4 nodes `ONLINE`, `overall_status: "OK"`, `alerts: []`.
    - `POST /api/qos/throttle` → `fps ~ 0.25`, Caution alert active → `POST /api/qos/resume` → alert cleared.
-   - `GET http://192.168.0.233:8080/metrics` → Prometheus metrics OK.
+   - `GET http://192.168.100.6:8080/metrics` → Prometheus metrics OK.
 5. **Update `FUNCTION.MD` and `README.md` if behavior changed, then commit & push inside the respective sub-repo.**

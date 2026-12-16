@@ -9,7 +9,7 @@ description: >-
 # Cluster Lifecycle (Proxmox VE & Ansible)
 
 ## Key Locations
-- Remote Proxmox host: configured in `proxmox.host.ini` (`proxmox_host=192.168.0.233`, `remote_dir=/root/5gddstestbed`, `ct_ids=201 202 203 204`).
+- Remote Proxmox host: configured in `proxmox.host.ini` (`proxmox_host=192.168.100.6`, `remote_dir=/root/5gddstestbed`, `ct_ids=201 202 203 204`).
 - Remote wrappers (from local PC): `./start_proxmox_cluster.sh`, `./stop_proxmox_cluster.sh`.
 - Direct Proxmox host scripts (`/root/5gddstestbed`):
   - `./create_cluster.sh` – creates `vmbr20`, NAT, SSH keys, CT `201–204`, `inventory.ini` (CT `204` MUST have `--memory 2048` minimum!).
@@ -24,7 +24,9 @@ description: >-
 1. Never overwrite or collide with Proxmox-side `start_cluster.sh` / `stop_cluster.sh`.
 2. Preserve all 4 DNAT port forwards in `site.yml` Play 5: `3000` (Grafana), `8080` (Decosis HUMS), `9090` (Prometheus), `9101` (Evaluator Metrics).
 3. Preserve Play 6 (`tags: [isolation, security]`) for `DDS_ISOLATION_GUARD`.
-4. Always validate Ansible syntax before pushing:
+4. Preserve `/dev/net/tun` passthrough for CT `203` (`gateway-node`) in `create_cluster.sh` (required for Open5GS `ogstun` and UERANSIM `uesimtun0`).
+5. Preserve CycloneDDS unicast `<Peers>` (`192.168.20.11`, `.12`, `.14`) across CT `201`, `202`, `204` in `site.yml`.
+6. Always validate Ansible syntax before pushing:
    ```bash
    ansible-playbook -i inventory.ini site.yml --syntax-check
    ```
