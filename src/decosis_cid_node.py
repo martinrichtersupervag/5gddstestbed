@@ -14,13 +14,14 @@
 from __future__ import annotations
 
 import argparse
+from collections import deque
 import json
 import os
 import signal
 import socket
 import threading
 import time
-from typing import Optional
+from typing import Deque, Optional, Tuple
 
 from detector import MockBasicObjectDetector, ObjectDetector
 from ngva_stanag_dds import (
@@ -52,12 +53,13 @@ class DecosisCidCore:
         self.reassembler = GvspReassembler()
 
         self.received_frames: int = 0
-        self.bytes_window: int = 0
-        self.frames_window: int = 0
-        self.window_start: float = time.monotonic()
+        self.rate_window_s: float = 8.0
+        self.start_ts: float = time.monotonic()
+        self._frame_samples: Deque[Tuple[float, int]] = deque()
         self.current_mb_s: float = 0.0
         self.current_fps: float = 0.0
 
+        self.blocked: bool = False
         self.last_gateway_ts: float = 0.0
         self.gateway_has_video_source: bool = False
         self.gateway_qos_throttled: bool = False
@@ -66,12 +68,15 @@ class DecosisCidCore:
         self._lock = threading.Lock()
 
     def feed_gvsp_datagram(self, datagram: bytes) -> Optional[Stanag4676TrackReport]:
+        if self.blocked:
+            return None
         frame = self.reassembler.feed(datagram)
         if frame is None:
             return None
         return self.process_frame(frame)
 
-    def process_frame(self, frame: GvspFrame) -> Stanag4676TrackReport:
+    def process_frame(self, frame: GvspFrame, now: Optional[float] = None) -> Stanag4676TrackReport:
+        t = now if now is not None else time.monotonic()
         klv = decode_klv(frame.klv_bytes)
         detections = self.detector.detect(frame.jpeg_bytes, klv)
         det = detections[0]
@@ -79,8 +84,7 @@ class DecosisCidCore:
 
         with self._lock:
             self.received_frames += 1
-            self.frames_window += 1
-            self.bytes_window += frame.total_wire_bytes
+            self._frame_samples.append((t, frame.total_wire_bytes))
             self.last_detected_object = det.object_type
             track_id = self.received_frames
 
@@ -101,6 +105,16 @@ class DecosisCidCore:
     def tick_status_and_alarms(self, now: Optional[float] = None) -> DecosisNodeStatus:
         t = now if now is not None else time.monotonic()
         with self._lock:
+            for cmd in self.bus.poll_qos_commands():
+                if cmd.target_node == "Decosis_CID":
+                    act = cmd.action.upper()
+                    if act == "BLOCK":
+                        self.blocked = True
+                        print("[Decosis_CID] Node BLOCKED via NGVA command", flush=True)
+                    elif act == "UNBLOCK":
+                        self.blocked = False
+                        print("[Decosis_CID] Node UNBLOCKED via NGVA command", flush=True)
+
             for st in self.bus.poll_statuses():
                 if st.node_id == "Decosis_gateway":
                     self.last_gateway_ts = t
@@ -110,15 +124,15 @@ class DecosisCidCore:
             gw_alive = self.last_gateway_ts > 0.0 and (t - self.last_gateway_ts) <= self.gateway_timeout_s
             video_src_ok = gw_alive and self.gateway_has_video_source
 
-            dt = max(t - self.window_start, 0.001)
-            if dt >= 1.0:
-                self.current_mb_s = (self.bytes_window / dt) / (1024.0 * 1024.0)
-                self.current_fps = self.frames_window / dt
-                self.bytes_window = 0
-                self.frames_window = 0
-                self.window_start = t
+            cutoff = t - self.rate_window_s
+            while self._frame_samples and self._frame_samples[0][0] < cutoff:
+                self._frame_samples.popleft()
+            eff_window = min(max(t - self.start_ts, 1.0), self.rate_window_s)
+            total_bytes = sum(b for _, b in self._frame_samples)
+            self.current_mb_s = (total_bytes / eff_window) / (1024.0 * 1024.0)
+            self.current_fps = len(self._frame_samples) / eff_window
 
-            if not video_src_ok:
+            if not self.blocked and not video_src_ok:
                 self._no_src_alarm_active = True
                 self.bus.publish_alarm(
                     DecosisAlarm(
@@ -130,7 +144,7 @@ class DecosisCidCore:
                         timestamp_ns=time.time_ns(),
                     )
                 )
-            elif self._no_src_alarm_active:
+            elif self._no_src_alarm_active and (video_src_ok or self.blocked):
                 self._no_src_alarm_active = False
                 self.bus.publish_alarm(
                     DecosisAlarm(
@@ -143,20 +157,24 @@ class DecosisCidCore:
                     )
                 )
 
-            status_str = "ONLINE" if video_src_ok else "DEGRADED"
-            detail = (
-                f"PLEVID OK | last={self.last_detected_object}"
-                if video_src_ok
-                else ALERT_NO_VIDEO_SOURCE
-            )
+            if self.blocked:
+                status_str = "BLOCKED"
+                detail = "Zablokováno z HUMS (příjem pozastaven)"
+            else:
+                status_str = "ONLINE" if video_src_ok else "DEGRADED"
+                detail = (
+                    f"PLEVID OK | last={self.last_detected_object}"
+                    if video_src_ok
+                    else ALERT_NO_VIDEO_SOURCE
+                )
             msg = DecosisNodeStatus(
                 node_id="Decosis_CID",
                 status=status_str,
                 timestamp_ns=time.time_ns(),
                 video_source_connected=video_src_ok,
-                cid_connected=True,
+                cid_connected=not self.blocked,
                 qos_throttled=self.gateway_qos_throttled,
-                throughput_mb_s=round(self.current_mb_s, 6),
+                throughput_mb_s=round(self.current_mb_s, 8),
                 frames_count=self.received_frames,
                 fps=round(self.current_fps, 2),
                 detail=detail,

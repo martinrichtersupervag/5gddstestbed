@@ -35,6 +35,14 @@ def _make_types():
             timestamp_ns: int
 
         @dataclass
+        class DecosisQoSCommand(IdlStruct, typename="P_Video_PSM.DecosisQoSCommand"):
+            command_id: int
+            target_node: str
+            action: str
+            max_fps: float
+            timestamp_ns: int
+
+        @dataclass
         class Stanag4676TrackReport(IdlStruct, typename="STANAG_4676.TrackReport"):
             track_id: int
             frame_id: int
@@ -46,7 +54,7 @@ def _make_types():
             coordinates_json: str
             timestamp_ns: int
 
-        return DecosisNodeStatus, DecosisAlarm, Stanag4676TrackReport, True
+        return DecosisNodeStatus, DecosisAlarm, DecosisQoSCommand, Stanag4676TrackReport, True
     except Exception:
         @dataclass
         class DecosisNodeStatus:
@@ -71,6 +79,14 @@ def _make_types():
             timestamp_ns: int
 
         @dataclass
+        class DecosisQoSCommand:
+            command_id: int
+            target_node: str
+            action: str
+            max_fps: float
+            timestamp_ns: int
+
+        @dataclass
         class Stanag4676TrackReport:
             track_id: int
             frame_id: int
@@ -82,10 +98,10 @@ def _make_types():
             coordinates_json: str
             timestamp_ns: int
 
-        return DecosisNodeStatus, DecosisAlarm, Stanag4676TrackReport, False
+        return DecosisNodeStatus, DecosisAlarm, DecosisQoSCommand, Stanag4676TrackReport, False
 
 
-DecosisNodeStatus, DecosisAlarm, Stanag4676TrackReport, HAS_CYCLONEDDS = _make_types()
+DecosisNodeStatus, DecosisAlarm, DecosisQoSCommand, Stanag4676TrackReport, HAS_CYCLONEDDS = _make_types()
 
 
 class NgvaCidBus:
@@ -97,6 +113,7 @@ class NgvaCidBus:
         self.mock_published_alarms: List[DecosisAlarm] = []
         self.mock_published_tracks: List[Stanag4676TrackReport] = []
         self._mock_incoming_statuses: List[DecosisNodeStatus] = []
+        self._mock_incoming_qos: List[DecosisQoSCommand] = []
 
         if self.use_dds:
             from cyclonedds.domain import DomainParticipant
@@ -109,10 +126,12 @@ class NgvaCidBus:
             self._participant = DomainParticipant()
             t_status = Topic(self._participant, "NGVA/Decosis/NodeStatus", DecosisNodeStatus)
             t_alarm = Topic(self._participant, "NGVA/Decosis/Alarm", DecosisAlarm)
+            t_qos = Topic(self._participant, "NGVA/Decosis/QoSCommand", DecosisQoSCommand)
             t_track = Topic(self._participant, "STANAG4676/Decosis/TrackReport", Stanag4676TrackReport)
 
             self._status_writer = DataWriter(self._participant, t_status)
             self._status_reader = DataReader(self._participant, t_status, qos=reader_qos)
+            self._qos_reader = DataReader(self._participant, t_qos, qos=reader_qos)
             self._alarm_writer = DataWriter(self._participant, t_alarm)
             self._track_writer = DataWriter(self._participant, t_track)
 
@@ -136,10 +155,20 @@ class NgvaCidBus:
 
     def poll_statuses(self) -> List[DecosisNodeStatus]:
         if self.use_dds:
-            return list(self._status_reader.take(N=64))
+            return [s for s in self._status_reader.take(N=64) if isinstance(s, DecosisNodeStatus)]
         items = list(self._mock_incoming_statuses)
         self._mock_incoming_statuses.clear()
         return items
 
+    def poll_qos_commands(self) -> List[DecosisQoSCommand]:
+        if self.use_dds:
+            return [c for c in self._qos_reader.take(N=64) if isinstance(c, DecosisQoSCommand)]
+        items = list(self._mock_incoming_qos)
+        self._mock_incoming_qos.clear()
+        return items
+
     def inject_status(self, msg: DecosisNodeStatus) -> None:
         self._mock_incoming_statuses.append(msg)
+
+    def inject_qos_command(self, cmd: DecosisQoSCommand) -> None:
+        self._mock_incoming_qos.append(cmd)
