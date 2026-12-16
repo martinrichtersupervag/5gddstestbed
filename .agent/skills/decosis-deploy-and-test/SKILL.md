@@ -12,6 +12,7 @@ description: >-
 - `Decosis_gateway/` (`origin/main` → `Decosis_Gateway`) → CT `201` (`dds-node`, `192.168.20.11`, `/opt/decosis/Decosis_gateway/`)
 - `Decosis_CID/` (`origin/main` → `Decosis_CID`) → CT `204` (`monitor-node`, `192.168.20.14`, `/opt/decosis/Decosis_CID/`)
 - `Decosis_HUMS/` (`origin/main` → `Decosis_HUMS`) → CT `204` (`monitor-node`, `192.168.20.14:8080`, `/opt/decosis/Decosis_HUMS/`)
+- `Decosis_HMI/` (`origin/main` → `Decosis_HMI`) → CT `204` (`monitor-node`, `192.168.20.14:8090`, `/opt/decosis/Decosis_HMI/`)
 
 ## Mandatory Steps
 1. **Run unit tests locally before deploying:**

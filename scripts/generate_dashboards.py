@@ -53,6 +53,18 @@ def main():
             "tooltip": "Otevrit webove rozhrani Decosis HUMS (ovladani QoS, blokovani uzlu, alerty)",
             "type": "link",
             "url": "http://192.168.0.233:8080"
+        },
+        {
+            "asDropdown": False,
+            "icon": "external link",
+            "includeVars": False,
+            "keepTime": False,
+            "tags": [],
+            "targetBlank": True,
+            "title": "🎯 Decosis HMI",
+            "tooltip": "Otevrit takticke webove rozhrani Decosis HMI pro obsluhu vozidla (STANAG 4676)",
+            "type": "link",
+            "url": "http://192.168.0.233:8090"
         }
     ]
 

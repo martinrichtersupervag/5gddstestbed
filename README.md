@@ -11,9 +11,16 @@ Skripty na Proxmoxu vytvoří izolovanou síť (`vmbr20`, `192.168.20.0/24`) s p
 | `201` | `dds-node` | `192.168.20.11` | Debian 12 | **DDS uzel** – CycloneDDS, generátor/klient telemetrických dat. |
 | `202` | `ros2-node` | `192.168.20.12` | Ubuntu 22.04 | **ROS 2 / Gazebo uzel** – ROS 2 Humble, Gazebo Garden, PX4/mmWave workspace, přijímač a validátor dat. |
 | `203` | `gateway-node` | `192.168.20.13` | Ubuntu 22.04 | **5G Gateway** – Open5GS (5G Core) + UERANSIM (gNB/UE), směrování provozu a emulace QoS (`tc netem`: profily 5QI 82 URLLC a 5QI 9 Best Effort). |
-| `204` | `monitor-node` | `192.168.20.14` | Debian 12 | **Monitoring** – Prometheus a Grafana pro sběr a zobrazení metrik. |
+| `204` | `monitor-node` | `192.168.20.14` | Debian 12 | **Monitoring & HMI** – Prometheus, Grafana, `Decosis_CID`, `Decosis_HUMS` (`:8080`) a `Decosis_HMI` (`:8090`, taktické HMI pro obsluhu vozidla). |
 
 Veškerý provoz mezi `dds-node` a `ros2-node` je směrován přes `gateway-node`, kde prochází simulovanou 5G sítí a QoS pravidly.
+
+### Decosis uzly a porty (DNAT přes Proxmox hostitele)
+- **Grafana:** `:3000` (`monitor-node`)
+- **Decosis HUMS:** `:8080` (`monitor-node`, technický dohled uzlů, QoS a alertů)
+- **Decosis HMI:** `:8090` (`monitor-node`, taktický přehled detekcí `STANAG4676/Decosis/TrackReport` a GPS KLV pro obsluhu vozidla)
+- **Prometheus:** `:9090` (`monitor-node`)
+- **Testbed Evaluator Metrics:** `:9101` (`ros2-node`)
 
 ## Spuštění přímo na Proxmox serveru
 

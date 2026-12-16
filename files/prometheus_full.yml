@@ -44,6 +44,13 @@ scrape_configs:
         labels:
           role: "Decosis HUMS"
 
+  - job_name: "decosis_hmi"
+    honor_labels: true
+    static_configs:
+      - targets: ["127.0.0.1:8090"]
+        labels:
+          role: "Decosis HMI"
+
   - job_name: "dds_isolation_guard"
     honor_labels: true
     scrape_interval: 2s

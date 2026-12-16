@@ -731,6 +731,13 @@
                   labels:
                     role: "Decosis HUMS"
 
+            - job_name: "decosis_hmi"
+              honor_labels: true
+              static_configs:
+                - targets: ["127.0.0.1:8090"]
+                  labels:
+                    role: "Decosis HMI"
+
             - job_name: "dds_isolation_guard"
               honor_labels: true
               scrape_interval: 2s
@@ -818,7 +825,7 @@
               isDefault: true
       notify: Restart grafana
 
-    - name: Povoleni anonymniho pristupu do Grafany
+    - name: Povoleni anonymniho pristupu a svetleho motivu v Grafane
       lineinfile:
         path: /etc/grafana/grafana.ini
         regexp: "{{ item.regexp }}"
@@ -826,6 +833,7 @@
       loop:
         - { regexp: '^[; ]*enabled = (true|false)', line: 'enabled = true' }
         - { regexp: '^[; ]*org_role = (Viewer|Editor|Admin)', line: 'org_role = Admin' }
+        - { regexp: '^[; ]*default_theme = (dark|light|system)', line: 'default_theme = light' }
       notify: Restart grafana
 
     - name: Vytvoreni adresare pro automaticke dashboardy v Grafane
@@ -899,10 +907,11 @@
     port_forwards:
       - { port: 3000, dest: "{{ mon_node_ip }}:3000" }
       - { port: 8080, dest: "{{ mon_node_ip }}:8080" }
+      - { port: 8090, dest: "{{ mon_node_ip }}:8090" }
       - { port: 9090, dest: "{{ mon_node_ip }}:9090" }
       - { port: 9101, dest: "{{ ros2_node_ip }}:9101" }
   tasks:
-    - name: Zajisteni NAT forwardingu pro Grafana (3000), Decosis HUMS (8080), Prometheus (9090) a Evaluator Metrics (9101)
+    - name: Zajisteni NAT forwardingu pro Grafana (3000), Decosis HUMS (8080), Decosis HMI (8090), Prometheus (9090) a Evaluator Metrics (9101)
       shell: |
         iptables -t nat -C {{ item.0 }} -d {{ proxmox_ext_ip }}/32 -p tcp -m tcp --dport {{ item.1.port }} -j DNAT --to-destination {{ item.1.dest }} 2>/dev/null || \
           iptables -t nat -A {{ item.0 }} -d {{ proxmox_ext_ip }}/32 -p tcp -m tcp --dport {{ item.1.port }} -j DNAT --to-destination {{ item.1.dest }}

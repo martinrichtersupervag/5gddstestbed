@@ -42,6 +42,18 @@
       "tooltip": "Otevrit webove rozhrani Decosis HUMS (ovladani QoS, blokovani uzlu, alerty)",
       "type": "link",
       "url": "http://192.168.0.233:8080"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": true,
+      "title": "🎯 Decosis HMI",
+      "tooltip": "Otevrit takticke webove rozhrani Decosis HMI pro obsluhu vozidla (STANAG 4676)",
+      "type": "link",
+      "url": "http://192.168.0.233:8090"
     }
   ],
   "liveNow": true,
@@ -1533,7 +1545,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 28
+        "y": 36
       },
       "id": 101,
       "title": "DASHBOARD PART 1: Node Resource Tables & Databases Usage",
@@ -1547,7 +1559,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 29
+        "y": 37
       },
       "targets": [
         {
@@ -1685,7 +1697,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 29
+        "y": 37
       },
       "targets": [
         {
@@ -1823,7 +1835,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 36
+        "y": 44
       },
       "targets": [
         {
@@ -1961,7 +1973,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 36
+        "y": 44
       },
       "targets": [
         {
@@ -2099,7 +2111,7 @@
         "h": 5,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 51
       },
       "targets": [
         {
@@ -2259,7 +2271,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 48
+        "y": 56
       },
       "id": 102,
       "title": "DASHBOARD PART 2: Network Traffic, Channels (Latency & Jitter) & Topics Registry",
@@ -2273,7 +2285,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 49
+        "y": 57
       },
       "targets": [
         {
@@ -2332,7 +2344,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 49
+        "y": 57
       },
       "targets": [
         {
@@ -2391,7 +2403,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 57
+        "y": 65
       },
       "targets": [
         {
@@ -2458,7 +2470,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 57
+        "y": 65
       },
       "targets": [
         {
@@ -2525,7 +2537,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 64
+        "y": 72
       },
       "targets": [
         {
@@ -2626,7 +2638,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 64
+        "y": 72
       },
       "targets": [
         {
