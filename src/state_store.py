@@ -10,7 +10,7 @@ from typing import Dict, List, Optional
 
 from ngva_hums_dds import DecosisAlarm, DecosisNodeStatus, Stanag4676TrackReport
 
-KNOWN_NODES = ("Decosis_ROS2", "Decosis_gateway", "Decosis_CID", "Decosis_HUMS")
+KNOWN_NODES = ("Decosis_ROS2", "Decosis_gateway", "Decosis_CID", "Decosis_HUMS", "Decosis_HMI")
 CONTROLLABLE_NODES = ("Decosis_ROS2", "Decosis_gateway", "Decosis_CID")
 ALARM_CLEARED = "L_Actual_Alarm_StateType_Cleared"
 
@@ -49,6 +49,14 @@ DEFAULT_FUNCTION_HINTS: Dict[str, str] = {
         "FPS, stav uzlů, NGVA alerty, STANAG 4676 detekce a tlačítka pro QoS omezení/uvolnění "
         "a blokování uzlů).\n"
         "Unit testy: test_decosis_hums.py (1/1 OK)."
+    ),
+    "Decosis_HMI": (
+        "Decosis_HMI (běží na monitor-node, CT 204, 192.168.20.14:8090)\n"
+        "decosis_hmi_server.py, hmi_state_store.py, ngva_hmi_dds.py\n"
+        "Taktické webové HMI pro obsluhu vozidla. Odebírá DDS STANAG4676/Decosis/TrackReport z Decosis_CID, "
+        "zobrazuje detekce (tank, autobus, clovek), spolehlivost a KLV GPS souřadnice na taktické mapě "
+        "a publikuje vlastní 1 Hz NGVA NodeStatus heartbeat.\n"
+        "Unit testy: test_decosis_hmi.py (3/3 OK)."
     ),
 }
 
@@ -212,6 +220,34 @@ class HumsStateStore:
                 "detail": f"Web UI + NGVA monitor (DDS={'ON' if self.dds_enabled else 'MOCK'}, uptime {hrs:02d}:{mins:02d}:{secs:02d}, online uzlů: {online_peers}/3)",
                 "function_hint": self.function_hints.get("Decosis_HUMS", ""),
             }
+
+            hmi_raw = self._nodes.get("Decosis_HMI")
+            if hmi_raw is not None and (t - hmi_raw["last_seen_mono"]) <= self.node_timeout_s:
+                nodes_out["Decosis_HMI"] = {
+                    "node_id": "Decosis_HMI",
+                    "status": hmi_raw["status"],
+                    "blocked": False,
+                    "last_seen": hmi_raw["last_seen_wall"],
+                    "throughput_mb_s": 0.0,
+                    "frames_count": hmi_raw["frames_count"],
+                    "fps": round(hmi_raw["fps"], 2),
+                    "qos_throttled": False,
+                    "detail": hmi_raw["detail"],
+                    "function_hint": self.function_hints.get("Decosis_HMI", ""),
+                }
+            else:
+                nodes_out["Decosis_HMI"] = {
+                    "node_id": "Decosis_HMI",
+                    "status": "OFFLINE",
+                    "blocked": False,
+                    "last_seen": hmi_raw["last_seen_wall"] if hmi_raw else "nikdy",
+                    "throughput_mb_s": 0.0,
+                    "frames_count": hmi_raw["frames_count"] if hmi_raw else 0,
+                    "fps": 0.0,
+                    "qos_throttled": False,
+                    "detail": "Bez odezvy (timeout)",
+                    "function_hint": self.function_hints.get("Decosis_HMI", ""),
+                }
 
             cid = nodes_out["Decosis_CID"]
             gw = nodes_out["Decosis_gateway"]

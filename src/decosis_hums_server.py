@@ -21,39 +21,40 @@ HTML_PAGE = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Decosis HUMS – Stav systému</title>
 <style>
-  body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
-  h1 { margin: 0 0 6px; font-size: 24px; }
-  .sub { color: #94a3b8; margin-bottom: 20px; font-size: 14px; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #ffffff; color: #000000; margin: 0; padding: 24px; }
+  h1, h2 { margin: 0 0 6px; color: #000000; }
+  h1 { font-size: 24px; }
+  .sub { color: #334155; margin-bottom: 20px; font-size: 14px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 20px; }
-  .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; position: relative; }
-  .label { font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: .05em; }
-  .value { font-size: 28px; font-weight: 700; margin-top: 6px; }
+  .card { background: #ffffff; border: 1.5px solid #94a3b8; border-radius: 10px; padding: 16px; position: relative; }
+  .label { font-size: 12px; color: #334155; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .value { font-size: 28px; font-weight: 700; margin-top: 6px; color: #000000; }
   .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-  .ONLINE, .OK { background: #14532d; color: #86efac; }
-  .DEGRADED { background: #78350f; color: #fcd34d; }
-  .OFFLINE, .ALERT, .BLOCKED { background: #7f1d1d; color: #fca5a5; }
-  .alert-box { background: #450a0a; border: 1px solid #dc2626; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; color: #fecaca; font-size: 14px; }
-  .caution-box { background: #451a03; border: 1px solid #d97706; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; color: #fde68a; font-size: 14px; }
-  .cleared-box { background: #1e293b; border: 1px solid #475569; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; color: #94a3b8; font-size: 14px; }
-  .ok-box { background: #052e16; border: 1px solid #16a34a; border-radius: 8px; padding: 12px 16px; color: #bbf7d0; }
+  .ONLINE, .OK { background: #dcfce7; color: #14532d; border: 1.5px solid #15803d; }
+  .DEGRADED { background: #fef3c7; color: #78350f; border: 1.5px solid #b45309; }
+  .OFFLINE, .ALERT, .BLOCKED { background: #fee2e2; color: #7f1d1d; border: 1.5px solid #b91c1c; }
+  .alert-box { background: #fee2e2; border: 1.5px solid #b91c1c; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; color: #7f1d1d; font-size: 14px; font-weight: 600; }
+  .caution-box { background: #fef3c7; border: 1.5px solid #b45309; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; color: #78350f; font-size: 14px; font-weight: 600; }
+  .cleared-box { background: #f8fafc; border: 1.5px solid #94a3b8; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; color: #334155; font-size: 14px; }
+  .ok-box { background: #dcfce7; border: 1.5px solid #15803d; border-radius: 8px; padding: 12px 16px; color: #14532d; font-weight: 600; }
   .alerts-header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 20px 0 10px; }
   .alerts-header h2 { margin: 0; }
-  .alerts-meta { font-size: 13px; color: #94a3b8; background: #1e293b; border: 1px solid #334155; border-radius: 999px; padding: 4px 12px; }
-  .alerts-scroll { max-height: 245px; overflow-y: auto; padding-right: 6px; border: 1px solid #334155; border-radius: 10px; padding: 10px; background: #0b1220; }
+  .alerts-meta { font-size: 13px; color: #000000; background: #f8fafc; border: 1.5px solid #94a3b8; border-radius: 999px; padding: 4px 12px; }
+  .alerts-scroll { max-height: 245px; overflow-y: auto; padding-right: 6px; border: 1.5px solid #94a3b8; border-radius: 10px; padding: 10px; background: #f8fafc; }
   button.small { padding: 6px 12px; font-size: 13px; }
   .controls { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
-  button { background: #2563eb; color: #fff; border: none; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
-  button.warn { background: #d97706; }
-  button.danger { background: #dc2626; }
-  button.success { background: #16a34a; }
+  button { background: #1d4ed8; color: #ffffff; border: 1.5px solid #1e40af; border-radius: 8px; padding: 10px 16px; font-weight: 700; cursor: pointer; }
+  button.warn { background: #b45309; border-color: #92400e; }
+  button.danger { background: #b91c1c; border-color: #991b1b; }
+  button.success { background: #15803d; border-color: #166534; }
   button:hover { opacity: 0.9; }
   .hint-wrap { position: relative; display: inline-block; margin-left: 6px; cursor: help; }
-  .hint-icon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #334155; color: #cbd5e1; font-size: 11px; font-weight: 700; }
-  .hint-tip { visibility: hidden; opacity: 0; position: absolute; left: 0; top: 24px; z-index: 30; width: 320px; max-width: 80vw; background: #020617; color: #e2e8f0; border: 1px solid #475569; border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.45; white-space: pre-wrap; box-shadow: 0 8px 24px rgba(0,0,0,.5); transition: opacity .15s; pointer-events: none; }
+  .hint-icon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #e2e8f0; color: #000000; border: 1px solid #64748b; font-size: 11px; font-weight: 700; }
+  .hint-tip { visibility: hidden; opacity: 0; position: absolute; left: 0; top: 24px; z-index: 30; width: 320px; max-width: 80vw; background: #ffffff; color: #000000; border: 1.5px solid #475569; border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.45; white-space: pre-wrap; box-shadow: 0 8px 24px rgba(0,0,0,.18); transition: opacity .15s; pointer-events: none; }
   .hint-wrap:hover .hint-tip { visibility: visible; opacity: 1; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #334155; }
-  th { color: #94a3b8; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; color: #000000; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #cbd5e1; }
+  th { color: #000000; font-weight: 700; background: #f1f5f9; border-bottom: 2px solid #64748b; }
 </style>
 </head>
 <body>
@@ -221,10 +222,10 @@ async function refresh() {
           </div>
           <span class="badge ${n.status}">${n.status}</span>
         </div>
-        <div style="margin-top:10px;font-size:13px;color:#cbd5e1;">
+        <div style="margin-top:10px;font-size:13px;color:#000000;">
           ${statsLine}
-          <div style="color:#94a3b8;margin-top:4px;">${escapeHtml(n.detail)}</div>
-          <div style="color:#64748b;margin-top:4px;font-size:12px;">Poslední stav: ${n.last_seen}</div>
+          <div style="color:#334155;margin-top:4px;">${escapeHtml(n.detail)}</div>
+          <div style="color:#475569;margin-top:4px;font-size:12px;">Poslední stav: ${n.last_seen}</div>
         </div>
       </div>`;
     }).join('');
