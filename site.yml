@@ -93,6 +93,7 @@
                   <Discovery>
                       <Peers>
                           <Peer address="192.168.20.12"/>
+                          <Peer address="192.168.20.14"/>
                       </Peers>
                   </Discovery>
               </Domain>
@@ -201,6 +202,7 @@
                   <Discovery>
                       <Peers>
                           <Peer address="192.168.20.11"/>
+                          <Peer address="192.168.20.14"/>
                       </Peers>
                   </Discovery>
               </Domain>
@@ -644,9 +646,36 @@
 
     - name: Instalace Prometheus a Grafana
       apt:
-        name: [prometheus, grafana]
+        name: [prometheus, grafana, python3-pip, libssl-dev]
         state: present
         update_cache: yes
+
+    - name: Instalace CycloneDDS pres pip pro Decosis_CID a Decosis_HUMS
+      pip:
+        name: cyclonedds
+        extra_args: --break-system-packages
+        state: present
+
+    - name: Konfigurace CycloneDDS XML pro Monitoring uzel (Decosis_CID / Decosis_HUMS)
+      copy:
+        dest: /etc/cyclonedds.xml
+        content: |
+          <?xml version="1.0" encoding="UTF-8" ?>
+          <CycloneDDS xmlns="https://cdds.io/config">
+              <Domain id="any">
+                  <General>
+                      <NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>
+                      <AllowMulticast>false</AllowMulticast>
+                  </General>
+                  <Discovery>
+                      <Peers>
+                          <Peer address="192.168.20.11"/>
+                          <Peer address="192.168.20.12"/>
+                          <Peer address="192.168.20.14"/>
+                      </Peers>
+                  </Discovery>
+              </Domain>
+          </CycloneDDS>
 
     - name: Konfigurace Prometheus scraperu pro vsechny uzly testbedu
       tags: [prometheus, monitoring]

@@ -28,7 +28,7 @@ Na všech uzlech (`201`, `202`, `204`) je vynucena přísná konfigurace:
 - Explicitní whitelist `<Peers>` omezený pouze na `192.168.20.11`, `192.168.20.12`, `192.168.20.14`.
 
 ### Vrstva B – Síťový kontrolní obal na Proxmox hostiteli (`iptables` / `nftables` + `sysctl`)
-Na Proxmox hostiteli (`hermes2`, `192.168.0.233`) je vytvořen vyhrazený řetězec **`DDS_ISOLATION_GUARD`**, napojený na začátek `FORWARD` (před všechna `ACCEPT` pravidla):
+Na Proxmox hostiteli (`daidalos6`, `192.168.100.6`) je vytvořen vyhrazený řetězec **`DDS_ISOLATION_GUARD`**, napojený na začátek `FORWARD` (před všechna `ACCEPT` pravidla):
 
 1. **Zákaz multicastového směrování v jádru (`sysctl`):**
    - `net.ipv4.conf.vmbr20.mc_forwarding = 0`
@@ -111,7 +111,7 @@ s.sendto(b'RTPS_LEAK_TEST_UC', ('192.168.0.1', 7400))
      → Potvrdí, že uvnitř `vmbr20` probíhá **pouze unicast RTPS** mezi `192.168.20.11`, `192.168.20.12` a `192.168.20.14` (žádný `239.255.0.1`).
 
 ### 3.3 Kontrola a SIEM dohled pomocí `Wazuh`
-Nasazení `wazuh-agent` na Proxmox hostiteli (`192.168.0.233`) s napojením na Wazuh Manager:
+Nasazení `wazuh-agent` na Proxmox hostiteli (`192.168.100.6`) s napojením na Wazuh Manager:
 
 1. **Sběr kernel/firewall logů (`/var/log/kern.log` nebo `journald`):**
    - Každý zablokovaný pokus o únik loguje `DDS_LEAK_ATTEMPT <reason>: ... SRC=192.168.20.x DST=... DPT=...`.
@@ -148,7 +148,7 @@ Daemon `dds_isolation_exporter.py` naslouchá výhradně na interním rozhraní 
 | `dds_isolation_mode_strict` | Gauge | `1` = režim `ISOLATED` (zákaz odchozího internetu), `0` = režim `MAINTENANCE`. |
 | `dds_leak_blocked_packets_total{reason}` | Counter | Počet paketů zablokovaných firewallem (`rtps_udp`, `multicast`, `plevid`, `lan_unicast`) – čteno z `iptables -L DDS_ISOLATION_GUARD -v -x -n`. |
 | `dds_external_rtps_observed_total` | Counter | Pasivní BPF sniffer přímo na `vmbr0` sledující RTPS magic (`"RTPS"` v UDP payloadu) a porty `7400–7600`. **Musí být trvale `0`!** |
-| `dds_cyclonedds_config_ok{node}` | Gauge | Periodická kontrola `/etc/cyclonedds.xml` v CT `201/202/204` (`AllowMulticast=false`, pouze `192.168.20.x` peers). |
+| `dds_cyclonedds_config_ok{node}` | Gauge | Periodická kontrola `/etc/cyclonedds.xml` v CT `201/202/204` (`AllowMulticast=false`, pouze `192.168.20.x` peers), obnovovaná asynchronně na pozadí každých 15 s (`_refresh_configs_loop`), aby `/metrics` nikdy neblokoval Prometheus scrape. |
 | `dds_isolation_selftest_ok` | Gauge | Výsledek periodického negativního testu (např. 1× za hodinu odešle dummy paket na `239.255.0.1:7400` a ověří, že se zachytí v `DROP` a neobjeví na `vmbr0`). |
 
 #### Integrace do Promethea a Grafany
@@ -198,6 +198,6 @@ Při kontrole výše uvedeného návrhu vycházejí následující slabá místa
 | 2 | **Privilegované LXC kontejnery (`--unprivileged 0` v `create_cluster.sh`):** Pokud by někdo uvnitř kontejneru získal root, může upravit `/etc/cyclonedds.xml` nebo lokální routing. | Veškerá vynucovaná izolace (`DDS_ISOLATION_GUARD` a BPF sniffer) **musí běžet na Proxmox hostiteli**, mimo dosah kontejnerů. U CT `201`, `202`, `204` (které nepotřebují `tun` rozhraní jako `203`) zvážit přepnutí na `--unprivileged 1`. |
 | 3 | **Perzistence po restartu Proxmoxu:** Ručně přidaná pravidla `iptables` (včetně `create_cluster.sh` a DNAT `3000/8080/9090/9101`) po rebootu Proxmoxu zmizí, pokud se neuloží. | Převést hostitelská pravidla na **`nftables` (`/etc/nftables.conf`)** nebo systemd službu `dds-isolation-firewall.service` spouštěnou `Before=pve-container@.service`, aby kontejnery **nikdy nenaběhly bez aktivního kontrolního obalu** (fail-closed). |
 | 4 | **Úniky přes DNS / mDNS / Avahi / SSDP:** Na CT `202` (`ros2-node`) běží `avahi-daemon` (UDP `5353` multicast `224.0.0.251`), který by generoval falešné multicast alerty v `DDS_ISOLATION_GUARD`. | V `site.yml` vypnout `avahi-daemon` na kontejnerech (nebo oddělit v `DDS_ISOLATION_GUARD` čítač `mdns_noise` od kritického `rtps_multicast`), aby nedocházelo k zahlcení Wazuhu a Grafany falešnými poplachy. |
-| 5 | **Závislost na `vmbr0` vs. nezávislý hardwarový/síťový audit:** Pokud je Proxmox hostitel kompromitován, může lhát i vlastní exporter. | Pro nejvyšší úroveň záruky (např. při certifikaci NGVA) doplnit fyzický **SPAN / mirror port na switchi** za `192.168.0.233` připojený k samostatné sondě (Wireshark / Zeek / Suricata + Wazuh), která ověřuje `0` RTPS paketů nezávisle na Proxmoxu. |
+| 5 | **Závislost na `vmbr0` vs. nezávislý hardwarový/síťový audit:** Pokud je Proxmox hostitel kompromitován, může lhát i vlastní exporter. | Pro nejvyšší úroveň záruky (např. při certifikaci NGVA) doplnit fyzický **SPAN / mirror port na switchi** za `192.168.100.6` připojený k samostatné sondě (Wireshark / Zeek / Suricata + Wazuh), která ověřuje `0` RTPS paketů nezávisle na Proxmoxu. |
 | 6 | **Dvourežimový provoz (`MAINTENANCE` vs. `ISOLATED`):** Při `apt-get` / `git pull` kontejnery dočasně potřebují internet, při testech sběrnice naopak absolutní izolaci. | Přidat do Ansible / CLI jednoduchý přepínač `./set_isolation_mode.sh strict|maintenance`, který v režimu `strict` vypne NAT `MASQUERADE` pro `192.168.20.0/24` úplně a propíše stav do metriky `dds_isolation_mode_strict` v Grafaně. |
 | 7 | **Wazuh Active Response:** Při zjištění opakovaného úniku (`rule 100501`) umí Wazuh nejen upozornit, ale i zasáhnout. | Volitelně napojit Wazuh Active Response skript, který při detekci RTPS na `vmbr0` automaticky shodí odchozí forwarding z `vmbr20` (nouzový „kill-switch“ sběrnice). |

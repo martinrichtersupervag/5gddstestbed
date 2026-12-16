@@ -98,8 +98,10 @@ class ExternalRtpsSniffer:
 class IsolationCollector:
     def __init__(self, sniffer: ExternalRtpsSniffer) -> None:
         self.sniffer = sniffer
+        self._cfg_lock = threading.Lock()
         self._config_cache: Dict[str, int] = {n: 1 for n in CT_NODES.values()}
-        self._last_cfg_check = 0.0
+        t = threading.Thread(target=self._refresh_configs_loop, daemon=True)
+        t.start()
 
     def _check_guard_active(self) -> int:
         try:
@@ -151,29 +153,33 @@ class IsolationCollector:
             pass
         return counts
 
-    def _check_cyclonedds_configs(self) -> Dict[str, int]:
-        now = time.monotonic()
-        if now - self._last_cfg_check < 15.0:
-            return dict(self._config_cache)
-        self._last_cfg_check = now
-
-        for ctid, name in CT_NODES.items():
-            ok = 0
-            try:
-                xml = subprocess.check_output(
-                    ["pct", "exec", ctid, "--", "cat", "/etc/cyclonedds.xml"],
-                    text=True,
-                    stderr=subprocess.DEVNULL,
-                    timeout=3,
-                )
-                no_mc = "<AllowMulticast>false</AllowMulticast>" in xml
-                peers = PEER_RE.findall(xml)
-                peers_ok = bool(peers) and all(p.startswith("192.168.20.") for p in peers)
-                ok = 1 if (no_mc and peers_ok) else 0
-            except Exception:
+    def _refresh_configs_loop(self) -> None:
+        """Background loop so /metrics never blocks on slow pct exec calls."""
+        while True:
+            updated: Dict[str, int] = {}
+            for ctid, name in CT_NODES.items():
                 ok = 0
-            self._config_cache[name] = ok
-        return dict(self._config_cache)
+                try:
+                    xml = subprocess.check_output(
+                        ["pct", "exec", ctid, "--", "cat", "/etc/cyclonedds.xml"],
+                        text=True,
+                        stderr=subprocess.DEVNULL,
+                        timeout=5,
+                    )
+                    no_mc = "<AllowMulticast>false</AllowMulticast>" in xml
+                    peers = PEER_RE.findall(xml)
+                    peers_ok = bool(peers) and all(p.startswith("192.168.20.") for p in peers)
+                    ok = 1 if (no_mc and peers_ok) else 0
+                except Exception:
+                    ok = 0
+                updated[name] = ok
+            with self._cfg_lock:
+                self._config_cache = updated
+            time.sleep(15.0)
+
+    def _check_cyclonedds_configs(self) -> Dict[str, int]:
+        with self._cfg_lock:
+            return dict(self._config_cache)
 
     def render_metrics(self) -> str:
         active = self._check_guard_active()

@@ -72,6 +72,10 @@ pct create 203 $TEMPLATE_UBUNTU \
   --rootfs ${STORAGE}:30 \
   --memory 1536 --swap 1024 --cores 2 --features nesting=1 --unprivileged 0
 
+# Povoleni /dev/net/tun pro Open5GS UPF (ogstun) a UERANSIM (uesimtun0)
+grep -q "/dev/net/tun" /etc/pve/lxc/203.conf || \
+  printf "\nlxc.cgroup2.devices.allow: c 10:200 rwm\nlxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file\n" >> /etc/pve/lxc/203.conf
+
 echo "[+] Vytvarim CT 204 (Monitoring Node)..."
 pct create 204 $TEMPLATE_DEBIAN \
   --hostname monitor-node \
