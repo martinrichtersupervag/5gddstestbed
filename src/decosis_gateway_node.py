@@ -15,15 +15,17 @@
 from __future__ import annotations
 
 import argparse
+from collections import deque
 import os
 import signal
 import socket
 import struct
 import threading
 import time
-from typing import Callable, Optional
+from typing import Callable, Deque, Optional, Tuple
 
 from ngva_dds import (
+    ALARM_CATEGORY_CAUTION,
     ALARM_CATEGORY_WARNING,
     ALARM_STATE_CLEARED,
     ALARM_STATE_UNACKNOWLEDGED,
@@ -36,6 +38,7 @@ from plevid_gvsp import build_gvsp_frame_packets
 FRAME_MAGIC = b"DC5G"
 HEADER_FMT = "!4sIII"
 ALERT_NO_CID = "no connection Decosis CID"
+ALERT_QOS_THROTTLED = "QoS traffic throttling active"
 
 
 class DecosisGatewayCore:
@@ -59,15 +62,17 @@ class DecosisGatewayCore:
         self.last_cid_ts: float = 0.0
         self.qos_throttled: bool = False
         self.qos_max_fps: float = throttled_fps
+        self.blocked: bool = False
         self.last_forward_ts: float = 0.0
 
         self.frames_forwarded: int = 0
-        self.bytes_forwarded_window: int = 0
-        self.frames_window: int = 0
-        self.window_start: float = time.monotonic()
+        self.rate_window_s: float = 8.0
+        self.start_ts: float = time.monotonic()
+        self._frame_samples: Deque[Tuple[float, int]] = deque()
         self.current_mb_s: float = 0.0
         self.current_fps: float = 0.0
         self._cid_alarm_active: bool = False
+        self._qos_alarm_active: bool = False
         self._lock = threading.Lock()
 
     def is_source_connected(self, now: Optional[float] = None) -> bool:
@@ -82,8 +87,11 @@ class DecosisGatewayCore:
         t = now if now is not None else time.monotonic()
         with self._lock:
             for st in self.bus.poll_statuses():
-                if st.node_id == "Decosis_CID" and st.status in ("ONLINE", "DEGRADED"):
-                    self.last_cid_ts = t
+                if st.node_id == "Decosis_CID":
+                    if st.status in ("ONLINE", "DEGRADED"):
+                        self.last_cid_ts = t
+                    else:
+                        self.last_cid_ts = 0.0
 
             for cmd in self.bus.poll_qos_commands():
                 if cmd.target_node in ("Decosis_gateway", "ALL", ""):
@@ -96,6 +104,12 @@ class DecosisGatewayCore:
                     elif action == "RESUME":
                         self.qos_throttled = False
                         print("[Decosis_gateway] QoS RESUME -> full stream rate", flush=True)
+                    elif action == "BLOCK" and cmd.target_node == "Decosis_gateway":
+                        self.blocked = True
+                        print("[Decosis_gateway] Node BLOCKED via NGVA command", flush=True)
+                    elif action == "UNBLOCK" and cmd.target_node == "Decosis_gateway":
+                        self.blocked = False
+                        print("[Decosis_gateway] Node UNBLOCKED via NGVA command", flush=True)
 
     def handle_incoming_frame(
         self,
@@ -108,6 +122,9 @@ class DecosisGatewayCore:
         t = now if now is not None else time.monotonic()
         with self._lock:
             self.last_source_ts = t
+
+            if self.blocked:
+                return False
 
             # Requirement: if Decosis_CID is not working, DO NOT publish any video stream
             if not self.is_cid_connected(t):
@@ -134,8 +151,7 @@ class DecosisGatewayCore:
 
             self.last_forward_ts = t
             self.frames_forwarded += 1
-            self.frames_window += 1
-            self.bytes_forwarded_window += total_bytes
+            self._frame_samples.append((t, total_bytes))
             return True
 
     def tick_status_and_alarms(self, now: Optional[float] = None) -> DecosisNodeStatus:
@@ -144,19 +160,18 @@ class DecosisGatewayCore:
         self.poll_ngva_inputs(t)
 
         with self._lock:
-            src_ok = self.is_source_connected(t)
+            src_ok = self.is_source_connected(t) and not self.blocked
             cid_ok = self.is_cid_connected(t)
 
-            dt = max(t - self.window_start, 0.001)
-            if dt >= 1.0:
-                self.current_mb_s = (self.bytes_forwarded_window / dt) / (1024.0 * 1024.0)
-                self.current_fps = self.frames_window / dt
-                self.bytes_forwarded_window = 0
-                self.frames_window = 0
-                self.window_start = t
+            cutoff = t - self.rate_window_s
+            while self._frame_samples and self._frame_samples[0][0] < cutoff:
+                self._frame_samples.popleft()
+            eff_window = min(max(t - self.start_ts, 1.0), self.rate_window_s)
+            total_bytes = sum(b for _, b in self._frame_samples)
+            self.current_mb_s = (total_bytes / eff_window) / (1024.0 * 1024.0)
+            self.current_fps = len(self._frame_samples) / eff_window
 
             if not cid_ok:
-                # Publish / refresh 'no connection Decosis CID' alarm
                 self._cid_alarm_active = True
                 self.bus.publish_alarm(
                     DecosisAlarm(
@@ -181,9 +196,37 @@ class DecosisGatewayCore:
                     )
                 )
 
-            if src_ok and cid_ok:
+            if self.qos_throttled:
+                self._qos_alarm_active = True
+                self.bus.publish_alarm(
+                    DecosisAlarm(
+                        alarm_id="GATEWAY_QOS_THROTTLED",
+                        source_node="Decosis_gateway",
+                        category=ALARM_CATEGORY_CAUTION,
+                        state=ALARM_STATE_UNACKNOWLEDGED,
+                        message=f"{ALERT_QOS_THROTTLED} ({self.qos_max_fps:.2f} Hz)",
+                        timestamp_ns=time.time_ns(),
+                    )
+                )
+            elif self._qos_alarm_active:
+                self._qos_alarm_active = False
+                self.bus.publish_alarm(
+                    DecosisAlarm(
+                        alarm_id="GATEWAY_QOS_THROTTLED",
+                        source_node="Decosis_gateway",
+                        category=ALARM_CATEGORY_CAUTION,
+                        state=ALARM_STATE_CLEARED,
+                        message=ALERT_QOS_THROTTLED,
+                        timestamp_ns=time.time_ns(),
+                    )
+                )
+
+            if self.blocked:
+                status_str = "BLOCKED"
+                detail = "Zablokováno z HUMS (přenos pozastaven)"
+            elif src_ok and cid_ok:
                 status_str = "ONLINE"
-                detail = "QoS throttled" if self.qos_throttled else "Forwarding PLEVID/GigE Vision stream"
+                detail = f"QoS omezeno ({self.qos_max_fps:.2f} Hz)" if self.qos_throttled else "Forwarding PLEVID/GigE Vision stream"
             else:
                 status_str = "DEGRADED"
                 reasons = []
@@ -200,7 +243,7 @@ class DecosisGatewayCore:
                 video_source_connected=src_ok,
                 cid_connected=cid_ok,
                 qos_throttled=self.qos_throttled,
-                throughput_mb_s=round(self.current_mb_s, 6),
+                throughput_mb_s=round(self.current_mb_s, 8),
                 frames_count=self.frames_forwarded,
                 fps=round(self.current_fps, 2),
                 detail=detail,

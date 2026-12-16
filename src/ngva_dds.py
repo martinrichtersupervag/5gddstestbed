@@ -12,6 +12,7 @@ from typing import List, Optional
 ALARM_STATE_UNACKNOWLEDGED = "L_Actual_Alarm_StateType_Unacknowledged"
 ALARM_STATE_CLEARED = "L_Actual_Alarm_StateType_Cleared"
 ALARM_CATEGORY_WARNING = "L_AlarmCategoryType_Warning"
+ALARM_CATEGORY_CAUTION = "L_AlarmCategoryType_Caution"
 
 
 def _make_types():
@@ -128,14 +129,14 @@ class NgvaGatewayBus:
 
     def poll_statuses(self) -> List[DecosisNodeStatus]:
         if self.use_dds:
-            return list(self._status_reader.take(N=64))
+            return [s for s in self._status_reader.take(N=64) if isinstance(s, DecosisNodeStatus)]
         items = list(self._mock_incoming_statuses)
         self._mock_incoming_statuses.clear()
         return items
 
     def poll_qos_commands(self) -> List[DecosisQoSCommand]:
         if self.use_dds:
-            return list(self._qos_reader.take(N=64))
+            return [c for c in self._qos_reader.take(N=64) if isinstance(c, DecosisQoSCommand)]
         items = list(self._mock_incoming_qos)
         self._mock_incoming_qos.clear()
         return items
