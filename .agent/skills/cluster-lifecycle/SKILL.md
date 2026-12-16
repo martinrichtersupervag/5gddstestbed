@@ -1,0 +1,37 @@
+---
+name: cluster-lifecycle
+description: >-
+  Use when creating, starting, stopping, restarting, updating, or deleting the
+  5Gtestbed Proxmox cluster or editing Ansible playbooks (site.yml, inventory.ini,
+  create_cluster.sh, proxmox.host.ini).
+---
+
+# Cluster Lifecycle (Proxmox VE & Ansible)
+
+## Key Locations
+- Remote Proxmox host: configured in `proxmox.host.ini` (`proxmox_host=192.168.0.233`, `remote_dir=/root/5gddstestbed`, `ct_ids=201 202 203 204`).
+- Remote wrappers (from local PC): `./start_proxmox_cluster.sh`, `./stop_proxmox_cluster.sh`.
+- Direct Proxmox host scripts (`/root/5gddstestbed`):
+  - `./create_cluster.sh` – creates `vmbr20`, NAT, SSH keys, CT `201–204`, `inventory.ini` (CT `204` MUST have `--memory 2048` minimum!).
+  - `./test-connection-cluster.sh` – `ansible all -m ping`.
+  - `./update_cluster.sh` – runs `ansible-playbook -i inventory.ini site.yml`.
+  - `./start_cluster.sh` / `./start_cluster_less_grafana.sh` – starts services inside running LXC containers.
+  - `./stop_cluster.sh` – stops services while keeping LXC containers running.
+  - `./restart_cluster.sh` – restarts LXC containers and services.
+  - `./delete_cluster.sh` – stops and purges CT `201–204`.
+
+## Safe Change Checklist
+1. Never overwrite or collide with Proxmox-side `start_cluster.sh` / `stop_cluster.sh`.
+2. Preserve all 4 DNAT port forwards in `site.yml` Play 5: `3000` (Grafana), `8080` (Decosis HUMS), `9090` (Prometheus), `9101` (Evaluator Metrics).
+3. Preserve Play 6 (`tags: [isolation, security]`) for `DDS_ISOLATION_GUARD`.
+4. Always validate Ansible syntax before pushing:
+   ```bash
+   ansible-playbook -i inventory.ini site.yml --syntax-check
+   ```
+5. If installing packages inside containers (`apt-get` / `git`), temporarily switch isolation mode:
+   ```bash
+   ./set_isolation_mode.sh maintenance
+   # ... run update ...
+   ./set_isolation_mode.sh strict
+   ```
+6. After any cluster change, run `./validate_integration.sh` and verify all 5 phases pass.

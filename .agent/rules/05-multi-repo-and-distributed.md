@@ -1,0 +1,22 @@
+---
+description: Pravidla pro správu více repozitářů a budoucí distribuované nasazení na více strojů (Proxmox + Raspberry Pi).
+---
+
+# Multi-repo správa a distribuované nasazení (Proxmox + Raspberry Pi)
+
+## Struktura repozitářů
+- `5Gtestbed` (`origin/master`) – infrastruktura, Ansible, Proxmox skripty, izolace DDS, Prometheus/Grafana dashboardy, `.agent/`.
+- Podřízené samostatné repozitáře (`origin/main`, ignorované v `5Gtestbed/.gitignore`):
+  - `Decosis_ROS2/` → `Decosis_ROS`
+  - `Decosis_gateway/` → `Decosis_Gateway`
+  - `Decosis_CID/` → `Decosis_CID`
+  - `Decosis_HUMS/` → `Decosis_HUMS`
+  - Každý další budoucí uzel přidat stejným způsobem (vlastní repozitář + záznam v `5Gtestbed/.gitignore` + `README.md`, `FUNCTION.MD`, `IMPLEMENTATION_PLAN.md`, `tests/`).
+
+## Pravidla pro distribuci na více počítačů / Raspberry Pi
+1. **Žádné natvrdo zadrátované IP adresy ani cesty v aplikačním kódu:**
+   - Všechny cílové hosty/porty musí mít výchozí hodnotu přepisovatelnou přes CLI parametry a env proměnné (`DECOSIS_GATEWAY_HOST`, `DECOSIS_CID_HOST`, `CYCLONEDDS_URI`, atd.).
+2. **Architektonická nezávislost (`amd64` + `arm64` / Raspberry Pi):**
+   - Preferovat čistý Python 3 + `cyclonedds`; pokud uzel vyžaduje těžké knihovny (kamera, LLM/AI), izolovat je do volitelného modulu/adapteru, aby základní unit testy běžely i bez GPU/kamery.
+3. **Ansible inventory:**
+   - Pro nové fyzické stroje (Raspberry Pi, samostatné PC) používat dedikované skupiny v `inventory.ini` (např. `[rpi_nodes]`, `[external_5g_nodes]`, `[internal_ngva_nodes]`), aby `pct` příkazy běžely jen pro Proxmox LXC, zatímco konfigurace služeb a CycloneDDS `Peers` fungovala jednotně napříč všemi stroji.
