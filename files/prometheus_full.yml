@@ -36,3 +36,10 @@ scrape_configs:
         labels:
           node: "monitor-node"
           role: "Prometheus TSDB"
+
+  - job_name: "decosis_hums"
+    honor_labels: true
+    static_configs:
+      - targets: ["127.0.0.1:8080"]
+        labels:
+          role: "Decosis HUMS"

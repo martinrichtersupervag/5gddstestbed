@@ -80,7 +80,7 @@ pct create 204 $TEMPLATE_DEBIAN \
   --nameserver "1.1.1.1 8.8.8.8" \
   --ssh-public-keys $SSH_KEY_PUB \
   --rootfs ${STORAGE}:20 \
-  --memory 1024 --swap 1024 --cores 1 --features nesting=1 --unprivileged 0
+  --memory 2048 --swap 1024 --cores 1 --features nesting=1 --unprivileged 0
 
 # 7. Spusteni kontejneru a predkonfigurace GitHub known_hosts
 echo "[+] Spoustim vsechny kontejnery..."

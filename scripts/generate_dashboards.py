@@ -41,6 +41,18 @@ def main():
             "tooltip": "Prepnout na sitovy provoz, kanaly a temata",
             "type": "link",
             "url": "/d/dds_network_01/5g-dds-testbed-network-traffic"
+        },
+        {
+            "asDropdown": False,
+            "icon": "external link",
+            "includeVars": False,
+            "keepTime": False,
+            "tags": [],
+            "targetBlank": True,
+            "title": "🖥 Decosis HUMS",
+            "tooltip": "Otevrit webove rozhrani Decosis HUMS (ovladani QoS, blokovani uzlu, alerty)",
+            "type": "link",
+            "url": "http://192.168.0.233:8080"
         }
     ]
 
@@ -142,6 +154,111 @@ def main():
         if p["id"] in (5, 6, 7, 8):
             common_header.append(copy.deepcopy(p))
 
+    # 5. Decosis System Overview (NGVA / PLEVID / STANAG 4676) - Row 105 + 8 stat panelu (y=4..7)
+    def _decosis_node_panel(pid, title, node_name, x):
+        return {
+            "id": pid,
+            "title": title,
+            "type": "stat",
+            "gridPos": {"h": 3, "w": 3, "x": x, "y": 5},
+            "targets": [{
+                "datasource": {"type": "prometheus", "uid": "prometheus"},
+                "expr": f'max(decosis_node_status{{node="{node_name}"}})',
+                "instant": True,
+                "range": False,
+                "refId": "A"
+            }],
+            "options": {
+                "colorMode": "background",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
+                "textMode": "auto"
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "mappings": [
+                        {"type": "value", "options": {"1": {"text": "ONLINE", "color": "green"}}},
+                        {"type": "value", "options": {"0.5": {"text": "DEGRADED", "color": "orange"}}},
+                        {"type": "value", "options": {"0": {"text": "OFFLINE / BLK", "color": "red"}}}
+                    ],
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {"color": "red", "value": None},
+                            {"color": "orange", "value": 0.5},
+                            {"color": "green", "value": 1}
+                        ]
+                    },
+                    "noValue": "OFFLINE"
+                },
+                "overrides": []
+            }
+        }
+
+    def _decosis_metric_panel(pid, title, expr, x, unit, steps):
+        return {
+            "id": pid,
+            "title": title,
+            "type": "stat",
+            "gridPos": {"h": 3, "w": 3, "x": x, "y": 5},
+            "targets": [{
+                "datasource": {"type": "prometheus", "uid": "prometheus"},
+                "expr": expr,
+                "instant": True,
+                "range": False,
+                "refId": "A"
+            }],
+            "options": {
+                "colorMode": "background",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
+                "textMode": "auto"
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": unit,
+                    "thresholds": {"mode": "absolute", "steps": steps},
+                    "noValue": "0"
+                },
+                "overrides": []
+            }
+        }
+
+    common_header.append({
+        "id": 105,
+        "type": "row",
+        "title": "Decosis System Overview (NGVA / PLEVID / STANAG 4676)",
+        "collapsed": False,
+        "gridPos": {"h": 1, "w": 24, "x": 0, "y": 4},
+        "panels": []
+    })
+    common_header.append(_decosis_node_panel(301, "Decosis_ROS2", "Decosis_ROS2", 0))
+    common_header.append(_decosis_node_panel(302, "Decosis_gateway", "Decosis_gateway", 3))
+    common_header.append(_decosis_node_panel(303, "Decosis_CID", "Decosis_CID", 6))
+    common_header.append(_decosis_node_panel(304, "Decosis_HUMS", "Decosis_HUMS", 9))
+    common_header.append(_decosis_metric_panel(
+        305, "Decosis Video Přenos", 'max(decosis_video_throughput_bytes_per_sec{node=""})', 12, "Bps",
+        [{"color": "#3274D9", "value": None}]
+    ))
+    common_header.append(_decosis_metric_panel(
+        306, "Decosis Přijaté obrázky", 'max(decosis_video_received_frames_total{node=""})', 15, "short",
+        [{"color": "#3274D9", "value": None}]
+    ))
+    common_header.append(_decosis_metric_panel(
+        307, "Decosis Video FPS", 'max(decosis_video_fps{node=""})', 18, "hertz",
+        [{"color": "red", "value": None}, {"color": "orange", "value": 0.1}, {"color": "green", "value": 0.9}]
+    ))
+    common_header.append(_decosis_metric_panel(
+        308, "Decosis NGVA Alerty", 'max(decosis_active_alerts{node=""})', 21, "short",
+        [{"color": "green", "value": None}, {"color": "red", "value": 1}]
+    ))
+
+    Y_OFFSET = 4
+
     # ==============================================================================
     # 1. STRÁNKA: RESOURCE TABLES DASHBOARD
     # ==============================================================================
@@ -159,23 +276,23 @@ def main():
     for p in src["panels"]:
         if p["id"] == 101:
             r = copy.deepcopy(p)
-            r["gridPos"] = {"h": 1, "w": 24, "x": 0, "y": 4}
+            r["gridPos"] = {"h": 1, "w": 24, "x": 0, "y": 4 + Y_OFFSET}
             r["title"] = "Node Resource Tables & Databases Storage"
             res_panels.append(r)
         elif p["id"] in (10, 11, 12, 13):
             tbl = copy.deepcopy(p)
             # Aktualizace gridPos
             if p["id"] == 10:
-                tbl["gridPos"] = {"h": 7, "w": 12, "x": 0, "y": 5}
+                tbl["gridPos"] = {"h": 7, "w": 12, "x": 0, "y": 5 + Y_OFFSET}
                 node_name = "dds-node"
             elif p["id"] == 11:
-                tbl["gridPos"] = {"h": 7, "w": 12, "x": 12, "y": 5}
+                tbl["gridPos"] = {"h": 7, "w": 12, "x": 12, "y": 5 + Y_OFFSET}
                 node_name = "ros2-node"
             elif p["id"] == 12:
-                tbl["gridPos"] = {"h": 7, "w": 12, "x": 0, "y": 12}
+                tbl["gridPos"] = {"h": 7, "w": 12, "x": 0, "y": 12 + Y_OFFSET}
                 node_name = "gateway-node"
             elif p["id"] == 13:
-                tbl["gridPos"] = {"h": 7, "w": 12, "x": 12, "y": 12}
+                tbl["gridPos"] = {"h": 7, "w": 12, "x": 12, "y": 12 + Y_OFFSET}
                 node_name = "monitor-node"
 
             # Nahrazeni celozivotnich citacu sitoveho provozu za miru z aktualniho behu
@@ -200,7 +317,7 @@ def main():
             res_panels.append(tbl)
         elif p["id"] == 14:
             db_panel = copy.deepcopy(p)
-            db_panel["gridPos"] = {"h": 7, "w": 24, "x": 0, "y": 19}
+            db_panel["gridPos"] = {"h": 7, "w": 24, "x": 0, "y": 19 + Y_OFFSET}
             res_panels.append(db_panel)
 
     res_dashboard["panels"] = res_panels
@@ -222,32 +339,32 @@ def main():
     for p in src["panels"]:
         if p["id"] == 102:
             r = copy.deepcopy(p)
-            r["gridPos"] = {"h": 1, "w": 24, "x": 0, "y": 4}
+            r["gridPos"] = {"h": 1, "w": 24, "x": 0, "y": 4 + Y_OFFSET}
             r["title"] = "Network Traffic, Channels (Latency & Jitter) & Topics Registry"
             net_panels.append(r)
         elif p["id"] == 20:
             p_new = copy.deepcopy(p)
-            p_new["gridPos"] = {"h": 8, "w": 12, "x": 0, "y": 5}
+            p_new["gridPos"] = {"h": 8, "w": 12, "x": 0, "y": 5 + Y_OFFSET}
             net_panels.append(p_new)
         elif p["id"] == 21:
             p_new = copy.deepcopy(p)
-            p_new["gridPos"] = {"h": 8, "w": 12, "x": 12, "y": 5}
+            p_new["gridPos"] = {"h": 8, "w": 12, "x": 12, "y": 5 + Y_OFFSET}
             net_panels.append(p_new)
         elif p["id"] == 22:
             p_new = copy.deepcopy(p)
-            p_new["gridPos"] = {"h": 8, "w": 12, "x": 0, "y": 13}
+            p_new["gridPos"] = {"h": 8, "w": 12, "x": 0, "y": 13 + Y_OFFSET}
             net_panels.append(p_new)
         elif p["id"] == 23:
             p_new = copy.deepcopy(p)
-            p_new["gridPos"] = {"h": 8, "w": 12, "x": 12, "y": 13}
+            p_new["gridPos"] = {"h": 8, "w": 12, "x": 12, "y": 13 + Y_OFFSET}
             net_panels.append(p_new)
         elif p["id"] == 24:
             p_new = copy.deepcopy(p)
-            p_new["gridPos"] = {"h": 8, "w": 12, "x": 0, "y": 21}
+            p_new["gridPos"] = {"h": 8, "w": 12, "x": 0, "y": 21 + Y_OFFSET}
             net_panels.append(p_new)
         elif p["id"] == 25:
             p_new = copy.deepcopy(p)
-            p_new["gridPos"] = {"h": 8, "w": 12, "x": 12, "y": 21}
+            p_new["gridPos"] = {"h": 8, "w": 12, "x": 12, "y": 21 + Y_OFFSET}
             net_panels.append(p_new)
 
     net_dashboard["panels"] = net_panels
@@ -274,8 +391,11 @@ def main():
     src_updated["timepicker"] = timepicker_config
     src_panels = copy.deepcopy(common_header)
     for p in src["panels"]:
-        if p["id"] not in (100, 1, 2, 3, 4, 5, 6, 7, 8):
-            src_panels.append(copy.deepcopy(p))
+        if p["id"] not in (100, 105, 1, 2, 3, 4, 5, 6, 7, 8, 9, 301, 302, 303, 304, 305, 306, 307, 308):
+            p_copy = copy.deepcopy(p)
+            if "gridPos" in p_copy and p_copy["gridPos"].get("y", 0) >= 4:
+                p_copy["gridPos"]["y"] += Y_OFFSET
+            src_panels.append(p_copy)
     src_updated["panels"] = src_panels
     with open(src_path, "w", encoding="utf-8") as f:
         json.dump(src_updated, f, indent=2, ensure_ascii=False)

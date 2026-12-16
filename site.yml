@@ -854,10 +854,11 @@
     ros2_node_ip: "{{ hostvars[groups['ros2_nodes'][0]].node_ip | default('192.168.20.12') }}"
     port_forwards:
       - { port: 3000, dest: "{{ mon_node_ip }}:3000" }
+      - { port: 8080, dest: "{{ mon_node_ip }}:8080" }
       - { port: 9090, dest: "{{ mon_node_ip }}:9090" }
       - { port: 9101, dest: "{{ ros2_node_ip }}:9101" }
   tasks:
-    - name: Zajisteni NAT forwardingu pro Grafana (3000), Prometheus (9090) a Evaluator Metrics (9101)
+    - name: Zajisteni NAT forwardingu pro Grafana (3000), Decosis HUMS (8080), Prometheus (9090) a Evaluator Metrics (9101)
       shell: |
         iptables -t nat -C {{ item.0 }} -d {{ proxmox_ext_ip }}/32 -p tcp -m tcp --dport {{ item.1.port }} -j DNAT --to-destination {{ item.1.dest }} 2>/dev/null || \
           iptables -t nat -A {{ item.0 }} -d {{ proxmox_ext_ip }}/32 -p tcp -m tcp --dport {{ item.1.port }} -j DNAT --to-destination {{ item.1.dest }}
