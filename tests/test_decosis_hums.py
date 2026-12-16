@@ -52,8 +52,13 @@ class TestDecosisHums(unittest.TestCase):
             status = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status").read().decode("utf-8"))
             self.assertEqual(status["video_transfer"]["received_frames"], 12)
             self.assertAlmostEqual(status["video_transfer"]["throughput_mb_s"], 0.0031, places=4)
+            self.assertIn("Decosis_HUMS", status["nodes"])
+            self.assertEqual(status["nodes"]["Decosis_HUMS"]["status"], "ONLINE")
+            self.assertTrue(status["nodes"]["Decosis_CID"]["function_hint"])
             self.assertEqual(status["recent_tracks"][0]["object_type"], "tank")
             self.assertEqual(status["alerts"][0]["message"], "no connection with Decosis video source")
+            self.assertEqual(len(status["alert_history"]), 1)
+            self.assertIsNotNone(status["seconds_since_last_alert"])
 
             req = urllib.request.Request(f"http://127.0.0.1:{port}/api/qos/throttle", method="POST")
             resp = json.loads(urllib.request.urlopen(req).read().decode("utf-8"))
@@ -64,6 +69,15 @@ class TestDecosisHums(unittest.TestCase):
             resp2 = json.loads(urllib.request.urlopen(req2).read().decode("utf-8"))
             self.assertEqual(resp2["action"], "RESUME")
             self.assertEqual(bus.mock_sent_qos[1].action, "RESUME")
+
+            req3 = urllib.request.Request(f"http://127.0.0.1:{port}/api/node/Decosis_CID/block", method="POST")
+            resp3 = json.loads(urllib.request.urlopen(req3).read().decode("utf-8"))
+            self.assertEqual(resp3["action"], "BLOCK")
+            self.assertEqual(bus.mock_sent_qos[2].target_node, "Decosis_CID")
+
+            req4 = urllib.request.Request(f"http://127.0.0.1:{port}/api/node/Decosis_CID/unblock", method="POST")
+            resp4 = json.loads(urllib.request.urlopen(req4).read().decode("utf-8"))
+            self.assertEqual(resp4["action"], "UNBLOCK")
         finally:
             srv.shutdown()
             srv.server_close()

@@ -5,20 +5,85 @@ from __future__ import annotations
 import json
 import threading
 import time
+from pathlib import Path
 from typing import Dict, List, Optional
 
 from ngva_hums_dds import DecosisAlarm, DecosisNodeStatus, Stanag4676TrackReport
 
-KNOWN_NODES = ("Decosis_ROS2", "Decosis_gateway", "Decosis_CID")
+KNOWN_NODES = ("Decosis_ROS2", "Decosis_gateway", "Decosis_CID", "Decosis_HUMS")
+CONTROLLABLE_NODES = ("Decosis_ROS2", "Decosis_gateway", "Decosis_CID")
 ALARM_CLEARED = "L_Actual_Alarm_StateType_Cleared"
+
+DEFAULT_FUNCTION_HINTS: Dict[str, str] = {
+    "Decosis_ROS2": (
+        "Decosis_ROS2 (běží na ros2-node, CT 202, 192.168.20.12)\n"
+        "decosis_ros2_node.py, generate_assets.py, klv.py\n"
+        "Generuje 3 validní JPEG obrázky 400×400 px (cervena.jpg, modra.jpg, zelena.jpg) "
+        "a posílá je 1× za sekundu s KLV metadaty (3 unikátní náhodné souřadnice pro každý snímek) "
+        "přes 5G bránu (192.168.20.13) do Decosis_gateway.\n"
+        "Unit testy: test_decosis_ros2.py (3/3 OK)."
+    ),
+    "Decosis_gateway": (
+        "Decosis_gateway (běží na dds-node, CT 201, 192.168.20.11)\n"
+        "decosis_gateway_node.py, plevid_gvsp.py, ngva_dds.py\n"
+        "Přijímá 5G stream, přes Ethernet vysílá video + KLV ve formátu PLEVID / GigE Vision (GVSP) "
+        "směrem na Decosis_CID.\n"
+        "Jako NGVA DDS uzel publikuje stav pro HUMS, reaguje na QoS příkazy (THROTTLE / RESUME) "
+        "a sleduje Decosis_CID (při výpadku CID zastaví video stream a hlásí NGVA Alert "
+        "\"no connection Decosis CID\").\n"
+        "Unit testy: test_decosis_gateway.py (3/3 OK)."
+    ),
+    "Decosis_CID": (
+        "Decosis_CID (běží na monitor-node, CT 204, 192.168.20.14)\n"
+        "decosis_cid_node.py, plevid_receiver.py, detector.py, ngva_stanag_dds.py\n"
+        "Přijímá PLEVID/GVSP stream + KLV, přes abstraktní rozhraní ObjectDetector (připravené pro budoucí AI) "
+        "publikuje STANAG 4676 detekce (tank, autobus, clovek), publikuje NGVA stav + QoS pro HUMS "
+        "a hlídá Decosis_gateway (při ztrátě zdroje hlásí NGVA Alert "
+        "\"no connection with Decosis video source\").\n"
+        "Unit testy: test_decosis_cid.py (2/2 OK)."
+    ),
+    "Decosis_HUMS": (
+        "Decosis_HUMS (běží na monitor-node, CT 204, 192.168.20.14:8080)\n"
+        "decosis_hums_server.py, state_store.py, ngva_hums_dds.py\n"
+        "Webový server se živou stavovou stránkou (přenos v MB/s, kB/s, B/s, počet přijatých obrázků, "
+        "FPS, stav uzlů, NGVA alerty, STANAG 4676 detekce a tlačítka pro QoS omezení/uvolnění "
+        "a blokování uzlů).\n"
+        "Unit testy: test_decosis_hums.py (1/1 OK)."
+    ),
+}
+
+
+def load_function_hints() -> Dict[str, str]:
+    hints = dict(DEFAULT_FUNCTION_HINTS)
+    base_candidates = [
+        Path(__file__).resolve().parent.parent.parent,
+        Path("/opt/decosis"),
+    ]
+    for node_id in KNOWN_NODES:
+        for base in base_candidates:
+            p = base / node_id / "FUNCTION.MD"
+            if p.is_file():
+                try:
+                    text = p.read_text(encoding="utf-8").strip()
+                    if text:
+                        hints[node_id] = text
+                        break
+                except OSError:
+                    pass
+    return hints
 
 
 class HumsStateStore:
-    def __init__(self, node_timeout_s: float = 6.0) -> None:
+    def __init__(self, node_timeout_s: float = 6.0, dds_enabled: bool = True) -> None:
         self.node_timeout_s = node_timeout_s
+        self.dds_enabled = dds_enabled
+        self.start_mono = time.monotonic()
+        self.function_hints = load_function_hints()
         self._lock = threading.Lock()
         self._nodes: Dict[str, dict] = {}
         self._alarms: Dict[str, dict] = {}
+        self._alarm_history: List[dict] = []
+        self._last_alarm_mono: Optional[float] = None
         self._recent_tracks: List[dict] = []
 
     def update_node_status(self, msg: DecosisNodeStatus, now: Optional[float] = None) -> None:
@@ -38,19 +103,41 @@ class HumsStateStore:
                 "detail": msg.detail,
             }
 
-    def update_alarm(self, msg: DecosisAlarm) -> None:
+    def update_alarm(self, msg: DecosisAlarm, now: Optional[float] = None) -> None:
+        t = now if now is not None else time.monotonic()
+        wall = time.strftime("%H:%M:%S")
         with self._lock:
+            prev = self._alarms.get(msg.alarm_id)
             if msg.state == ALARM_CLEARED:
-                self._alarms.pop(msg.alarm_id, None)
+                if prev is not None:
+                    self._alarms.pop(msg.alarm_id, None)
+                    self._alarm_history.insert(
+                        0,
+                        {
+                            "alarm_id": msg.alarm_id,
+                            "source_node": msg.source_node,
+                            "category": msg.category,
+                            "state": "CLEARED",
+                            "message": f"[VYČIŠTĚNO] {msg.message}",
+                            "time": wall,
+                        },
+                    )
+                    del self._alarm_history[100:]
             else:
-                self._alarms[msg.alarm_id] = {
+                changed = prev is None or prev["message"] != msg.message
+                entry = {
                     "alarm_id": msg.alarm_id,
                     "source_node": msg.source_node,
                     "category": msg.category,
-                    "state": msg.state,
+                    "state": "ACTIVE",
                     "message": msg.message,
-                    "time": time.strftime("%H:%M:%S"),
+                    "time": wall,
                 }
+                self._alarms[msg.alarm_id] = entry
+                if changed:
+                    self._last_alarm_mono = t
+                    self._alarm_history.insert(0, dict(entry))
+                    del self._alarm_history[100:]
 
     def add_track(self, msg: Stanag4676TrackReport) -> None:
         try:
@@ -76,51 +163,81 @@ class HumsStateStore:
         t = now if now is not None else time.monotonic()
         with self._lock:
             nodes_out = {}
-            for nid in KNOWN_NODES:
+            online_peers = 0
+            for nid in CONTROLLABLE_NODES:
                 raw = self._nodes.get(nid)
                 if raw is None or (t - raw["last_seen_mono"]) > self.node_timeout_s:
                     nodes_out[nid] = {
                         "node_id": nid,
                         "status": "OFFLINE",
+                        "blocked": False,
                         "last_seen": raw["last_seen_wall"] if raw else "nikdy",
                         "throughput_mb_s": 0.0,
                         "frames_count": raw["frames_count"] if raw else 0,
                         "fps": 0.0,
                         "qos_throttled": False,
                         "detail": "Bez odezvy (timeout)",
+                        "function_hint": self.function_hints.get(nid, ""),
                     }
                 else:
+                    if raw["status"] == "ONLINE":
+                        online_peers += 1
                     nodes_out[nid] = {
                         "node_id": nid,
                         "status": raw["status"],
+                        "blocked": raw["status"] == "BLOCKED",
                         "last_seen": raw["last_seen_wall"],
-                        "throughput_mb_s": round(raw["throughput_mb_s"], 4),
+                        "throughput_mb_s": round(raw["throughput_mb_s"], 8),
                         "frames_count": raw["frames_count"],
                         "fps": round(raw["fps"], 2),
                         "qos_throttled": raw["qos_throttled"],
                         "detail": raw["detail"],
+                        "function_hint": self.function_hints.get(nid, ""),
                     }
+
+            uptime_s = int(max(t - self.start_mono, 0))
+            hrs, rem = divmod(uptime_s, 3600)
+            mins, secs = divmod(rem, 60)
+            active_alerts = list(self._alarms.values())
+
+            nodes_out["Decosis_HUMS"] = {
+                "node_id": "Decosis_HUMS",
+                "status": "ONLINE",
+                "blocked": False,
+                "last_seen": time.strftime("%H:%M:%S"),
+                "throughput_mb_s": 0.0,
+                "frames_count": len(self._recent_tracks),
+                "fps": 0.0,
+                "qos_throttled": False,
+                "detail": f"Web UI + NGVA monitor (DDS={'ON' if self.dds_enabled else 'MOCK'}, uptime {hrs:02d}:{mins:02d}:{secs:02d}, online uzlů: {online_peers}/3)",
+                "function_hint": self.function_hints.get("Decosis_HUMS", ""),
+            }
 
             cid = nodes_out["Decosis_CID"]
             gw = nodes_out["Decosis_gateway"]
-            active_alerts = list(self._alarms.values())
 
             overall = "OK"
-            if any(n["status"] == "OFFLINE" for n in nodes_out.values()) or active_alerts:
+            if any(nodes_out[n]["status"] in ("OFFLINE", "BLOCKED") for n in CONTROLLABLE_NODES) or active_alerts:
                 overall = "ALERT"
-            elif any(n["status"] == "DEGRADED" for n in nodes_out.values()):
+            elif any(nodes_out[n]["status"] == "DEGRADED" for n in CONTROLLABLE_NODES):
                 overall = "DEGRADED"
+
+            seconds_since_last_alert = (
+                int(max(t - self._last_alarm_mono, 0)) if self._last_alarm_mono is not None else None
+            )
 
             return {
                 "overall_status": overall,
                 "server_time": time.strftime("%Y-%m-%d %H:%M:%S"),
                 "video_transfer": {
-                    "throughput_mb_s": cid["throughput_mb_s"] if cid["status"] != "OFFLINE" else gw["throughput_mb_s"],
+                    "throughput_mb_s": cid["throughput_mb_s"] if cid["status"] not in ("OFFLINE", "BLOCKED") else gw["throughput_mb_s"],
                     "received_frames": cid["frames_count"],
-                    "fps": cid["fps"] if cid["status"] != "OFFLINE" else gw["fps"],
+                    "fps": cid["fps"] if cid["status"] not in ("OFFLINE", "BLOCKED") else gw["fps"],
                     "qos_throttled": gw["qos_throttled"] or cid["qos_throttled"],
                 },
                 "nodes": nodes_out,
                 "alerts": active_alerts,
+                "alert_history": list(self._alarm_history),
+                "seconds_since_last_alert": seconds_since_last_alert,
                 "recent_tracks": list(self._recent_tracks),
             }

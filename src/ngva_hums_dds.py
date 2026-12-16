@@ -129,13 +129,13 @@ class NgvaHumsBus:
             self._qos_writer = DataWriter(self._participant, t_qos)
 
     def poll_statuses(self) -> List[DecosisNodeStatus]:
-        return list(self._status_reader.take(N=64)) if self.use_dds else []
+        return [s for s in self._status_reader.take(N=64) if isinstance(s, DecosisNodeStatus)] if self.use_dds else []
 
     def poll_alarms(self) -> List[DecosisAlarm]:
-        return list(self._alarm_reader.take(N=64)) if self.use_dds else []
+        return [a for a in self._alarm_reader.take(N=64) if isinstance(a, DecosisAlarm)] if self.use_dds else []
 
     def poll_tracks(self) -> List[Stanag4676TrackReport]:
-        return list(self._track_reader.take(N=64)) if self.use_dds else []
+        return [t for t in self._track_reader.take(N=64) if isinstance(t, Stanag4676TrackReport)] if self.use_dds else []
 
     def send_qos_command(self, action: str, max_fps: float = 0.25, target_node: str = "Decosis_gateway") -> DecosisQoSCommand:
         self._cmd_seq += 1
