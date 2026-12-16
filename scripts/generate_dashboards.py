@@ -257,7 +257,84 @@ def main():
         [{"color": "green", "value": None}, {"color": "red", "value": 1}]
     ))
 
-    Y_OFFSET = 4
+    # 6. DDS Bus Isolation & Leak Guard (Row 106 + 5 stat panelu, y=8..11)
+    def _guard_stat_panel(pid, title, expr, x, w, unit, steps, mappings=None, no_val="N/A"):
+        p = {
+            "id": pid,
+            "title": title,
+            "type": "stat",
+            "gridPos": {"h": 3, "w": w, "x": x, "y": 9},
+            "targets": [{
+                "datasource": {"type": "prometheus", "uid": "prometheus"},
+                "expr": expr,
+                "instant": True,
+                "range": False,
+                "refId": "A"
+            }],
+            "options": {
+                "colorMode": "background",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
+                "textMode": "auto"
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": unit,
+                    "thresholds": {"mode": "absolute", "steps": steps},
+                    "noValue": no_val
+                },
+                "overrides": []
+            }
+        }
+        if mappings:
+            p["fieldConfig"]["defaults"]["mappings"] = mappings
+        return p
+
+    common_header.append({
+        "id": 106,
+        "type": "row",
+        "title": "DDS Bus Isolation & Leak Guard (vmbr20 -> vmbr0)",
+        "collapsed": False,
+        "gridPos": {"h": 1, "w": 24, "x": 0, "y": 8},
+        "panels": []
+    })
+    common_header.append(_guard_stat_panel(
+        311, "DDS Isolation Guard", "max(dds_isolation_guard_active)", 0, 5, "short",
+        [{"color": "red", "value": None}, {"color": "green", "value": 1}],
+        mappings=[
+            {"type": "value", "options": {"1": {"text": "ISOLATED", "color": "green"}}},
+            {"type": "value", "options": {"0": {"text": "UNPROTECTED", "color": "red"}}}
+        ],
+        no_val="UNPROTECTED"
+    ))
+    common_header.append(_guard_stat_panel(
+        312, "Úniky RTPS na vmbr0", "max(dds_external_rtps_observed_total)", 5, 5, "short",
+        [{"color": "green", "value": None}, {"color": "red", "value": 1}],
+        no_val="0"
+    ))
+    common_header.append(_guard_stat_panel(
+        313, "Zablokované pokusy (DROP)", "max(dds_leak_blocked_total)", 10, 5, "short",
+        [{"color": "#3274D9", "value": None}, {"color": "orange", "value": 1}],
+        no_val="0"
+    ))
+    common_header.append(_guard_stat_panel(
+        314, "Režim izolace", "max(dds_isolation_mode_strict)", 15, 4, "short",
+        [{"color": "orange", "value": None}, {"color": "green", "value": 1}],
+        mappings=[
+            {"type": "value", "options": {"1": {"text": "STRICT", "color": "green"}}},
+            {"type": "value", "options": {"0": {"text": "MAINTENANCE", "color": "orange"}}}
+        ],
+        no_val="UNKNOWN"
+    ))
+    common_header.append(_guard_stat_panel(
+        315, "CycloneDDS Config OK (uzly)", "sum(dds_cyclonedds_config_ok)", 19, 5, "short",
+        [{"color": "red", "value": None}, {"color": "orange", "value": 1}, {"color": "green", "value": 3}],
+        no_val="0"
+    ))
+
+    Y_OFFSET = 8
 
     # ==============================================================================
     # 1. STRÁNKA: RESOURCE TABLES DASHBOARD
@@ -391,7 +468,7 @@ def main():
     src_updated["timepicker"] = timepicker_config
     src_panels = copy.deepcopy(common_header)
     for p in src["panels"]:
-        if p["id"] not in (100, 105, 1, 2, 3, 4, 5, 6, 7, 8, 9, 301, 302, 303, 304, 305, 306, 307, 308):
+        if p["id"] not in (100, 105, 106, 1, 2, 3, 4, 5, 6, 7, 8, 9, 301, 302, 303, 304, 305, 306, 307, 308, 311, 312, 313, 314, 315):
             p_copy = copy.deepcopy(p)
             if "gridPos" in p_copy and p_copy["gridPos"].get("y", 0) >= 4:
                 p_copy["gridPos"]["y"] += Y_OFFSET

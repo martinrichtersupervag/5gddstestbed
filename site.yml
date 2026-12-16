@@ -867,3 +867,86 @@
       loop: "{{ ['PREROUTING', 'OUTPUT'] | product(port_forwards) | list }}"
       changed_when: false
       failed_when: false
+
+- name: 6. Konfigurace DDS Isolation Guard (kontrolni obal na Proxmox hostiteli)
+  hosts: localhost
+  connection: local
+  become: true
+  tags: [isolation, security]
+  vars:
+    dds_isolation_mode: "strict"
+  tasks:
+    - name: Nasazeni firewall skriptu dds_isolation_firewall.sh
+      copy:
+        src: files/dds_isolation_firewall.sh
+        dest: /usr/local/sbin/dds_isolation_firewall.sh
+        mode: "0755"
+
+    - name: Nasazeni Prometheus exporteru dds_isolation_exporter.py
+      copy:
+        src: files/dds_isolation_exporter.py
+        dest: /usr/local/bin/dds_isolation_exporter.py
+        mode: "0755"
+      notify: Restart dds-isolation-guard
+
+    - name: Vytvoreni systemd sluzby dds-isolation-firewall.service (fail-closed pred startem LXC)
+      copy:
+        dest: /etc/systemd/system/dds-isolation-firewall.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=DDS Isolation Guard Firewall (vmbr20 -> vmbr0)
+          After=network-online.target
+          Before=pve-container@.service
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/local/sbin/dds_isolation_firewall.sh
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Reload systemd
+
+    - name: Vytvoreni systemd sluzby dds-isolation-guard.service (Prometheus exporter 192.168.20.1:9105)
+      copy:
+        dest: /etc/systemd/system/dds-isolation-guard.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=DDS Isolation Guard Prometheus Exporter
+          After=network-online.target dds-isolation-firewall.service
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/bin/python3 -u /usr/local/bin/dds_isolation_exporter.py --host 192.168.20.1 --port 9105 --ext-iface vmbr0
+          Restart=always
+          RestartSec=3
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Reload systemd
+
+    - name: Aplikace DDS_ISOLATION_GUARD pravidel (rezim {{ dds_isolation_mode }})
+      command: "/usr/local/sbin/dds_isolation_firewall.sh {{ dds_isolation_mode }}"
+      changed_when: false
+
+    - name: Aktivace a spusteni dds-isolation-firewall a dds-isolation-guard
+      systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop:
+        - dds-isolation-firewall
+        - dds-isolation-guard
+
+  handlers:
+    - name: Reload systemd
+      systemd:
+        daemon_reload: true
+
+    - name: Restart dds-isolation-guard
+      systemd:
+        name: dds-isolation-guard
+        state: restarted

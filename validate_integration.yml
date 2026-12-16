@@ -212,3 +212,49 @@
           - test_metrics.avg_latency_ms <= 25.0
         fail_msg: "TEST SELHAL: Parametry spojení nesplňují požadované SLA (vysoká ztrátovost nebo latence překročila PDB)."
         success_msg: "TEST ÚSPĚŠNÝ: Zprávy prošly přes 5G Gateway s požadovanou latencí i nízkou chybovostí (ZELENÝ STAV)."
+
+# ==========================================================
+# FÁZE 5: OVĚŘENÍ IZOLACE DDS SBĚRNICE (NEGATIVNÍ TEST ÚNIKU)
+# ==========================================================
+- name: 5. Ověření kontrolního obalu DDS_ISOLATION_GUARD (žádný únik na vmbr0)
+  hosts: localhost
+  connection: local
+  become: true
+  tasks:
+    - name: Kontrola aktivního řetězce DDS_ISOLATION_GUARD ve FORWARD
+      command: iptables -C FORWARD -i vmbr20 ! -o vmbr20 -j DDS_ISOLATION_GUARD
+      changed_when: false
+
+    - name: Zjištění počtu blokovaných pokusů před testem
+      shell: |
+        curl -s http://192.168.20.1:9105/metrics | awk '/^dds_leak_blocked_total / {print int($2)}'
+      register: blocked_before
+      changed_when: false
+
+    - name: Negativní test - odeslání RTPS multicast a externího unicast paketu z CT 201
+      shell: |
+        pct exec 201 -- python3 -c "
+        import socket
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.sendto(b'RTPS_LEAK_TEST_MC', ('239.255.0.1', 7400))
+        s.sendto(b'RTPS_LEAK_TEST_UC', ('192.168.0.1', 7400))
+        "
+      changed_when: false
+
+    - name: Zjištění počtu blokovaných pokusů a úniků na vmbr0 po testu
+      shell: |
+        sleep 1
+        curl -s http://192.168.20.1:9105/metrics
+      register: metrics_after
+      changed_when: false
+
+    - name: Validace nulového úniku na vmbr0 a záchytu v DDS_ISOLATION_GUARD
+      vars:
+        blocked_after: "{{ (metrics_after.stdout | regex_search('dds_leak_blocked_total ([0-9]+)', '\\1') | first | default('0')) | int }}"
+        leaked_ext: "{{ (metrics_after.stdout | regex_search('dds_external_rtps_observed_total ([0-9]+)', '\\1') | first | default('999')) | int }}"
+      assert:
+        that:
+          - leaked_ext == 0
+          - blocked_after >= (blocked_before.stdout | int) + 1
+        fail_msg: "IZOLACE SELHALA: leaked_ext={{ leaked_ext }}, blocked_before={{ blocked_before.stdout }}, blocked_after={{ blocked_after }}"
+        success_msg: "IZOLACE OK: 0 RTPS paketů uniklo na vmbr0, externí pokus zachycen v DDS_ISOLATION_GUARD (celkem blokováno: {{ blocked_after }})."

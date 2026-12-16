@@ -43,3 +43,11 @@ scrape_configs:
       - targets: ["127.0.0.1:8080"]
         labels:
           role: "Decosis HUMS"
+
+  - job_name: "dds_isolation_guard"
+    honor_labels: true
+    scrape_interval: 2s
+    static_configs:
+      - targets: ["192.168.20.1:9105"]
+        labels:
+          role: "DDS Isolation Guard"
