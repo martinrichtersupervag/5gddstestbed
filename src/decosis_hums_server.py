@@ -272,6 +272,40 @@ setInterval(refresh, 1000);
 """
 
 
+def format_prometheus_metrics(snap: dict) -> str:
+    status_map = {"ONLINE": 1, "DEGRADED": 0.5, "BLOCKED": 0, "OFFLINE": 0}
+    lines = [
+        "# HELP decosis_node_status Decosis NGVA node state (1=ONLINE, 0.5=DEGRADED, 0=OFFLINE/BLOCKED)",
+        "# TYPE decosis_node_status gauge",
+    ]
+    for nid, n in snap["nodes"].items():
+        val = status_map.get(n["status"], 0)
+        lines.append(f'decosis_node_status{{node="{nid}"}} {val}')
+
+    vt = snap["video_transfer"]
+    bps = float(vt["throughput_mb_s"]) * 1024.0 * 1024.0
+    lines.extend(
+        [
+            "# HELP decosis_video_throughput_bytes_per_sec Current Decosis PLEVID video throughput in B/s",
+            "# TYPE decosis_video_throughput_bytes_per_sec gauge",
+            f"decosis_video_throughput_bytes_per_sec {bps:.2f}",
+            "# HELP decosis_video_received_frames_total Total received frames at Decosis_CID",
+            "# TYPE decosis_video_received_frames_total counter",
+            f"decosis_video_received_frames_total {int(vt['received_frames'])}",
+            "# HELP decosis_video_fps Current Decosis video FPS",
+            "# TYPE decosis_video_fps gauge",
+            f"decosis_video_fps {float(vt['fps']):.2f}",
+            "# HELP decosis_qos_throttled 1 if QoS throttling is active else 0",
+            "# TYPE decosis_qos_throttled gauge",
+            f"decosis_qos_throttled {1 if vt['qos_throttled'] else 0}",
+            "# HELP decosis_active_alerts Number of active NGVA alerts",
+            "# TYPE decosis_active_alerts gauge",
+            f"decosis_active_alerts {len(snap['alerts'])}",
+        ]
+    )
+    return "\n".join(lines) + "\n"
+
+
 def make_handler(store: HumsStateStore, bus: NgvaHumsBus):
     class HumsRequestHandler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -290,6 +324,9 @@ def make_handler(store: HumsStateStore, bus: NgvaHumsBus):
             elif self.path == "/api/status":
                 data = json.dumps(store.snapshot()).encode("utf-8")
                 self._send(200, "application/json; charset=utf-8", data)
+            elif self.path == "/metrics":
+                body = format_prometheus_metrics(store.snapshot()).encode("utf-8")
+                self._send(200, "text/plain; version=0.0.4; charset=utf-8", body)
             else:
                 self._send(404, "text/plain; charset=utf-8", b"Not Found")
 
