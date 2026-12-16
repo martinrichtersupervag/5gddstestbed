@@ -1533,7 +1533,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 28
       },
       "id": 101,
       "title": "DASHBOARD PART 1: Node Resource Tables & Databases Usage",
@@ -1547,7 +1547,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 21
+        "y": 29
       },
       "targets": [
         {
@@ -1557,9 +1557,10 @@
           },
           "editorMode": "code",
           "expr": "round(100 - (avg by (node) (rate(node_cpu_seconds_total{node=\"dds-node\",mode=\"idle\"}[1m])) * 100), 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "CPU Load (%)",
-          "refId": "A"
+          "refId": "A",
+          "range": true
         },
         {
           "datasource": {
@@ -1568,9 +1569,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_memory_MemTotal_bytes{node=\"dds-node\"} - node_memory_MemAvailable_bytes{node=\"dds-node\"}) / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "RAM Used (z 1.0 GB)",
-          "refId": "B"
+          "refId": "B",
+          "range": true
         },
         {
           "datasource": {
@@ -1579,9 +1581,10 @@
           },
           "editorMode": "code",
           "expr": "round((1 - (node_memory_MemAvailable_bytes{node=\"dds-node\"} / node_memory_MemTotal_bytes{node=\"dds-node\"})) * 100, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "RAM Utilization (%)",
-          "refId": "C"
+          "refId": "C",
+          "range": true
         },
         {
           "datasource": {
@@ -1590,9 +1593,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_filesystem_size_bytes{node=\"dds-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"dds-node\",mountpoint=\"/\"}) / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Used (z 20 GB)",
-          "refId": "D"
+          "refId": "D",
+          "range": true
         },
         {
           "datasource": {
@@ -1601,9 +1605,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_filesystem_free_bytes{node=\"dds-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Free (GB)",
-          "refId": "E"
+          "refId": "E",
+          "range": true
         },
         {
           "datasource": {
@@ -1612,9 +1617,10 @@
           },
           "editorMode": "code",
           "expr": "round((1 - (node_filesystem_free_bytes{node=\"dds-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"dds-node\",mountpoint=\"/\"})) * 100, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Utilization (%)",
-          "refId": "F"
+          "refId": "F",
+          "range": true
         },
         {
           "datasource": {
@@ -1623,9 +1629,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_network_receive_bytes_total{node=\"dds-node\",device=\"eth0\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Net eth0 Total Rx (GB)",
-          "refId": "G"
+          "refId": "G",
+          "range": true
         },
         {
           "datasource": {
@@ -1634,9 +1641,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_network_transmit_bytes_total{node=\"dds-node\",device=\"eth0\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Net eth0 Total Tx (GB)",
-          "refId": "H"
+          "refId": "H",
+          "range": true
         }
       ],
       "transformations": [
@@ -1677,7 +1685,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 21
+        "y": 29
       },
       "targets": [
         {
@@ -1687,9 +1695,10 @@
           },
           "editorMode": "code",
           "expr": "round(100 - (avg by (node) (rate(node_cpu_seconds_total{node=\"ros2-node\",mode=\"idle\"}[1m])) * 100), 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "CPU Load (%)",
-          "refId": "A"
+          "refId": "A",
+          "range": true
         },
         {
           "datasource": {
@@ -1698,9 +1707,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_memory_MemTotal_bytes{node=\"ros2-node\"} - node_memory_MemAvailable_bytes{node=\"ros2-node\"}) / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "RAM Used (z 3.0 GB)",
-          "refId": "B"
+          "refId": "B",
+          "range": true
         },
         {
           "datasource": {
@@ -1709,9 +1719,10 @@
           },
           "editorMode": "code",
           "expr": "round((1 - (node_memory_MemAvailable_bytes{node=\"ros2-node\"} / node_memory_MemTotal_bytes{node=\"ros2-node\"})) * 100, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "RAM Utilization (%)",
-          "refId": "C"
+          "refId": "C",
+          "range": true
         },
         {
           "datasource": {
@@ -1720,9 +1731,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_filesystem_size_bytes{node=\"ros2-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"ros2-node\",mountpoint=\"/\"}) / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Used (z 50 GB)",
-          "refId": "D"
+          "refId": "D",
+          "range": true
         },
         {
           "datasource": {
@@ -1731,9 +1743,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_filesystem_free_bytes{node=\"ros2-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Free (GB)",
-          "refId": "E"
+          "refId": "E",
+          "range": true
         },
         {
           "datasource": {
@@ -1742,9 +1755,10 @@
           },
           "editorMode": "code",
           "expr": "round((1 - (node_filesystem_free_bytes{node=\"ros2-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"ros2-node\",mountpoint=\"/\"})) * 100, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Utilization (%)",
-          "refId": "F"
+          "refId": "F",
+          "range": true
         },
         {
           "datasource": {
@@ -1753,9 +1767,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_network_receive_bytes_total{node=\"ros2-node\",device=\"eth0\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Net eth0 Total Rx (GB)",
-          "refId": "G"
+          "refId": "G",
+          "range": true
         },
         {
           "datasource": {
@@ -1764,9 +1779,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_network_transmit_bytes_total{node=\"ros2-node\",device=\"eth0\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Net eth0 Total Tx (GB)",
-          "refId": "H"
+          "refId": "H",
+          "range": true
         }
       ],
       "transformations": [
@@ -1807,7 +1823,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 28
+        "y": 36
       },
       "targets": [
         {
@@ -1817,9 +1833,10 @@
           },
           "editorMode": "code",
           "expr": "round(100 - (avg by (node) (rate(node_cpu_seconds_total{node=\"gateway-node\",mode=\"idle\"}[1m])) * 100), 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "CPU Load (%)",
-          "refId": "A"
+          "refId": "A",
+          "range": true
         },
         {
           "datasource": {
@@ -1828,9 +1845,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_memory_MemTotal_bytes{node=\"gateway-node\"} - node_memory_MemAvailable_bytes{node=\"gateway-node\"}) / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "RAM Used (z 1.5 GB)",
-          "refId": "B"
+          "refId": "B",
+          "range": true
         },
         {
           "datasource": {
@@ -1839,9 +1857,10 @@
           },
           "editorMode": "code",
           "expr": "round((1 - (node_memory_MemAvailable_bytes{node=\"gateway-node\"} / node_memory_MemTotal_bytes{node=\"gateway-node\"})) * 100, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "RAM Utilization (%)",
-          "refId": "C"
+          "refId": "C",
+          "range": true
         },
         {
           "datasource": {
@@ -1850,9 +1869,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"}) / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Used (z 30 GB)",
-          "refId": "D"
+          "refId": "D",
+          "range": true
         },
         {
           "datasource": {
@@ -1861,9 +1881,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Free (GB)",
-          "refId": "E"
+          "refId": "E",
+          "range": true
         },
         {
           "datasource": {
@@ -1872,9 +1893,10 @@
           },
           "editorMode": "code",
           "expr": "round((1 - (node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"})) * 100, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Utilization (%)",
-          "refId": "F"
+          "refId": "F",
+          "range": true
         },
         {
           "datasource": {
@@ -1883,9 +1905,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_network_receive_bytes_total{node=\"gateway-node\",device=\"eth0\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Net eth0 Total Rx (GB)",
-          "refId": "G"
+          "refId": "G",
+          "range": true
         },
         {
           "datasource": {
@@ -1894,9 +1917,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_network_transmit_bytes_total{node=\"gateway-node\",device=\"eth0\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Net eth0 Total Tx (GB)",
-          "refId": "H"
+          "refId": "H",
+          "range": true
         }
       ],
       "transformations": [
@@ -1937,7 +1961,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 28
+        "y": 36
       },
       "targets": [
         {
@@ -1947,9 +1971,10 @@
           },
           "editorMode": "code",
           "expr": "round(100 - (avg by (node) (rate(node_cpu_seconds_total{node=\"monitor-node\",mode=\"idle\"}[1m])) * 100), 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "CPU Load (%)",
-          "refId": "A"
+          "refId": "A",
+          "range": true
         },
         {
           "datasource": {
@@ -1958,9 +1983,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_memory_MemTotal_bytes{node=\"monitor-node\"} - node_memory_MemAvailable_bytes{node=\"monitor-node\"}) / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "RAM Used (z 1.0 GB)",
-          "refId": "B"
+          "refId": "B",
+          "range": true
         },
         {
           "datasource": {
@@ -1969,9 +1995,10 @@
           },
           "editorMode": "code",
           "expr": "round((1 - (node_memory_MemAvailable_bytes{node=\"monitor-node\"} / node_memory_MemTotal_bytes{node=\"monitor-node\"})) * 100, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "RAM Utilization (%)",
-          "refId": "C"
+          "refId": "C",
+          "range": true
         },
         {
           "datasource": {
@@ -1980,9 +2007,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"}) / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Used (z 20 GB)",
-          "refId": "D"
+          "refId": "D",
+          "range": true
         },
         {
           "datasource": {
@@ -1991,9 +2019,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Free (GB)",
-          "refId": "E"
+          "refId": "E",
+          "range": true
         },
         {
           "datasource": {
@@ -2002,9 +2031,10 @@
           },
           "editorMode": "code",
           "expr": "round((1 - (node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"})) * 100, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "HDD Utilization (%)",
-          "refId": "F"
+          "refId": "F",
+          "range": true
         },
         {
           "datasource": {
@@ -2013,9 +2043,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_network_receive_bytes_total{node=\"monitor-node\",device=\"eth0\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Net eth0 Total Rx (GB)",
-          "refId": "G"
+          "refId": "G",
+          "range": true
         },
         {
           "datasource": {
@@ -2024,9 +2055,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_network_transmit_bytes_total{node=\"monitor-node\",device=\"eth0\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Net eth0 Total Tx (GB)",
-          "refId": "H"
+          "refId": "H",
+          "range": true
         }
       ],
       "transformations": [
@@ -2067,7 +2099,7 @@
         "h": 5,
         "w": 24,
         "x": 0,
-        "y": 35
+        "y": 43
       },
       "targets": [
         {
@@ -2077,9 +2109,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "MongoDB: Host Total Disk (GB) (gateway-node)",
-          "refId": "A"
+          "refId": "A",
+          "range": true
         },
         {
           "datasource": {
@@ -2088,9 +2121,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "MongoDB: Host Free Disk (GB) (gateway-node)",
-          "refId": "B"
+          "refId": "B",
+          "range": true
         },
         {
           "datasource": {
@@ -2099,9 +2133,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"}) / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "MongoDB: Host Used Disk (GB) (gateway-node)",
-          "refId": "C"
+          "refId": "C",
+          "range": true
         },
         {
           "datasource": {
@@ -2110,9 +2145,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_filesystem_free_bytes{node=\"gateway-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"gateway-node\",mountpoint=\"/\"}) * 100, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "MongoDB: Free Disk (%)",
-          "refId": "D"
+          "refId": "D",
+          "range": true
         },
         {
           "datasource": {
@@ -2121,9 +2157,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Prometheus TSDB: Host Total Disk (GB) (monitor-node)",
-          "refId": "E"
+          "refId": "E",
+          "range": true
         },
         {
           "datasource": {
@@ -2132,9 +2169,10 @@
           },
           "editorMode": "code",
           "expr": "round(node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"} / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Prometheus TSDB: Host Free Disk (GB) (monitor-node)",
-          "refId": "F"
+          "refId": "F",
+          "range": true
         },
         {
           "datasource": {
@@ -2143,9 +2181,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"} - node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"}) / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Prometheus TSDB: Host Used Disk (GB) (monitor-node)",
-          "refId": "G"
+          "refId": "G",
+          "range": true
         },
         {
           "datasource": {
@@ -2154,9 +2193,10 @@
           },
           "editorMode": "code",
           "expr": "round((node_filesystem_free_bytes{node=\"monitor-node\",mountpoint=\"/\"} / node_filesystem_size_bytes{node=\"monitor-node\",mountpoint=\"/\"}) * 100, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Prometheus TSDB: Free Disk (%)",
-          "refId": "H"
+          "refId": "H",
+          "range": true
         },
         {
           "datasource": {
@@ -2165,9 +2205,10 @@
           },
           "editorMode": "code",
           "expr": "round(prometheus_tsdb_storage_blocks_bytes / 1073741824, 0.1)",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Prometheus TSDB: Storage Blocks Size (GB)",
-          "refId": "I"
+          "refId": "I",
+          "range": true
         },
         {
           "datasource": {
@@ -2176,9 +2217,10 @@
           },
           "editorMode": "code",
           "expr": "prometheus_tsdb_head_series",
-          "instant": true,
+          "instant": false,
           "legendFormat": "Prometheus TSDB: Active Head Series Count",
-          "refId": "J"
+          "refId": "J",
+          "range": true
         }
       ],
       "transformations": [
@@ -2217,7 +2259,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 40
+        "y": 48
       },
       "id": 102,
       "title": "DASHBOARD PART 2: Network Traffic, Channels (Latency & Jitter) & Topics Registry",
@@ -2231,7 +2273,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 41
+        "y": 49
       },
       "targets": [
         {
@@ -2290,7 +2332,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 41
+        "y": 49
       },
       "targets": [
         {
@@ -2349,7 +2391,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 49
+        "y": 57
       },
       "targets": [
         {
@@ -2416,7 +2458,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 49
+        "y": 57
       },
       "targets": [
         {
@@ -2483,7 +2525,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 56
+        "y": 64
       },
       "targets": [
         {
@@ -2584,7 +2626,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 56
+        "y": 64
       },
       "targets": [
         {
