@@ -23,57 +23,57 @@ HTML_PAGE = """<!DOCTYPE html>
 <title>Decosis HMI – Taktický přehled pro obsluhu vozidla</title>
 <style>
   :root {
-    --bg: #090e1a;
-    --panel: #111827;
-    --border: #1f2937;
-    --text: #e5e7eb;
-    --muted: #9ca3af;
-    --tank: #ef4444;
-    --clovek: #f59e0b;
-    --autobus: #3b82f6;
-    --other: #10b981;
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --border: #94a3b8;
+    --text: #000000;
+    --muted: #334155;
+    --tank: #b91c1c;
+    --clovek: #b45309;
+    --autobus: #1d4ed8;
+    --other: #047857;
   }
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
   .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
-  h1 { margin: 0; font-size: 24px; letter-spacing: .02em; }
+  h1 { margin: 0; font-size: 24px; letter-spacing: .02em; color: #000000; }
   .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
   .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; vertical-align: middle; }
-  .ONLINE { background: #14532d; color: #86efac; border: 1px solid #16a34a; }
-  .DEGRADED { background: #78350f; color: #fcd34d; border: 1px solid #d97706; }
-  .OFFLINE, .BLOCKED { background: #7f1d1d; color: #fca5a5; border: 1px solid #dc2626; }
-  .nav-link { color: #93c5fd; text-decoration: none; font-size: 13px; border: 1px solid #334155; padding: 6px 12px; border-radius: 8px; background: #1e293b; }
-  .nav-link:hover { background: #334155; }
+  .ONLINE { background: #dcfce7; color: #14532d; border: 1.5px solid #15803d; }
+  .DEGRADED { background: #fef3c7; color: #78350f; border: 1.5px solid #b45309; }
+  .OFFLINE, .BLOCKED { background: #fee2e2; color: #7f1d1d; border: 1.5px solid #b91c1c; }
+  .nav-link { color: #000000; text-decoration: none; font-size: 13px; font-weight: 600; border: 1.5px solid #64748b; padding: 6px 12px; border-radius: 8px; background: #f8fafc; }
+  .nav-link:hover { background: #e2e8f0; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
-  .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-  .value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .card { background: var(--panel); border: 1.5px solid var(--border); border-radius: 10px; padding: 14px; }
+  .label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .value { font-size: 26px; font-weight: 700; margin-top: 4px; color: #000000; }
   .main-grid { display: grid; grid-template-columns: minmax(320px, 1.05fr) minmax(380px, 1.35fr); gap: 16px; align-items: start; }
   @media (max-width: 980px) { .main-grid { grid-template-columns: 1fr; } }
   .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-  .panel-head h2 { margin: 0; font-size: 16px; }
+  .panel-head h2 { margin: 0; font-size: 16px; color: #000000; }
   .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  button { background: #1f2937; color: var(--text); border: 1px solid #374151; border-radius: 7px; padding: 6px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
-  button:hover { background: #374151; }
-  button.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
-  button.warn { background: #78350f; border-color: #d97706; color: #fde68a; }
-  button.danger { background: #7f1d1d; border-color: #dc2626; color: #fecaca; }
-  .radar-wrap { background: #050912; border: 1px solid #1e293b; border-radius: 8px; padding: 8px; }
+  button { background: #f8fafc; color: #000000; border: 1.5px solid #64748b; border-radius: 7px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  button:hover { background: #e2e8f0; }
+  button.active { background: #1d4ed8; border-color: #1e40af; color: #ffffff; }
+  button.warn { background: #fef3c7; border-color: #b45309; color: #78350f; }
+  button.danger { background: #fee2e2; border-color: #b91c1c; color: #7f1d1d; }
+  .radar-wrap { background: #ffffff; border: 1.5px solid #94a3b8; border-radius: 8px; padding: 8px; }
   svg#tacticalMap { width: 100%; height: 360px; display: block; }
-  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
-  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
-  .selected-box { margin-top: 10px; padding: 10px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; font-size: 13px; color: #cbd5e1; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; font-weight: 600; color: #000000; margin-top: 8px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; border: 1px solid #000000; }
+  .selected-box { margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 1.5px solid #94a3b8; border-radius: 8px; font-size: 13px; color: #000000; }
   .table-scroll { max-height: 410px; overflow-y: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid #1f2937; }
-  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; color: #000000; }
+  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid #cbd5e1; }
+  th { color: #000000; font-weight: 700; position: sticky; top: 0; background: #f1f5f9; border-bottom: 2px solid #64748b; }
   .cls-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
-  .cls-tank { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid #ef4444; }
-  .cls-clovek { background: rgba(245,158,11,.2); color: #fde68a; border: 1px solid #f59e0b; }
-  .cls-autobus { background: rgba(59,130,246,.2); color: #93c5fd; border: 1px solid #3b82f6; }
-  .cls-other { background: rgba(16,185,129,.2); color: #6ee7b7; border: 1px solid #10b981; }
-  .conf-bar { width: 64px; height: 7px; background: #1f2937; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
-  .conf-fill { height: 100%; background: #22c55e; }
+  .cls-tank { background: #fee2e2; color: #7f1d1d; border: 1.5px solid #b91c1c; }
+  .cls-clovek { background: #fef3c7; color: #78350f; border: 1.5px solid #b45309; }
+  .cls-autobus { background: #dbeafe; color: #1e3a8a; border: 1.5px solid #1d4ed8; }
+  .cls-other { background: #d1fae5; color: #064e3b; border: 1.5px solid #047857; }
+  .conf-bar { width: 64px; height: 7px; background: #e2e8f0; border: 1px solid #94a3b8; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .conf-fill { height: 100%; background: #15803d; }
 </style>
 </head>
 <body>
@@ -91,9 +91,9 @@ HTML_PAGE = """<!DOCTYPE html>
     <div class="card"><div class="label">Celkem detekcí</div><div class="value" id="totalTracks">0</div></div>
     <div class="card"><div class="label">Frekvence detekcí</div><div class="value"><span id="rateHz">0.00</span> Hz</div></div>
     <div class="card"><div class="label">Poslední detekce</div><div class="value" id="sinceLast">-</div></div>
-    <div class="card"><div class="label" style="color:#fca5a5">Tank</div><div class="value" id="cntTank">0</div></div>
-    <div class="card"><div class="label" style="color:#fde68a">Člověk</div><div class="value" id="cntClovek">0</div></div>
-    <div class="card"><div class="label" style="color:#93c5fd">Autobus</div><div class="value" id="cntAutobus">0</div></div>
+    <div class="card"><div class="label" style="color:#991b1b">Tank</div><div class="value" id="cntTank">0</div></div>
+    <div class="card"><div class="label" style="color:#92400e">Člověk</div><div class="value" id="cntClovek">0</div></div>
+    <div class="card"><div class="label" style="color:#1e40af">Autobus</div><div class="value" id="cntAutobus">0</div></div>
   </div>
 
   <div class="main-grid">
@@ -106,14 +106,14 @@ HTML_PAGE = """<!DOCTYPE html>
         <svg id="tacticalMap" viewBox="0 0 440 360" preserveAspectRatio="xMidYMid meet">
           <defs>
             <pattern id="grid" width="44" height="36" patternUnits="userSpaceOnUse">
-              <path d="M 44 0 L 0 0 0 36" fill="none" stroke="#162032" stroke-width="1"/>
+              <path d="M 44 0 L 0 0 0 36" fill="none" stroke="#e2e8f0" stroke-width="1"/>
             </pattern>
           </defs>
           <rect width="440" height="360" fill="url(#grid)" />
-          <line x1="220" y1="0" x2="220" y2="360" stroke="#1e293b" stroke-dasharray="4 4"/>
-          <line x1="0" y1="180" x2="440" y2="180" stroke="#1e293b" stroke-dasharray="4 4"/>
-          <circle cx="220" cy="180" r="70" fill="none" stroke="#1e293b"/>
-          <circle cx="220" cy="180" r="140" fill="none" stroke="#1e293b"/>
+          <line x1="220" y1="0" x2="220" y2="360" stroke="#94a3b8" stroke-dasharray="4 4"/>
+          <line x1="0" y1="180" x2="440" y2="180" stroke="#94a3b8" stroke-dasharray="4 4"/>
+          <circle cx="220" cy="180" r="70" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+          <circle cx="220" cy="180" r="140" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
           <g id="mapMarkers"></g>
         </svg>
       </div>
@@ -160,10 +160,10 @@ function esc(s) {
 }
 
 function classColor(t) {
-  if (t === 'tank') return '#ef4444';
-  if (t === 'clovek') return '#f59e0b';
-  if (t === 'autobus') return '#3b82f6';
-  return '#10b981';
+  if (t === 'tank') return '#b91c1c';
+  if (t === 'clovek') return '#b45309';
+  if (t === 'autobus') return '#1d4ed8';
+  return '#047857';
 }
 
 function classPill(t) {
@@ -197,7 +197,7 @@ function selectTarget(tr) {
     `<strong>Track #${tr.track_id}</strong> (${esc(tr.object_type)}) &bull; ` +
     `Spolehlivost: <strong>${(tr.confidence * 100).toFixed(1)} %</strong> &bull; ` +
     `GPS: <strong>${tr.lat.toFixed(5)}, ${tr.lon.toFixed(5)}</strong> (${tr.alt.toFixed(1)} m)<br>` +
-    `<span style="color:#9ca3af;font-size:12px;">KLV body: ${esc(coords)}</span>`;
+    `<span style="color:#334155;font-size:12px;">KLV body: ${esc(coords)}</span>`;
 }
 
 function renderMap(mapTracks) {
@@ -238,13 +238,14 @@ function renderMap(mapTracks) {
     }
 
     const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', isLatest ? 7 : 5);
-    c.setAttribute('fill', col); c.setAttribute('stroke', '#ffffff'); c.setAttribute('stroke-width', '1.2');
+    c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', isLatest ? 7 : 5.5);
+    c.setAttribute('fill', col); c.setAttribute('stroke', '#000000'); c.setAttribute('stroke-width', '1.4');
     node.appendChild(c);
 
     const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     lbl.setAttribute('x', x + 9); lbl.setAttribute('y', y + 4);
-    lbl.setAttribute('fill', '#e5e7eb'); lbl.setAttribute('font-size', '11');
+    lbl.setAttribute('fill', '#000000'); lbl.setAttribute('font-size', '11'); lbl.setAttribute('font-weight', '600');
+    lbl.setAttribute('style', 'paint-order:stroke;stroke:#ffffff;stroke-width:3px;stroke-linejoin:round;');
     lbl.textContent = `#${tr.track_id} ${tr.object_type}`;
     node.appendChild(lbl);
 
