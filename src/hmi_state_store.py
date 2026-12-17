@@ -22,7 +22,6 @@ class HmiStateStore:
         self.start_mono = time.monotonic()
         self._lock = threading.Lock()
         self._tracks: List[dict] = []
-        self._active_by_id: Dict[int, dict] = {}
         self._class_counts: Dict[str, int] = {}
         self._total_tracks: int = 0
         self._track_times: deque[float] = deque()
@@ -76,14 +75,12 @@ class HmiStateStore:
 
             obj_type = entry["object_type"]
             self._class_counts[obj_type] = self._class_counts.get(obj_type, 0) + 1
-            self._active_by_id[entry["track_id"]] = entry
             self._tracks.insert(0, entry)
             del self._tracks[MAX_HISTORY:]
 
     def clear_tracks(self) -> None:
         with self._lock:
             self._tracks.clear()
-            self._active_by_id.clear()
             self._class_counts.clear()
             self._total_tracks = 0
             self._track_times.clear()
