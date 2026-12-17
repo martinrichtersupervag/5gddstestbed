@@ -19,3 +19,6 @@ description: Bezpečnostní pravidla izolace DDS (NGVA) sběrnice a ochrana prot
 5. **Plánovaný bezpečnostní rozvoj (viz `ISOLATION_PLAN.MD`):**
    - Integrace s **Wazuh** (pravidla na `DDS_LEAK_ATTEMPT` + FIM na `/etc/cyclonedds.xml` a firewall).
    - Přechod na `unprivileged` kontejnery tam, kde není potřeba `tun`, případně DDS-Security (autentizace/šifrování) a nezávislá SPAN sonda.
+6. **Zákaz automatických aktualizací a externích timerů uvnitř LXC (`site.yml` Play 0 & Play 5):**
+   - Všech 4 kontejnerů musí mít vypnuté a zamaskované `apt-daily.timer`, `apt-daily-upgrade.timer`, `apt-daily.service`, `apt-daily-upgrade.service`, `unattended-upgrades.service` a `systemd-timesyncd.service` + `/etc/apt/apt.conf.d/99disable-periodic` (`APT::Periodic::Enable "0"`). V režimu `strict` bez internetu jinak `unattended-upgrade` uvízne, vyčerpá RAM/swap a zmrazí kontejner i hostitele, a periodické DNS dotazy generují falešné `DDS_LEAK_ATTEMPT` dropy.
+   - Play 5 v `site.yml` musí zachovat `POSTROUTING MASQUERADE` pravidlo pro `192.168.20.0/24`, aby fungoval režim `maintenance`.

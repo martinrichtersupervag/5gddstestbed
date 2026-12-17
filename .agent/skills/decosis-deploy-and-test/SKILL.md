@@ -26,6 +26,7 @@ description: >-
    - No `from __future__ import annotations` in modules defining `IdlStruct`.
    - Use `Qos(Policy.History.KeepLast(32))`, `take(N=64)`, and filter `InvalidSample`.
    - Keep 8s sliding window (`deque`) for FPS/rate in `Decosis_gateway` and `Decosis_CID`.
+   - Keep all in-memory track/history collections bounded (e.g. `MAX_HISTORY = 100` in `Decosis_HMI/src/hmi_state_store.py`; never re-introduce unbounded per-`track_id` dicts).
 3. **Deploy updated files (including `FUNCTION.MD` into CT `204:/opt/decosis/<Node>/FUNCTION.MD`):**
    - Upload via `scp` (never pipe UTF-8 text through PowerShell `| ssh`, which corrupts Czech characters).
    - Push into containers with `pct push` and restart using `pkill -f '[d]ecosis_...'` + `nohup python3 -u ... </dev/null >/var/log/decosis_*.log 2>&1 &` with `CYCLONEDDS_URI=file:///etc/cyclonedds.xml`.

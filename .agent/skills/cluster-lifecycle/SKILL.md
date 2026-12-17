@@ -22,8 +22,9 @@ description: >-
 
 ## Safe Change Checklist
 1. Never overwrite or collide with Proxmox-side `start_cluster.sh` / `stop_cluster.sh`.
-2. Preserve all 4 DNAT port forwards in `site.yml` Play 5: `3000` (Grafana), `8080` (Decosis HUMS), `9090` (Prometheus), `9101` (Evaluator Metrics).
-3. Preserve Play 6 (`tags: [isolation, security]`) for `DDS_ISOLATION_GUARD`.
+2. Preserve all 4 DNAT port forwards in `site.yml` Play 5: `3000` (Grafana), `8080` (Decosis HUMS), `8090` (Decosis HMI), `9090` (Prometheus), `9101` (Evaluator Metrics), plus the `POSTROUTING MASQUERADE` rule for `192.168.20.0/24` (required for `maintenance` mode).
+3. Preserve Play 0 masking of `apt-daily*`, `unattended-upgrades`, and `systemd-timesyncd` (plus `/etc/apt/apt.conf.d/99disable-periodic`) so isolated containers never OOM-freeze or spam DNS in `strict` mode.
+4. Preserve Play 6 (`tags: [isolation, security]`) for `DDS_ISOLATION_GUARD`.
 4. Preserve `/dev/net/tun` passthrough for CT `203` (`gateway-node`) in `create_cluster.sh` (required for Open5GS `ogstun` and UERANSIM `uesimtun0`).
 5. Preserve CycloneDDS unicast `<Peers>` (`192.168.20.11`, `.12`, `.14`) across CT `201`, `202`, `204` in `site.yml`.
 6. Always validate Ansible syntax before pushing:

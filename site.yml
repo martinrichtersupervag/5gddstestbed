@@ -46,6 +46,32 @@
         state: started
         enabled: yes
 
+    - name: Zakazani automatickych apt aktualizaci v izolovanych kontejnerech
+      copy:
+        dest: /etc/apt/apt.conf.d/99disable-periodic
+        mode: "0644"
+        content: |
+          APT::Periodic::Enable "0";
+          APT::Periodic::Update-Package-Lists "0";
+          APT::Periodic::Download-Upgradeable-Packages "0";
+          APT::Periodic::AutocleanInterval "0";
+          APT::Periodic::Unattended-Upgrade "0";
+
+    - name: Zastaveni a zamaskovani apt-daily, unattended-upgrades a timesyncd (ochrana proti OOM a DNS sumu v strict rezimu)
+      systemd:
+        name: "{{ item }}"
+        state: stopped
+        enabled: no
+        masked: yes
+      loop:
+        - apt-daily.timer
+        - apt-daily-upgrade.timer
+        - apt-daily.service
+        - apt-daily-upgrade.service
+        - unattended-upgrades.service
+        - systemd-timesyncd.service
+      failed_when: false
+
   handlers:
     - name: Restart networking
       systemd:
@@ -918,6 +944,16 @@
       args:
         executable: /bin/bash
       loop: "{{ ['PREROUTING', 'OUTPUT'] | product(port_forwards) | list }}"
+      changed_when: false
+      failed_when: false
+
+    - name: Zajisteni MASQUERADE NAT pro vmbr20 (nutne pro apt/git v rezimu maintenance)
+      shell: |
+        EXT_IF="{{ ansible_default_ipv4.interface | default('vmbr0') }}"
+        iptables -t nat -C POSTROUTING -s 192.168.20.0/24 -o "$EXT_IF" -j MASQUERADE 2>/dev/null || \
+          iptables -t nat -A POSTROUTING -s 192.168.20.0/24 -o "$EXT_IF" -j MASQUERADE
+      args:
+        executable: /bin/bash
       changed_when: false
       failed_when: false
 
