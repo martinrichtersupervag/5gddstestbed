@@ -58,3 +58,11 @@ scrape_configs:
       - targets: ["192.168.20.1:9105"]
         labels:
           role: "DDS Isolation Guard"
+
+  - job_name: "dds_discovery"
+    honor_labels: true
+    scrape_interval: 2s
+    static_configs:
+      - targets: ["127.0.0.1:9106"]
+        labels:
+          role: "DDS Discovery Exporter"

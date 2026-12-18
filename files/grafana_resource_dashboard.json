@@ -10,7 +10,7 @@
     {
       "asDropdown": false,
       "icon": "dashboard",
-      "includeVars": true,
+      "includeVars": false,
       "keepTime": true,
       "tags": [],
       "targetBlank": false,
@@ -22,7 +22,7 @@
     {
       "asDropdown": false,
       "icon": "dashboard",
-      "includeVars": true,
+      "includeVars": false,
       "keepTime": true,
       "tags": [],
       "targetBlank": false,
@@ -33,12 +33,72 @@
     },
     {
       "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "🔍 DDS Discovery",
+      "tooltip": "Ziva DDS discovery: participants, writers, readers, QoS",
+      "type": "link",
+      "url": "/d/dds_discovery_01/5g-dds-testbed-dds-discovery"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "📡 dds-node",
+      "tooltip": "Detail uzlu dds-node (Decosis_gateway)",
+      "type": "link",
+      "url": "/d/dds_node_dds/5g-dds-testbed-node-dds-node"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "🤖 ros2-node",
+      "tooltip": "Detail uzlu ros2-node (Decosis_ROS2)",
+      "type": "link",
+      "url": "/d/dds_node_ros2/5g-dds-testbed-node-ros2-node"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "📶 gateway-node",
+      "tooltip": "Detail uzlu gateway-node (5G Core & RAN)",
+      "type": "link",
+      "url": "/d/dds_node_gateway/5g-dds-testbed-node-gateway-node"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "🖥 monitor-node",
+      "tooltip": "Detail uzlu monitor-node (CID, HUMS, HMI)",
+      "type": "link",
+      "url": "/d/dds_node_monitor/5g-dds-testbed-node-monitor-node"
+    },
+    {
+      "asDropdown": false,
       "icon": "external link",
       "includeVars": false,
       "keepTime": false,
       "tags": [],
       "targetBlank": true,
-      "title": "🖥 Decosis HUMS",
+      "title": "⚙ Decosis HUMS",
       "tooltip": "Otevrit webove rozhrani Decosis HUMS (ovladani QoS, blokovani uzlu, alerty)",
       "type": "link",
       "url": "http://192.168.0.233:8080"
@@ -305,7 +365,6 @@
     {
       "id": 9,
       "title": "Čas běhu (od restartu)",
-      "description": "Doba běhu clusteru od posledního spuštění / restartu procesů.",
       "type": "stat",
       "gridPos": {
         "h": 3,
@@ -351,10 +410,12 @@
                 "value": null
               }
             ]
-          }
+          },
+          "noValue": "0"
         },
         "overrides": []
-      }
+      },
+      "description": "Doba běhu clusteru od posledního spuštění / restartu procesů."
     },
     {
       "id": 5,
@@ -633,6 +694,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(decosis_node_status{node=\"Decosis_ROS2\"})",
           "instant": true,
           "range": false,
@@ -655,6 +717,25 @@
       },
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "OFFLINE",
           "mappings": [
             {
               "type": "value",
@@ -683,25 +764,7 @@
                 }
               }
             }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.5
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          },
-          "noValue": "OFFLINE"
+          ]
         },
         "overrides": []
       }
@@ -722,6 +785,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(decosis_node_status{node=\"Decosis_gateway\"})",
           "instant": true,
           "range": false,
@@ -744,6 +808,25 @@
       },
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "OFFLINE",
           "mappings": [
             {
               "type": "value",
@@ -772,25 +855,7 @@
                 }
               }
             }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.5
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          },
-          "noValue": "OFFLINE"
+          ]
         },
         "overrides": []
       }
@@ -811,6 +876,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(decosis_node_status{node=\"Decosis_CID\"})",
           "instant": true,
           "range": false,
@@ -833,6 +899,25 @@
       },
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "OFFLINE",
           "mappings": [
             {
               "type": "value",
@@ -861,25 +946,7 @@
                 }
               }
             }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.5
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          },
-          "noValue": "OFFLINE"
+          ]
         },
         "overrides": []
       }
@@ -900,6 +967,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(decosis_node_status{node=\"Decosis_HUMS\"})",
           "instant": true,
           "range": false,
@@ -922,6 +990,25 @@
       },
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "OFFLINE",
           "mappings": [
             {
               "type": "value",
@@ -950,25 +1037,7 @@
                 }
               }
             }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.5
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          },
-          "noValue": "OFFLINE"
+          ]
         },
         "overrides": []
       }
@@ -989,6 +1058,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(decosis_video_throughput_bytes_per_sec{node=\"\"})",
           "instant": true,
           "range": false,
@@ -1042,6 +1112,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(decosis_video_received_frames_total{node=\"\"})",
           "instant": true,
           "range": false,
@@ -1095,6 +1166,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(decosis_video_fps{node=\"\"})",
           "instant": true,
           "range": false,
@@ -1156,6 +1228,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(decosis_active_alerts{node=\"\"})",
           "instant": true,
           "range": false,
@@ -1226,6 +1299,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(dds_isolation_guard_active)",
           "instant": true,
           "range": false,
@@ -1303,6 +1377,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(dds_external_rtps_observed_total)",
           "instant": true,
           "range": false,
@@ -1360,6 +1435,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(dds_leak_blocked_total)",
           "instant": true,
           "range": false,
@@ -1417,6 +1493,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "max(dds_isolation_mode_strict)",
           "instant": true,
           "range": false,
@@ -1494,6 +1571,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "editorMode": "code",
           "expr": "sum(dds_cyclonedds_config_ok)",
           "instant": true,
           "range": false,

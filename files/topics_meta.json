@@ -1,0 +1,303 @@
+{
+  "schema_version": 1,
+  "hosts": {
+    "192.168.20.11": "dds-node",
+    "192.168.20.12": "ros2-node",
+    "192.168.20.13": "gateway-node",
+    "192.168.20.14": "monitor-node"
+  },
+  "service_to_host": {
+    "Decosis_gateway": "dds-node",
+    "Decosis_ROS2": "ros2-node",
+    "Decosis_CID": "monitor-node",
+    "Decosis_HUMS": "monitor-node",
+    "Decosis_HMI": "monitor-node",
+    "dds-discovery-exporter": "monitor-node"
+  },
+  "topics": {
+    "NGVA/Decosis/NodeStatus": {
+      "msg_type": "P_LDM_Common.DecosisNodeStatus",
+      "channel": "5QI_82_URLLC",
+      "expected_rate_hz": 1.0,
+      "description": "NGVA node heartbeat, health state, FPS & throughput",
+      "standard": "NGVA / STANAG 4754",
+      "fields": [
+        "node_id",
+        "status",
+        "timestamp_ns",
+        "video_source_connected",
+        "cid_connected",
+        "qos_throttled",
+        "throughput_mb_s",
+        "frames_count",
+        "fps",
+        "detail"
+      ],
+      "idl_source": "Decosis_ROS2/src/decosis_ros2_node.py"
+    },
+    "NGVA/Decosis/Alarm": {
+      "msg_type": "P_Alarms_PSM.DecosisAlarm",
+      "channel": "5QI_82_URLLC",
+      "expected_rate_hz": 0.0,
+      "description": "NGVA event-driven fault & caution alarms",
+      "standard": "NGVA / STANAG 4754",
+      "fields": [
+        "alarm_id",
+        "source_node",
+        "category",
+        "state",
+        "message",
+        "timestamp_ns"
+      ],
+      "idl_source": "Decosis_HUMS/src/ngva_hums_dds.py"
+    },
+    "NGVA/Decosis/QoSCommand": {
+      "msg_type": "P_Video_PSM.DecosisQoSCommand",
+      "channel": "Control",
+      "expected_rate_hz": 0.0,
+      "description": "HUMS QoS throttle / resume / block control command",
+      "standard": "NGVA / STANAG 4754",
+      "fields": [
+        "command_id",
+        "target_node",
+        "action",
+        "max_fps",
+        "timestamp_ns"
+      ],
+      "idl_source": "Decosis_ROS2/src/decosis_ros2_node.py"
+    },
+    "STANAG4676/Decosis/TrackReport": {
+      "msg_type": "P_STANAG4676.Stanag4676TrackReport",
+      "channel": "5G_Gateway",
+      "expected_rate_hz": 2.0,
+      "description": "CID AI/video object detection track report",
+      "standard": "STANAG 4676"
+    },
+    "robot/telemetry": {
+      "msg_type": "robot_interfaces/msg/Telemetry",
+      "channel": "5QI_82_URLLC",
+      "expected_rate_hz": 50.0,
+      "description": "Validation test telemetry: battery, cpu, estop",
+      "standard": "5GTestbed"
+    },
+    "/robot/telemetry": {
+      "msg_type": "robot_interfaces/msg/Telemetry",
+      "channel": "5QI_82_URLLC",
+      "expected_rate_hz": 50.0,
+      "description": "Validation test telemetry: battery, cpu, estop",
+      "standard": "5GTestbed"
+    },
+    "rt/robot/telemetry": {
+      "msg_type": "robot_interfaces/msg/Telemetry",
+      "channel": "5QI_82_URLLC",
+      "expected_rate_hz": 50.0,
+      "description": "Validation test telemetry: battery, cpu, estop",
+      "standard": "5GTestbed"
+    },
+    "/lidar_to_mmwave_pcl": {
+      "msg_type": "sensor_msgs/msg/PointCloud2",
+      "channel": "Internal_ROS2",
+      "expected_rate_hz": 10.0,
+      "description": "Converted mmWave pointcloud (ROS 2)",
+      "standard": "ROS 2"
+    },
+    "rt/lidar_to_mmwave_pcl": {
+      "msg_type": "sensor_msgs/msg/PointCloud2",
+      "channel": "Internal_ROS2",
+      "expected_rate_hz": 10.0,
+      "description": "Converted mmWave pointcloud (ROS 2)",
+      "standard": "ROS 2"
+    },
+    "/OffboardControlMode_PubSubTopic": {
+      "msg_type": "px4_msgs/msg/OffboardControlMode",
+      "channel": "Low_Latency",
+      "expected_rate_hz": 20.0,
+      "description": "PX4 offboard control mode (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "rt/OffboardControlMode_PubSubTopic": {
+      "msg_type": "px4_msgs/msg/OffboardControlMode",
+      "channel": "Low_Latency",
+      "expected_rate_hz": 20.0,
+      "description": "PX4 offboard control mode (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "/TrajectorySetpoint_PubSubTopic": {
+      "msg_type": "px4_msgs/msg/TrajectorySetpoint",
+      "channel": "Low_Latency",
+      "expected_rate_hz": 20.0,
+      "description": "Trajectory waypoint setpoint (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "rt/TrajectorySetpoint_PubSubTopic": {
+      "msg_type": "px4_msgs/msg/TrajectorySetpoint",
+      "channel": "Low_Latency",
+      "expected_rate_hz": 20.0,
+      "description": "Trajectory waypoint setpoint (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "/VehicleCommand_PubSubTopic": {
+      "msg_type": "px4_msgs/msg/VehicleCommand",
+      "channel": "Control",
+      "expected_rate_hz": 5.0,
+      "description": "PX4 vehicle commands (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "rt/VehicleCommand_PubSubTopic": {
+      "msg_type": "px4_msgs/msg/VehicleCommand",
+      "channel": "Control",
+      "expected_rate_hz": 5.0,
+      "description": "PX4 vehicle commands (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "/img_3d_to_2d_proj": {
+      "msg_type": "sensor_msgs/msg/Image",
+      "channel": "High_Bandwidth",
+      "expected_rate_hz": 15.0,
+      "description": "Projected 2D/3D depth image (ROS 2)",
+      "standard": "ROS 2"
+    },
+    "rt/img_3d_to_2d_proj": {
+      "msg_type": "sensor_msgs/msg/Image",
+      "channel": "High_Bandwidth",
+      "expected_rate_hz": 15.0,
+      "description": "Projected 2D/3D depth image (ROS 2)",
+      "standard": "ROS 2"
+    },
+    "/vel_ctrl_vect_topic": {
+      "msg_type": "px4_msgs/msg/DebugVect",
+      "channel": "Control",
+      "expected_rate_hz": 20.0,
+      "description": "Velocity control vector (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "rt/vel_ctrl_vect_topic": {
+      "msg_type": "px4_msgs/msg/DebugVect",
+      "channel": "Control",
+      "expected_rate_hz": 20.0,
+      "description": "Velocity control vector (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "/Timesync_PubSubTopic": {
+      "msg_type": "px4_msgs/msg/Timesync",
+      "channel": "Synchronization",
+      "expected_rate_hz": 10.0,
+      "description": "PX4 time synchronization (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "rt/Timesync_PubSubTopic": {
+      "msg_type": "px4_msgs/msg/Timesync",
+      "channel": "Synchronization",
+      "expected_rate_hz": 10.0,
+      "description": "PX4 time synchronization (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "/DebugVect": {
+      "msg_type": "px4_msgs/msg/DebugVect",
+      "channel": "Diagnostics",
+      "expected_rate_hz": 10.0,
+      "description": "PX4 debug vector telemetry (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "rt/DebugVect": {
+      "msg_type": "px4_msgs/msg/DebugVect",
+      "channel": "Diagnostics",
+      "expected_rate_hz": 10.0,
+      "description": "PX4 debug vector telemetry (ROS 2)",
+      "standard": "ROS 2 / PX4"
+    },
+    "/camera/image_raw": {
+      "msg_type": "sensor_msgs/msg/Image",
+      "channel": "Vision",
+      "expected_rate_hz": 15.0,
+      "description": "Camera sensor feed (ROS 2)",
+      "standard": "ROS 2"
+    },
+    "rt/camera/image_raw": {
+      "msg_type": "sensor_msgs/msg/Image",
+      "channel": "Vision",
+      "expected_rate_hz": 15.0,
+      "description": "Camera sensor feed (ROS 2)",
+      "standard": "ROS 2"
+    },
+    "/ray/lidar": {
+      "msg_type": "sensor_msgs/msg/LaserScan",
+      "channel": "Sensor",
+      "expected_rate_hz": 10.0,
+      "description": "Gazebo ray lidar scan (ROS 2)",
+      "standard": "ROS 2"
+    },
+    "rt/ray/lidar": {
+      "msg_type": "sensor_msgs/msg/LaserScan",
+      "channel": "Sensor",
+      "expected_rate_hz": 10.0,
+      "description": "Gazebo ray lidar scan (ROS 2)",
+      "standard": "ROS 2"
+    }
+  },
+  "idl_types": {
+    "P_LDM_Common.DecosisNodeStatus": {
+      "class_name": "DecosisNodeStatus",
+      "typename": "P_LDM_Common.DecosisNodeStatus",
+      "fields": [
+        "node_id",
+        "status",
+        "timestamp_ns",
+        "video_source_connected",
+        "cid_connected",
+        "qos_throttled",
+        "throughput_mb_s",
+        "frames_count",
+        "fps",
+        "detail"
+      ],
+      "doc": "",
+      "source": "Decosis_ROS2/src/decosis_ros2_node.py"
+    },
+    "P_Alarms_PSM.DecosisAlarm": {
+      "class_name": "DecosisAlarm",
+      "typename": "P_Alarms_PSM.DecosisAlarm",
+      "fields": [
+        "alarm_id",
+        "source_node",
+        "category",
+        "state",
+        "message",
+        "timestamp_ns"
+      ],
+      "doc": "",
+      "source": "Decosis_HUMS/src/ngva_hums_dds.py"
+    },
+    "P_Video_PSM.DecosisQoSCommand": {
+      "class_name": "DecosisQoSCommand",
+      "typename": "P_Video_PSM.DecosisQoSCommand",
+      "fields": [
+        "command_id",
+        "target_node",
+        "action",
+        "max_fps",
+        "timestamp_ns"
+      ],
+      "doc": "",
+      "source": "Decosis_ROS2/src/decosis_ros2_node.py"
+    },
+    "STANAG_4676.TrackReport": {
+      "class_name": "Stanag4676TrackReport",
+      "typename": "STANAG_4676.TrackReport",
+      "fields": [
+        "track_id",
+        "frame_id",
+        "object_type",
+        "confidence",
+        "lat",
+        "lon",
+        "alt",
+        "coordinates_json",
+        "timestamp_ns"
+      ],
+      "doc": "",
+      "source": "Decosis_HUMS/src/ngva_hums_dds.py"
+    }
+  },
+  "reference_idl_struct_count": 496
+}

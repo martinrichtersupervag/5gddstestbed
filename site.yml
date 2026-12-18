@@ -771,6 +771,14 @@
                 - targets: ["192.168.20.1:9105"]
                   labels:
                     role: "DDS Isolation Guard"
+
+            - job_name: "dds_discovery"
+              honor_labels: true
+              scrape_interval: 2s
+              static_configs:
+                - targets: ["127.0.0.1:9106"]
+                  labels:
+                    role: "DDS Discovery Exporter"
       notify: Restart prometheus
 
     - name: Konfigurace Prometheus alert pravidel pro testbed SLA
@@ -889,6 +897,45 @@
         state: directory
         mode: "0755"
 
+    - name: Vytvoreni adresare /opt/decosis pro metadata a komponenty
+      file:
+        path: /opt/decosis
+        state: directory
+        mode: "0755"
+      tags: [discovery, monitoring, prometheus]
+
+    - name: Nasazeni samostatneho DDS Discovery & Rate exporteru (port 9106)
+      copy:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { src: "files/dds_discovery_exporter.py", dest: "/usr/local/bin/dds_discovery_exporter.py", mode: "0755" }
+        - { src: "files/topics_meta.json", dest: "/opt/decosis/topics_meta.json", mode: "0644" }
+      notify: Restart dds-discovery-exporter
+      tags: [discovery, monitoring, prometheus]
+
+    - name: Konfigurace systemd sluzby dds-discovery-exporter.service
+      copy:
+        dest: /etc/systemd/system/dds-discovery-exporter.service
+        content: |
+          [Unit]
+          Description=5GTestbed DDS Discovery and Topic Rate Exporter
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          Type=simple
+          Environment=CYCLONEDDS_URI=file:///etc/cyclonedds.xml
+          ExecStart=/usr/bin/python3 -u /usr/local/bin/dds_discovery_exporter.py --port 9106 --meta /opt/decosis/topics_meta.json
+          Restart=always
+          RestartSec=3
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart dds-discovery-exporter
+      tags: [discovery, monitoring, prometheus]
+
     - name: Nasazeni vyhodnocovaciho semaforu a dashboardu
       copy:
         src: "{{ item.src }}"
@@ -897,18 +944,25 @@
         - { src: "files/grafana_status_dashboard.json", dest: "/var/lib/grafana/dashboards/dds_status.json" }
         - { src: "files/grafana_resource_dashboard.json", dest: "/var/lib/grafana/dashboards/dds_resources.json" }
         - { src: "files/grafana_network_dashboard.json", dest: "/var/lib/grafana/dashboards/dds_network.json" }
+        - { src: "files/grafana_discovery_dashboard.json", dest: "/var/lib/grafana/dashboards/dds_discovery.json" }
+        - { src: "files/grafana_node_dds_dashboard.json", dest: "/var/lib/grafana/dashboards/dds_node_dds.json" }
+        - { src: "files/grafana_node_ros2_dashboard.json", dest: "/var/lib/grafana/dashboards/dds_node_ros2.json" }
+        - { src: "files/grafana_node_gateway_dashboard.json", dest: "/var/lib/grafana/dashboards/dds_node_gateway.json" }
+        - { src: "files/grafana_node_monitor_dashboard.json", dest: "/var/lib/grafana/dashboards/dds_node_monitor.json" }
       notify: Restart grafana
       tags: [dashboard, grafana, monitoring]
 
-    - name: Ujisteni se, ze grafana-server a prometheus jsou povoleny a bezi
+    - name: Ujisteni se, ze grafana-server, prometheus a dds-discovery-exporter jsou povoleny a bezi
       systemd:
         name: "{{ item }}"
         state: started
         enabled: yes
+        daemon_reload: yes
       loop:
         - prometheus
         - grafana-server
-      tags: [monitoring, grafana, prometheus]
+        - dds-discovery-exporter
+      tags: [monitoring, grafana, prometheus, discovery]
 
   handlers:
     - name: Restart prometheus
@@ -920,6 +974,12 @@
       systemd:
         name: grafana-server
         state: restarted
+
+    - name: Restart dds-discovery-exporter
+      systemd:
+        name: dds-discovery-exporter
+        state: restarted
+        daemon_reload: yes
 
 - name: 5. Nastaveni NAT a port forwardingu na Proxmox hostiteli (hermes2)
   hosts: localhost
