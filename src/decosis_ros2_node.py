@@ -69,7 +69,11 @@ class OptionalNgvaHeartbeat:
                 max_fps: float
                 timestamp_ns: int
 
-            self._participant = DomainParticipant()
+            import socket
+            participant_qos = Qos(
+                Policy.Userdata(f"node=Decosis_ROS2;host={socket.gethostname()}".encode("utf-8"))
+            )
+            self._participant = DomainParticipant(qos=participant_qos)
             self._topic = Topic(self._participant, "NGVA/Decosis/NodeStatus", DecosisNodeStatus)
             self._qos_topic = Topic(self._participant, "NGVA/Decosis/QoSCommand", DecosisQoSCommand)
             self.writer = DataWriter(self._participant, self._topic)
