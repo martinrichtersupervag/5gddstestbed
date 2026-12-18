@@ -98,6 +98,7 @@ class NgvaGatewayBus:
         self._mock_incoming_qos: List[DecosisQoSCommand] = []
 
         if self.use_dds:
+            import socket
             from cyclonedds.domain import DomainParticipant
             from cyclonedds.topic import Topic
             from cyclonedds.pub import DataWriter
@@ -105,7 +106,10 @@ class NgvaGatewayBus:
             from cyclonedds.qos import Qos, Policy
 
             reader_qos = Qos(Policy.History.KeepLast(32))
-            self._participant = DomainParticipant()
+            participant_qos = Qos(
+                Policy.Userdata(f"node=Decosis_gateway;host={socket.gethostname()}".encode("utf-8"))
+            )
+            self._participant = DomainParticipant(qos=participant_qos)
             t_status = Topic(self._participant, "NGVA/Decosis/NodeStatus", DecosisNodeStatus)
             t_alarm = Topic(self._participant, "NGVA/Decosis/Alarm", DecosisAlarm)
             t_qos = Topic(self._participant, "NGVA/Decosis/QoSCommand", DecosisQoSCommand)
