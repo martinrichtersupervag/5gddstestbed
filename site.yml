@@ -1,8 +1,10 @@
 ---
-- name: 0. Globalni konfigurace rozhrani eth0 na vmbr20
+- name: 0. Globalni konfigurace rozhrani na izolovanem bridge
   hosts: all
   become: true
   tags: [common, base, network]
+  vars:
+    gw_ip: "{{ gateway_ip | default('192.168.20.1') }}"
   tasks:
     - name: Nastaveni staticke IP pro Debian (/etc/network/interfaces.d)
       copy:
@@ -11,9 +13,9 @@
           auto eth0
           iface eth0 inet static
               address {{ node_ip }}/24
-              gateway 192.168.20.1
+              gateway {{ gw_ip }}
               dns-nameservers 1.1.1.1 8.8.8.8
-      when: ansible_distribution == "Debian"
+      when: ansible_distribution == "Debian" and (is_lxc | default(true) | bool)
 
     - name: Nastaveni staticke IP pro Ubuntu (Netplan)
       copy:
@@ -29,10 +31,10 @@
                   - {{ node_ip }}/24
                 routes:
                   - to: default
-                    via: 192.168.20.1
+                    via: {{ gw_ip }}
                 nameservers:
                   addresses: [1.1.1.1, 8.8.8.8]
-      when: ansible_distribution == "Ubuntu"
+      when: ansible_distribution == "Ubuntu" and (is_lxc | default(true) | bool)
 
     - name: Instalace zakladnich diagnostickych nastroju a prometheus-node-exporter
       apt:
@@ -102,7 +104,7 @@
         state: present
 
     - name: Smerovani provozu na ROS2 uzel pres 5G Gateway (Node 3)
-      command: ip route replace 192.168.20.12/32 via 192.168.20.13 dev eth0
+      command: "ip route replace {{ hostvars[groups['ros2_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.12') }}/32 via {{ hostvars[groups['gateway_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.13') }} dev {{ dds_iface | default('eth0') }}"
       changed_when: false
 
     - name: Konfigurace CycloneDDS XML pro DDS uzel
@@ -113,13 +115,13 @@
           <CycloneDDS xmlns="https://cdds.io/config">
               <Domain id="any">
                   <General>
-                      <NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>
+                      <NetworkInterfaceAddress>{{ dds_iface | default('eth0') }}</NetworkInterfaceAddress>
                       <AllowMulticast>false</AllowMulticast>
                   </General>
                   <Discovery>
                       <Peers>
-                          <Peer address="192.168.20.12"/>
-                          <Peer address="192.168.20.14"/>
+                          <Peer address="{{ hostvars[groups['ros2_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.12') }}"/>
+                          <Peer address="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}"/>
                       </Peers>
                   </Discovery>
               </Domain>
@@ -211,7 +213,7 @@
         state: present
 
     - name: Smerovani provozu na DDS zakladnu pres 5G Gateway (Node 3)
-      command: ip route replace 192.168.20.11/32 via 192.168.20.13 dev eth0
+      command: "ip route replace {{ hostvars[groups['dds_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.11') }}/32 via {{ hostvars[groups['gateway_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.13') }} dev {{ dds_iface | default('eth0') }}"
       changed_when: false
 
     - name: Konfigurace CycloneDDS XML pro ROS 2 uzel
@@ -222,13 +224,13 @@
           <CycloneDDS xmlns="https://cdds.io/config">
               <Domain id="any">
                   <General>
-                      <NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>
+                      <NetworkInterfaceAddress>{{ dds_iface | default('eth0') }}</NetworkInterfaceAddress>
                       <AllowMulticast>false</AllowMulticast>
                   </General>
                   <Discovery>
                       <Peers>
-                          <Peer address="192.168.20.11"/>
-                          <Peer address="192.168.20.14"/>
+                          <Peer address="{{ hostvars[groups['dds_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.11') }}"/>
+                          <Peer address="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}"/>
                       </Peers>
                   </Discovery>
               </Domain>
@@ -690,14 +692,14 @@
           <CycloneDDS xmlns="https://cdds.io/config">
               <Domain id="any">
                   <General>
-                      <NetworkInterfaceAddress>eth0</NetworkInterfaceAddress>
+                      <NetworkInterfaceAddress>{{ dds_iface | default('eth0') }}</NetworkInterfaceAddress>
                       <AllowMulticast>false</AllowMulticast>
                   </General>
                   <Discovery>
                       <Peers>
-                          <Peer address="192.168.20.11"/>
-                          <Peer address="192.168.20.12"/>
-                          <Peer address="192.168.20.14"/>
+                          <Peer address="{{ hostvars[groups['dds_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.11') }}"/>
+                          <Peer address="{{ hostvars[groups['ros2_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.12') }}"/>
+                          <Peer address="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}"/>
                       </Peers>
                   </Discovery>
               </Domain>
@@ -718,19 +720,19 @@
           scrape_configs:
             - job_name: "node_metrics"
               static_configs:
-                - targets: ["192.168.20.11:9100"]
+                - targets: ["{{ hostvars[groups['dds_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.11') }}:9100"]
                   labels:
                     node: "dds-node"
                     role: "DDS Base Station"
-                - targets: ["192.168.20.12:9100"]
+                - targets: ["{{ hostvars[groups['ros2_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.12') }}:9100"]
                   labels:
                     node: "ros2-node"
                     role: "ROS2 / Gazebo Evaluator"
-                - targets: ["192.168.20.13:9100"]
+                - targets: ["{{ hostvars[groups['gateway_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.13') }}:9100"]
                   labels:
                     node: "gateway-node"
                     role: "5G Core & RAN Gateway"
-                - targets: ["192.168.20.14:9100"]
+                - targets: ["{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}:9100"]
                   labels:
                     node: "monitor-node"
                     role: "Monitoring & Grafana"
@@ -738,7 +740,7 @@
             - job_name: "testbed_evaluator"
               honor_labels: true
               static_configs:
-                - targets: ["192.168.20.12:9101"]
+                - targets: ["{{ hostvars[groups['ros2_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.12') }}:9101"]
                   labels:
                     node: "ros2-node"
                     role: "Testbed Evaluator"
@@ -768,7 +770,7 @@
               honor_labels: true
               scrape_interval: 2s
               static_configs:
-                - targets: ["192.168.20.1:9105"]
+                - targets: ["{{ gateway_ip | default((subnet_prefix | default('192.168.20')) ~ '.1') }}:9105"]
                   labels:
                     role: "DDS Isolation Guard"
 
@@ -987,15 +989,18 @@
   become: true
   tags: [host_nat, monitoring, grafana]
   vars:
+    slot_num: "{{ slot_id | default(0) | int }}"
+    slot_subnet_prefix: "{{ subnet_prefix | default('192.168.' ~ (20 + (slot_id | default(0) | int))) }}"
+    port_offset: "{{ (slot_id | default(0) | int) * 100 }}"
     proxmox_ext_ip: "{{ ansible_default_ipv4.address | default('192.168.0.233') }}"
-    mon_node_ip: "{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default('192.168.20.14') }}"
-    ros2_node_ip: "{{ hostvars[groups['ros2_nodes'][0]].node_ip | default('192.168.20.12') }}"
+    mon_node_ip: "{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default(slot_subnet_prefix ~ '.14') }}"
+    ros2_node_ip: "{{ hostvars[groups['ros2_nodes'][0]].node_ip | default(slot_subnet_prefix ~ '.12') }}"
     port_forwards:
-      - { port: 3000, dest: "{{ mon_node_ip }}:3000" }
-      - { port: 8080, dest: "{{ mon_node_ip }}:8080" }
-      - { port: 8090, dest: "{{ mon_node_ip }}:8090" }
-      - { port: 9090, dest: "{{ mon_node_ip }}:9090" }
-      - { port: 9101, dest: "{{ ros2_node_ip }}:9101" }
+      - { port: "{{ 3000 + (port_offset | int) }}", dest: "{{ mon_node_ip }}:3000" }
+      - { port: "{{ 8080 + (port_offset | int) }}", dest: "{{ mon_node_ip }}:8080" }
+      - { port: "{{ 8090 + (port_offset | int) }}", dest: "{{ mon_node_ip }}:8090" }
+      - { port: "{{ 9090 + (port_offset | int) }}", dest: "{{ mon_node_ip }}:9090" }
+      - { port: "{{ 9101 + (port_offset | int) }}", dest: "{{ ros2_node_ip }}:9101" }
   tasks:
     - name: Zajisteni NAT forwardingu pro Grafana (3000), Decosis HUMS (8080), Decosis HMI (8090), Prometheus (9090) a Evaluator Metrics (9101)
       shell: |
@@ -1007,11 +1012,11 @@
       changed_when: false
       failed_when: false
 
-    - name: Zajisteni MASQUERADE NAT pro vmbr20 (nutne pro apt/git v rezimu maintenance)
+    - name: Zajisteni MASQUERADE NAT pro izolovanou podsit (nutne pro apt/git v rezimu maintenance)
       shell: |
         EXT_IF="{{ ansible_default_ipv4.interface | default('vmbr0') }}"
-        iptables -t nat -C POSTROUTING -s 192.168.20.0/24 -o "$EXT_IF" -j MASQUERADE 2>/dev/null || \
-          iptables -t nat -A POSTROUTING -s 192.168.20.0/24 -o "$EXT_IF" -j MASQUERADE
+        iptables -t nat -C POSTROUTING -s {{ slot_subnet_prefix }}.0/24 -o "$EXT_IF" -j MASQUERADE 2>/dev/null || \
+          iptables -t nat -A POSTROUTING -s {{ slot_subnet_prefix }}.0/24 -o "$EXT_IF" -j MASQUERADE
       args:
         executable: /bin/bash
       changed_when: false
@@ -1024,6 +1029,11 @@
   tags: [isolation, security]
   vars:
     dds_isolation_mode: "strict"
+    ext_iface: "{{ ansible_default_ipv4.interface | default('vmbr0') }}"
+    slot_bridge: "{{ bridge_name | default('vmbr' ~ (20 + (slot_id | default(0) | int))) }}"
+    slot_subnet_prefix: "{{ subnet_prefix | default('192.168.' ~ (20 + (slot_id | default(0) | int))) }}"
+    slot_gw_ip: "{{ gateway_ip | default(slot_subnet_prefix ~ '.1') }}"
+    slot_ct_nodes: "{{ hostvars[groups['dds_nodes'][0]].ct_id | default(201) }}:dds-node,{{ hostvars[groups['ros2_nodes'][0]].ct_id | default(202) }}:ros2-node,{{ hostvars[groups['monitoring_nodes'][0]].ct_id | default(204) }}:monitor-node"
   tasks:
     - name: Nasazeni firewall skriptu dds_isolation_firewall.sh
       copy:
@@ -1044,20 +1054,20 @@
         mode: "0644"
         content: |
           [Unit]
-          Description=DDS Isolation Guard Firewall (vmbr20 -> vmbr0)
+          Description=DDS Isolation Guard Firewall ({{ slot_bridge }} -> vmbr0)
           After=network-online.target
           Before=pve-container@.service
 
           [Service]
           Type=oneshot
           RemainAfterExit=yes
-          ExecStart=/usr/local/sbin/dds_isolation_firewall.sh
+          ExecStart=/usr/local/sbin/dds_isolation_firewall.sh strict {{ slot_bridge }}
 
           [Install]
           WantedBy=multi-user.target
       notify: Reload systemd
 
-    - name: Vytvoreni systemd sluzby dds-isolation-guard.service (Prometheus exporter 192.168.20.1:9105)
+    - name: Vytvoreni systemd sluzby dds-isolation-guard.service (Prometheus exporter {{ slot_gw_ip }}:9105)
       copy:
         dest: /etc/systemd/system/dds-isolation-guard.service
         mode: "0644"
@@ -1068,7 +1078,7 @@
 
           [Service]
           Type=simple
-          ExecStart=/usr/bin/python3 -u /usr/local/bin/dds_isolation_exporter.py --host 192.168.20.1 --port 9105 --ext-iface vmbr0
+          ExecStart=/usr/bin/python3 -u /usr/local/bin/dds_isolation_exporter.py --host {{ slot_gw_ip }} --port 9105 --ext-iface {{ ext_iface }} --bridge {{ slot_bridge }} --subnet-prefix {{ slot_subnet_prefix }}. --ct-nodes {{ slot_ct_nodes }}
           Restart=always
           RestartSec=3
 
@@ -1076,8 +1086,8 @@
           WantedBy=multi-user.target
       notify: Reload systemd
 
-    - name: Aplikace DDS_ISOLATION_GUARD pravidel (rezim {{ dds_isolation_mode }})
-      command: "/usr/local/sbin/dds_isolation_firewall.sh {{ dds_isolation_mode }}"
+    - name: Aplikace DDS_ISOLATION_GUARD pravidel (rezim {{ dds_isolation_mode }}, bridge {{ slot_bridge }})
+      command: "/usr/local/sbin/dds_isolation_firewall.sh {{ dds_isolation_mode }} {{ slot_bridge }}"
       changed_when: false
 
     - name: Aktivace a spusteni dds-isolation-firewall a dds-isolation-guard

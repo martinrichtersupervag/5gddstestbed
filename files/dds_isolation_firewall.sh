@@ -11,18 +11,19 @@ set -e
 
 MODE_FILE="/etc/dds_isolation_mode"
 MODE="${1:-$(cat "$MODE_FILE" 2>/dev/null || echo strict)}"
+BRIDGE_NAME="${2:-${DDS_BRIDGE:-vmbr20}}"
 if [ "$MODE" != "strict" ] && [ "$MODE" != "maintenance" ]; then
   echo "[!] Invalid mode '$MODE' (expected: strict | maintenance)" >&2
   exit 1
 fi
 echo "$MODE" > "$MODE_FILE"
 
-# 1. Kernel isolation parameters (no multicast routing, rp_filter, disable IPv6 on vmbr20)
-cat << 'SYSCTL' > /etc/sysctl.d/98-dds-isolation.conf
-net.ipv4.conf.vmbr20.mc_forwarding = 0
+# 1. Kernel isolation parameters (no multicast routing, rp_filter, disable IPv6 on bridge)
+cat << SYSCTL > "/etc/sysctl.d/98-dds-isolation-${BRIDGE_NAME}.conf"
+net.ipv4.conf.${BRIDGE_NAME}.mc_forwarding = 0
 net.ipv4.conf.vmbr0.mc_forwarding = 0
-net.ipv4.conf.vmbr20.rp_filter = 1
-net.ipv6.conf.vmbr20.disable_ipv6 = 1
+net.ipv4.conf.${BRIDGE_NAME}.rp_filter = 1
+net.ipv6.conf.${BRIDGE_NAME}.disable_ipv6 = 1
 SYSCTL
 sysctl --system >/dev/null 2>&1 || true
 
@@ -71,16 +72,16 @@ fi
 iptables -A DDS_ISOLATION_GUARD -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT other_egress: " --log-level 4
 iptables -A DDS_ISOLATION_GUARD -m comment --comment "reason=other_egress" -j DROP
 
-# 3. Hook DDS_ISOLATION_GUARD at position 1 of FORWARD (for traffic exiting vmbr20)
-while iptables -C FORWARD -i vmbr20 ! -o vmbr20 -j DDS_ISOLATION_GUARD 2>/dev/null; do
-  iptables -D FORWARD -i vmbr20 ! -o vmbr20 -j DDS_ISOLATION_GUARD
+# 3. Hook DDS_ISOLATION_GUARD at position 1 of FORWARD (for traffic exiting ${BRIDGE_NAME})
+while iptables -C FORWARD -i "$BRIDGE_NAME" ! -o "$BRIDGE_NAME" -j DDS_ISOLATION_GUARD 2>/dev/null; do
+  iptables -D FORWARD -i "$BRIDGE_NAME" ! -o "$BRIDGE_NAME" -j DDS_ISOLATION_GUARD
 done
-iptables -I FORWARD 1 -i vmbr20 ! -o vmbr20 -j DDS_ISOLATION_GUARD
+iptables -I FORWARD 1 -i "$BRIDGE_NAME" ! -o "$BRIDGE_NAME" -j DDS_ISOLATION_GUARD
 
-# Also block multicast sent from vmbr20 toward the host itself (INPUT)
-while iptables -C INPUT -i vmbr20 -d 224.0.0.0/4 -j DDS_ISOLATION_GUARD 2>/dev/null; do
-  iptables -D INPUT -i vmbr20 -d 224.0.0.0/4 -j DDS_ISOLATION_GUARD
+# Also block multicast sent from ${BRIDGE_NAME} toward the host itself (INPUT)
+while iptables -C INPUT -i "$BRIDGE_NAME" -d 224.0.0.0/4 -j DDS_ISOLATION_GUARD 2>/dev/null; do
+  iptables -D INPUT -i "$BRIDGE_NAME" -d 224.0.0.0/4 -j DDS_ISOLATION_GUARD
 done
-iptables -I INPUT 1 -i vmbr20 -d 224.0.0.0/4 -j DDS_ISOLATION_GUARD
+iptables -I INPUT 1 -i "$BRIDGE_NAME" -d 224.0.0.0/4 -j DDS_ISOLATION_GUARD
 
-echo "[+] DDS_ISOLATION_GUARD applied cleanly (mode=$MODE)."
+echo "[+] DDS_ISOLATION_GUARD applied cleanly (mode=$MODE, bridge=$BRIDGE_NAME)."

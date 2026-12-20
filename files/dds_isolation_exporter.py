@@ -34,8 +34,9 @@ CT_NODES = {"201": "dds-node", "202": "ros2-node", "204": "monitor-node"}
 class ExternalRtpsSniffer:
     """Passively monitors vmbr0 for any leaked RTPS (0x52545053) or 239.255.0.1 UDP packets."""
 
-    def __init__(self, iface: str = "vmbr0") -> None:
+    def __init__(self, iface: str = "vmbr0", subnet_prefix: str = "192.168.20.") -> None:
         self.iface = iface
+        self.subnet_prefix = subnet_prefix if subnet_prefix.endswith(".") else f"{subnet_prefix}."
         self.leaked_count = 0
         self.running = True
         self._lock = threading.Lock()
@@ -87,7 +88,7 @@ class ExternalRtpsSniffer:
 
             is_rtps_magic = payload == b"RTPS"
             is_dds_mc = dst_ip == "239.255.0.1"
-            is_from_testbed_rtps = src_ip.startswith("192.168.20.") and (7400 <= dport <= 7600 or is_rtps_magic)
+            is_from_testbed_rtps = src_ip.startswith(self.subnet_prefix) and (7400 <= dport <= 7600 or is_rtps_magic)
 
             if is_rtps_magic or is_dds_mc or is_from_testbed_rtps:
                 with self._lock:
@@ -96,17 +97,26 @@ class ExternalRtpsSniffer:
 
 
 class IsolationCollector:
-    def __init__(self, sniffer: ExternalRtpsSniffer) -> None:
+    def __init__(
+        self,
+        sniffer: ExternalRtpsSniffer,
+        bridge: str = "vmbr20",
+        subnet_prefix: str = "192.168.20.",
+        ct_nodes: Dict[str, str] | None = None,
+    ) -> None:
         self.sniffer = sniffer
+        self.bridge = bridge
+        self.subnet_prefix = subnet_prefix if subnet_prefix.endswith(".") else f"{subnet_prefix}."
+        self.ct_nodes = ct_nodes if ct_nodes is not None else dict(CT_NODES)
         self._cfg_lock = threading.Lock()
-        self._config_cache: Dict[str, int] = {n: 1 for n in CT_NODES.values()}
+        self._config_cache: Dict[str, int] = {n: 1 for n in self.ct_nodes.values()}
         t = threading.Thread(target=self._refresh_configs_loop, daemon=True)
         t.start()
 
     def _check_guard_active(self) -> int:
         try:
             r = subprocess.run(
-                ["iptables", "-C", "FORWARD", "-i", "vmbr20", "!", "-o", "vmbr20", "-j", "DDS_ISOLATION_GUARD"],
+                ["iptables", "-C", "FORWARD", "-i", self.bridge, "!", "-o", self.bridge, "-j", "DDS_ISOLATION_GUARD"],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=2,
@@ -157,7 +167,7 @@ class IsolationCollector:
         """Background loop so /metrics never blocks on slow pct exec calls."""
         while True:
             updated: Dict[str, int] = {}
-            for ctid, name in CT_NODES.items():
+            for ctid, name in self.ct_nodes.items():
                 ok = 0
                 try:
                     xml = subprocess.check_output(
@@ -168,7 +178,7 @@ class IsolationCollector:
                     )
                     no_mc = "<AllowMulticast>false</AllowMulticast>" in xml
                     peers = PEER_RE.findall(xml)
-                    peers_ok = bool(peers) and all(p.startswith("192.168.20.") for p in peers)
+                    peers_ok = bool(peers) and all(p.startswith(self.subnet_prefix) for p in peers)
                     ok = 1 if (no_mc and peers_ok) else 0
                 except Exception:
                     ok = 0
@@ -240,16 +250,37 @@ def make_handler(collector: IsolationCollector):
     return MetricsHandler
 
 
+def _parse_ct_nodes(raw: str) -> Dict[str, str]:
+    result: Dict[str, str] = {}
+    for item in raw.split(","):
+        item = item.strip()
+        if ":" in item:
+            ctid, name = item.split(":", 1)
+            result[ctid.strip()] = name.strip()
+    return result or dict(CT_NODES)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="DDS Isolation Guard Prometheus Exporter")
     parser.add_argument("--host", default=os.getenv("DDS_GUARD_HOST", "192.168.20.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("DDS_GUARD_PORT", "9105")))
     parser.add_argument("--ext-iface", default=os.getenv("DDS_GUARD_EXT_IFACE", "vmbr0"))
+    parser.add_argument("--bridge", default=os.getenv("DDS_GUARD_BRIDGE", "vmbr20"))
+    parser.add_argument("--subnet-prefix", default=os.getenv("DDS_GUARD_SUBNET_PREFIX", "192.168.20."))
+    parser.add_argument(
+        "--ct-nodes",
+        default=os.getenv("DDS_GUARD_CT_NODES", "201:dds-node,202:ros2-node,204:monitor-node"),
+    )
     args = parser.parse_args()
 
-    sniffer = ExternalRtpsSniffer(iface=args.ext_iface)
+    sniffer = ExternalRtpsSniffer(iface=args.ext_iface, subnet_prefix=args.subnet_prefix)
     sniffer.start()
-    collector = IsolationCollector(sniffer)
+    collector = IsolationCollector(
+        sniffer,
+        bridge=args.bridge,
+        subnet_prefix=args.subnet_prefix,
+        ct_nodes=_parse_ct_nodes(args.ct_nodes),
+    )
 
     running = True
 
