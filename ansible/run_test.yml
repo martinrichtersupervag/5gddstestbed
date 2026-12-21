@@ -54,6 +54,7 @@
           from cyclonedds.topic import Topic
           from cyclonedds.sub import DataReader
           from cyclonedds.core import Qos, Policy
+          from cyclonedds.util import duration
           from cyclonedds.idl import IdlStruct
 
           @dataclass
@@ -64,7 +65,7 @@
 
           p = DomainParticipant({{ dds_domain_id | default(0) | int }})
           t = Topic(p, "robot/telemetry", Telemetry)
-          r = DataReader(p, t, qos=Qos(Policy.History.KeepLast(32), Policy.Reliability.Reliable()))
+          r = DataReader(p, t, qos=Qos(Policy.History.KeepLast(32), Policy.Reliability.Reliable(duration(milliseconds=100))))
           out = open("/tmp/telemetry_raw.jsonl", "w", encoding="utf-8")
           deadline = time.time() + max(12, min({{ duration_planned_s | default(20) | int }}, 60))
           while time.time() < deadline:
@@ -105,6 +106,7 @@
           from cyclonedds.topic import Topic
           from cyclonedds.pub import DataWriter
           from cyclonedds.core import Qos, Policy
+          from cyclonedds.util import duration
           from cyclonedds.idl import IdlStruct
 
           @dataclass
@@ -115,7 +117,7 @@
 
           p = DomainParticipant({{ dds_domain_id | default(0) | int }})
           t = Topic(p, "robot/telemetry", Telemetry)
-          w = DataWriter(p, t, qos=Qos(Policy.History.KeepLast(32), Policy.Reliability.Reliable()))
+          w = DataWriter(p, t, qos=Qos(Policy.History.KeepLast(32), Policy.Reliability.Reliable(duration(milliseconds=100))))
           time.sleep(2.0)
           count = 100
           for i in range(1, count + 1):
