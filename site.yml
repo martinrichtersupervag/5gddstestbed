@@ -705,6 +705,13 @@
               </Domain>
           </CycloneDDS>
 
+    - name: Nasazeni pasivniho DDS QoS Compliance Auditoru (dds_qos_auditor.py)
+      tags: [monitoring, compliance]
+      copy:
+        src: scripts/dds_qos_auditor.py
+        dest: /usr/local/bin/dds_qos_auditor.py
+        mode: "0755"
+
     - name: Konfigurace Prometheus scraperu pro vsechny uzly testbedu
       tags: [prometheus, monitoring]
       copy:
@@ -1047,6 +1054,12 @@
         dest: /usr/local/bin/dds_isolation_exporter.py
         mode: "0755"
       notify: Restart dds-isolation-guard
+
+    - name: Nasazeni Out-of-Band sberace behu pro Kadi4Mat (collect_run_bundle.py)
+      copy:
+        src: scripts/collect_run_bundle.py
+        dest: /usr/local/bin/collect_run_bundle.py
+        mode: "0755"
 
     - name: Vytvoreni systemd sluzby dds-isolation-firewall.service (fail-closed pred startem LXC)
       copy:
