@@ -1,7 +1,7 @@
 ---
 # Standardni vstupni bod SCTEST217: run_test.yml
 # Spusti pasivni PCAP zachyt na hostiteli, pasivni dds_qos_auditor.py na monitor-node
-# a zmereni DDS telemetrie pres 5G gateway po dobu duration_planned_s.
+# a zmereni DDS telemetrie pres 5G gateway po SKUTECNOU dobu duration_planned_s.
 - name: "Spusteni pasivniho PCAP a pripravnych sond na Proxmox hostiteli"
   hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
   become: true
@@ -31,9 +31,9 @@
   tasks:
     - name: "Start dds_qos_auditor.py na pozadi"
       ansible.builtin.shell: |
-        rm -f /tmp/dds_qos_audit.jsonl
+        rm -f /tmp/dds_qos_audit.jsonl /tmp/auditor.log
         export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
-        nohup python3 /usr/local/bin/dds_qos_auditor.py --run-id "{{ run_id | default('manual') }}" --output /tmp/dds_qos_audit.jsonl --duration "{{ [duration_planned_s | default(30) | int, 15] | max }}" >/tmp/auditor.log 2>&1 &
+        nohup python3 -u /usr/local/bin/dds_qos_auditor.py --run-id "{{ run_id | default('manual') }}" --output /tmp/dds_qos_audit.jsonl --duration "{{ [duration_planned_s | default(30) | int + 15, 25] | max }}" >/tmp/auditor.log 2>&1 &
       args:
         executable: /bin/bash
       changed_when: false
@@ -67,8 +67,9 @@
           t = Topic(p, "robot/telemetry", Telemetry)
           r = DataReader(p, t, qos=Qos(Policy.History.KeepLast(32), Policy.Reliability.Reliable(duration(milliseconds=100))))
           out = open("/tmp/telemetry_raw.jsonl", "w", encoding="utf-8")
-          deadline = time.time() + max(12, min({{ duration_planned_s | default(20) | int }}, 60))
-          while time.time() < deadline:
+          planned_s = max(10, {{ duration_planned_s | default(20) | int }})
+          deadline = time.monotonic() + planned_s + 10.0
+          while time.monotonic() < deadline:
               for s in r.take(N=64):
                   if isinstance(s, Telemetry):
                       lat_ms = (time.time_ns() - s.timestamp_ns) / 1_000_000.0
@@ -78,7 +79,7 @@
           out.close()
     - name: "Start subscriberu na pozadi"
       ansible.builtin.shell: |
-        rm -f /tmp/telemetry_raw.jsonl
+        rm -f /tmp/telemetry_raw.jsonl /tmp/rx.log
         export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
         nohup python3 -u /tmp/sctest_dds_rx.py >/tmp/rx.log 2>&1 &
       args:
@@ -87,14 +88,14 @@
       async: 15
       poll: 0
 
-- name: "Odeslani DDS telemetricke davky z dds-node"
+- name: "Odeslani DDS telemetricke davky z dds-node po dobu duration_planned_s"
   hosts: dds_nodes
   become: true
   gather_facts: false
   tasks:
-    - name: "Cekani na discovery subscriberu"
+    - name: "Cekani na discovery subscriberu a pasivniho auditoru"
       ansible.builtin.pause:
-        seconds: 3
+        seconds: 5
     - name: "Nasazeni a spusteni telemetrickeho vysilace"
       ansible.builtin.copy:
         dest: /tmp/sctest_dds_tx.py
@@ -119,12 +120,22 @@
           t = Topic(p, "robot/telemetry", Telemetry)
           w = DataWriter(p, t, qos=Qos(Policy.History.KeepLast(32), Policy.Reliability.Reliable(duration(milliseconds=100))))
           time.sleep(2.0)
-          count = 100
-          for i in range(1, count + 1):
-              w.write(Telemetry(timestamp_ns=time.time_ns(), seq_num=i, node_id="dds-node"))
-              time.sleep(0.02)
+
+          planned_s = max(10, {{ duration_planned_s | default(20) | int }})
+          # Kratke testy (<= 60 s) jedou na 10 Hz, dlouhe testy na 1 Hz (udrzi rozumny objem logu)
+          interval_s = 0.1 if planned_s <= 60 else 1.0
+          end_t = time.monotonic() + planned_s
+          seq = 0
+          while time.monotonic() < end_t:
+              seq += 1
+              w.write(Telemetry(timestamp_ns=time.time_ns(), seq_num=seq, node_id="dds-node"))
+              rem = end_t - time.monotonic()
+              if rem <= 0:
+                  break
+              time.sleep(min(interval_s, rem))
           time.sleep(1.0)
-    - name: "Spusteni odesilani davky"
+          print(f"SENT_SAMPLES={seq} DURATION_S={planned_s}")
+    - name: "Spusteni odesilani dat po celou dobu testu"
       ansible.builtin.shell: |
         export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
         python3 -u /tmp/sctest_dds_tx.py
