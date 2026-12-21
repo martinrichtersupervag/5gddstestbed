@@ -1,0 +1,49 @@
+---
+# Standardni vstupni bod SCTEST217: collect.yml
+# Out-of-Band stazeni surovych artefaktu z uzlu i Proxmox hostitele do {{ run_bundle_dir }}.
+- name: "Stazeni PCAP a isolation_audit.json z Proxmox hostitele"
+  hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
+  become: true
+  gather_facts: false
+  vars:
+    r_tmp: "{{ remote_run_tmp | default('/tmp/sctest_run_' ~ (run_id | default('manual'))) }}"
+    b_dir: "{{ run_bundle_dir }}"
+  tasks:
+    - name: "Fetch traffic.pcap a isolation_audit.json"
+      ansible.builtin.fetch:
+        src: "{{ r_tmp }}/{{ item }}"
+        dest: "{{ b_dir }}/{{ item }}"
+        flat: true
+      loop:
+        - "traffic.pcap"
+        - "isolation_audit.json"
+      ignore_errors: true
+
+- name: "Stazeni telemetrie z ros2-node"
+  hosts: ros2_nodes
+  become: true
+  gather_facts: false
+  tasks:
+    - name: "Fetch telemetry_raw.jsonl"
+      ansible.builtin.fetch:
+        src: "/tmp/telemetry_raw.jsonl"
+        dest: "{{ run_bundle_dir }}/telemetry_raw.jsonl"
+        flat: true
+      ignore_errors: true
+
+- name: "Stazeni DDS QoS auditu z monitor-node"
+  hosts: monitoring_nodes
+  become: true
+  gather_facts: false
+  tasks:
+    - name: "Ukonceni auditoru a fetch dds_qos_audit.jsonl"
+      ansible.builtin.shell: |
+        pkill -f dds_qos_auditor.py 2>/dev/null || true
+        sleep 1
+      changed_when: false
+    - name: "Fetch dds_qos_audit.jsonl"
+      ansible.builtin.fetch:
+        src: "/tmp/dds_qos_audit.jsonl"
+        dest: "{{ run_bundle_dir }}/dds_qos_audit.jsonl"
+        flat: true
+      ignore_errors: true

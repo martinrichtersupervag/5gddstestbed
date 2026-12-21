@@ -1,0 +1,92 @@
+# Standardni kontrakt testbed projektu pro SCTEST217 Orchestrator
+schema_version: "1.0"
+project_id: "5gtestbed"
+title: "5G DDS Testbed – Compliance & QoS Archiv"
+description: "Izolovaný 4-uzlový testbed simulující DDS / ROS 2 / Decosis komunikaci přes privátní 5G síť (Open5GS + UERANSIM) s řízením QoS a izolací DDS_ISOLATION_GUARD."
+
+entry_playbooks:
+  provision: "ansible/provision.yml"
+  deploy: "ansible/deploy.yml"
+  run_test: "ansible/run_test.yml"
+  collect: "ansible/collect.yml"
+  teardown: "ansible/teardown.yml"
+
+roles:
+  - id: "dds_nodes"
+    label: "DDS Base Station (dds-node)"
+    hostname_prefix: "dds-node"
+    ip_offset: 11
+    ct_offset: 1
+    os_template: "debian-12"
+    cores: 2
+    ram_mb: 1024
+    ram_lightweight_mb: 512
+    disk_gb: 20
+    swap_mb: 1024
+
+  - id: "ros2_nodes"
+    label: "ROS 2 / Evaluator (ros2-node)"
+    hostname_prefix: "ros2-node"
+    ip_offset: 12
+    ct_offset: 2
+    os_template: "ubuntu-22.04"
+    cores: 4
+    ram_mb: 3072
+    ram_lightweight_mb: 1536
+    disk_gb: 50
+    swap_mb: 2048
+
+  - id: "gateway_nodes"
+    label: "5G Core & RAN Gateway (gateway-node)"
+    hostname_prefix: "gateway-node"
+    ip_offset: 13
+    ct_offset: 3
+    os_template: "ubuntu-22.04"
+    cores: 2
+    ram_mb: 1536
+    ram_lightweight_mb: 1024
+    disk_gb: 30
+    swap_mb: 1024
+    requires_tun: true
+
+  - id: "monitoring_nodes"
+    label: "Monitoring & Audit (monitor-node)"
+    hostname_prefix: "monitor-node"
+    ip_offset: 14
+    ct_offset: 4
+    os_template: "debian-12"
+    cores: 1
+    ram_mb: 2048
+    ram_lightweight_mb: 1024
+    disk_gb: 20
+    swap_mb: 1024
+
+parameters:
+  - key: "dds_vendor"
+    label: "DDS Vendor"
+    type: "select"
+    options: ["CycloneDDS", "FastDDS", "ConnextDDS", "CoreDX"]
+    default: "CycloneDDS"
+
+  - key: "network_5g_profile"
+    label: "5G QoS profil"
+    type: "select"
+    options: ["5QI 82 URLLC", "5QI 9 Best Effort"]
+    default: "5QI 82 URLLC"
+
+  - key: "qos_reliability"
+    label: "Očekávaná DDS Reliability"
+    type: "select"
+    options: ["RELIABLE", "BEST_EFFORT"]
+    default: "RELIABLE"
+
+  - key: "qos_durability"
+    label: "Očekávaná DDS Durability"
+    type: "select"
+    options: ["TRANSIENT_LOCAL", "VOLATILE"]
+    default: "TRANSIENT_LOCAL"
+
+  - key: "skip_heavy_build"
+    label: "Přeskočit těžký Gazebo/ROS2 build (rychlý compliance běh)"
+    type: "bool"
+    default: true

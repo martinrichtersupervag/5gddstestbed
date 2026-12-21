@@ -1,0 +1,45 @@
+---
+# Standardni vstupni bod SCTEST217: teardown.yml
+# Podporuje teardown_policy:
+#   destroy_nodes - kompletne smaze LXC kontejnery slotu (pct destroy --purge)
+#   stop_services - zastavi procesy, LXC necha bezet
+#   keep_running  - nic nemaze ani nezastavuje (pro debug)
+- name: "Uklid slotu {{ slot_id | default(0) }} dle teardown_policy={{ teardown_policy | default('destroy_nodes') }}"
+  hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
+  become: true
+  gather_facts: false
+  vars:
+    s_id: "{{ slot_id | default(0) | int }}"
+    s_bridge: "{{ bridge_name | default('vmbr' ~ (20 + (slot_id | default(0) | int))) }}"
+    s_policy: "{{ teardown_policy | default('destroy_nodes') }}"
+    s_ct_base: "{{ 200 + (s_id | int) * 10 }}"
+    r_tmp: "{{ remote_run_tmp | default('/tmp/sctest_run_' ~ (run_id | default('manual'))) }}"
+  tasks:
+    - name: "Uklid docasneho adresare na hostiteli"
+      ansible.builtin.file:
+        path: "{{ r_tmp }}"
+        state: absent
+      when: s_policy != 'keep_running'
+
+    - name: "Kompletni smazani LXC kontejneru slotu {{ s_id }}"
+      ansible.builtin.shell: |
+        for ID in {{ s_ct_base | int + 1 }} {{ s_ct_base | int + 2 }} {{ s_ct_base | int + 3 }} {{ s_ct_base | int + 4 }}; do
+          if pct status $ID >/dev/null 2>&1; then
+            pct stop $ID --skiplock 2>/dev/null || true
+            pct destroy $ID --purge --force
+          fi
+        done
+        if [ "{{ s_id }}" -gt 0 ]; then
+          ip link del {{ s_bridge }} 2>/dev/null || true
+        fi
+        rm -f /tmp/sctest_5g_keys_{{ s_id }}.pub
+      when: s_policy == 'destroy_nodes'
+      changed_when: true
+
+    - name: "Zastaveni testovacich procesu (LXC zustavaji bezet)"
+      ansible.builtin.shell: |
+        for ID in {{ s_ct_base | int + 1 }} {{ s_ct_base | int + 2 }} {{ s_ct_base | int + 4 }}; do
+          pct exec $ID -- pkill -f "sctest_dds|dds_qos_auditor" 2>/dev/null || true
+        done
+      when: s_policy == 'stop_services'
+      changed_when: false

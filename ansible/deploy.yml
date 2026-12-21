@@ -1,0 +1,127 @@
+---
+# Standardni vstupni bod SCTEST217: deploy.yml
+# Nasadi izolacni obal (DDS_ISOLATION_GUARD), CycloneDDS unicast konfiguraci,
+# staticke smerovani pres 5G gateway a compliance auditor na vsechny uzly slotu.
+# Na konci uzamkne bridge do rezimu 'strict'.
+- name: "Nasazeni izolacniho obalu a exporteru na Proxmox hostiteli"
+  hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
+  become: true
+  gather_facts: true
+  vars:
+    s_bridge: "{{ bridge_name | default('vmbr' ~ (20 + (slot_id | default(0) | int))) }}"
+    s_prefix: "{{ subnet_prefix | default('192.168.' ~ (20 + (slot_id | default(0) | int))) }}"
+    s_gw: "{{ gateway_ip | default(s_prefix ~ '.1') }}"
+    ext_iface: "{{ ansible_default_ipv4.interface | default('vmbr0') }}"
+  tasks:
+    - name: "Nasazeni dds_isolation_firewall.sh a dds_isolation_exporter.py"
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../{{ item.src }}"
+        dest: "{{ item.dest }}"
+        mode: "0755"
+      loop:
+        - { src: "files/dds_isolation_firewall.sh", dest: "/usr/local/sbin/dds_isolation_firewall.sh" }
+        - { src: "files/dds_isolation_exporter.py", dest: "/usr/local/bin/dds_isolation_exporter.py" }
+        - { src: "scripts/collect_run_bundle.py", dest: "/usr/local/bin/collect_run_bundle.py" }
+
+    - name: "Konfigurace a spusteni systemd sluzby dds-isolation-firewall a exporteru (slot {{ slot_id | default(0) }})"
+      ansible.builtin.shell: |
+        set -e
+        /usr/local/sbin/dds_isolation_firewall.sh maintenance {{ s_bridge }}
+        if [ "{{ s_bridge }}" = "vmbr20" ]; then
+          systemctl enable --now dds-isolation-firewall >/dev/null 2>&1 || true
+          systemctl enable --now dds-isolation-guard >/dev/null 2>&1 || true
+        fi
+      changed_when: false
+
+- name: "Instalace zakladnich DDS balicku a unicast konfigurace na uzlech slotu"
+  hosts: all:!proxmox_hosts
+  become: true
+  gather_facts: false
+  vars:
+    s_prefix: "{{ subnet_prefix | default('192.168.' ~ (20 + (slot_id | default(0) | int))) }}"
+    dds_ip: "{{ hostvars[groups['dds_nodes'][0]].node_ip | default(s_prefix ~ '.11') }}"
+    ros2_ip: "{{ hostvars[groups['ros2_nodes'][0]].node_ip | default(s_prefix ~ '.12') }}"
+    gw_ip: "{{ hostvars[groups['gateway_nodes'][0]].node_ip | default(s_prefix ~ '.13') }}"
+    mon_ip: "{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default(s_prefix ~ '.14') }}"
+  tasks:
+    - name: "Instalace Python3, pip, tcpdump a iproute2 na uzlu"
+      ansible.builtin.raw: |
+        export DEBIAN_FRONTEND=noninteractive
+        if command -v apt-get >/dev/null 2>&1; then
+          apt-get update -qq >/dev/null 2>&1 || true
+          apt-get install -y -qq python3 python3-pip iproute2 iputils-ping tcpdump procps curl >/dev/null 2>&1 || true
+        fi
+      changed_when: false
+
+    - name: "Instalace cyclonedds Python SDK (DDS a ROS2 uzly)"
+      ansible.builtin.raw: |
+        python3 -c "import cyclonedds" >/dev/null 2>&1 || \
+          pip3 install --quiet --break-system-packages cyclonedds || \
+          pip3 install --quiet cyclonedds
+      when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names"
+      changed_when: false
+
+    - name: "Konfigurace /etc/cyclonedds.xml (AllowMulticast=false, pouze interni Peers)"
+      ansible.builtin.copy:
+        dest: /etc/cyclonedds.xml
+        mode: "0644"
+        content: |
+          <?xml version="1.0" encoding="UTF-8" ?>
+          <CycloneDDS xmlns="https://cdds.io/config">
+              <Domain id="any">
+                  <General>
+                      <Interfaces>
+                          <NetworkInterface name="{{ dds_iface | default('eth0') }}"/>
+                      </Interfaces>
+                      <AllowMulticast>false</AllowMulticast>
+                  </General>
+                  <Discovery>
+                      <Peers>
+                          <Peer address="{{ dds_ip }}"/>
+                          <Peer address="{{ ros2_ip }}"/>
+                          <Peer address="{{ mon_ip }}"/>
+                      </Peers>
+                  </Discovery>
+              </Domain>
+          </CycloneDDS>
+      when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names"
+
+    - name: "Aktivace IP forwarding a QoS profilu na 5G Gateway ({{ network_5g_profile | default('5QI 82 URLLC') }})"
+      ansible.builtin.raw: |
+        sysctl -w net.ipv4.ip_forward=1 >/dev/null
+        tc qdisc del dev eth0 root 2>/dev/null || true
+        if echo "{{ network_5g_profile | default('5QI 82 URLLC') }}" | grep -q "82"; then
+          tc qdisc add dev eth0 root netem delay 2ms 0.5ms rate 50mbit
+        else
+          tc qdisc add dev eth0 root netem delay 25ms 10ms loss 1% rate 10mbit
+        fi
+      when: "'gateway_nodes' in group_names"
+      changed_when: false
+
+    - name: "Smerovani dds-node -> ros2-node pres gateway-node"
+      ansible.builtin.raw: "ip route replace {{ ros2_ip }}/32 via {{ gw_ip }} dev {{ dds_iface | default('eth0') }}"
+      when: "'dds_nodes' in group_names"
+      changed_when: false
+
+    - name: "Smerovani ros2-node -> dds-node pres gateway-node"
+      ansible.builtin.raw: "ip route replace {{ dds_ip }}/32 via {{ gw_ip }} dev {{ dds_iface | default('eth0') }}"
+      when: "'ros2_nodes' in group_names"
+      changed_when: false
+
+    - name: "Nasazeni pasivniho dds_qos_auditor.py na monitor-node"
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../scripts/dds_qos_auditor.py"
+        dest: /usr/local/bin/dds_qos_auditor.py
+        mode: "0755"
+      when: "'monitoring_nodes' in group_names"
+
+- name: "Uzamceni bridge do rezimu strict (DDS_ISOLATION_GUARD)"
+  hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
+  become: true
+  gather_facts: false
+  vars:
+    s_bridge: "{{ bridge_name | default('vmbr' ~ (20 + (slot_id | default(0) | int))) }}"
+  tasks:
+    - name: "Aktivace strict rezimu na {{ s_bridge }}"
+      ansible.builtin.command: "/usr/local/sbin/dds_isolation_firewall.sh strict {{ s_bridge }}"
+      changed_when: false

@@ -9,9 +9,17 @@
 # ==============================================================================
 set -e
 
-MODE_FILE="/etc/dds_isolation_mode"
-MODE="${1:-$(cat "$MODE_FILE" 2>/dev/null || echo strict)}"
+# Per-bridge chain and mode file (vmbr20 keeps legacy DDS_ISOLATION_GUARD for 100% compatibility)
+MODE="${1:-}"
 BRIDGE_NAME="${2:-${DDS_BRIDGE:-vmbr20}}"
+if [ "$BRIDGE_NAME" = "vmbr20" ]; then
+  CHAIN_NAME="DDS_ISOLATION_GUARD"
+  MODE_FILE="/etc/dds_isolation_mode"
+else
+  CHAIN_NAME="DDS_GUARD_${BRIDGE_NAME}"
+  MODE_FILE="/etc/dds_isolation_mode_${BRIDGE_NAME}"
+fi
+MODE="${MODE:-$(cat "$MODE_FILE" 2>/dev/null || echo strict)}"
 if [ "$MODE" != "strict" ] && [ "$MODE" != "maintenance" ]; then
   echo "[!] Invalid mode '$MODE' (expected: strict | maintenance)" >&2
   exit 1
@@ -27,61 +35,61 @@ net.ipv6.conf.${BRIDGE_NAME}.disable_ipv6 = 1
 SYSCTL
 sysctl --system >/dev/null 2>&1 || true
 
-# 2. Ensure DDS_ISOLATION_GUARD chain exists and is cleanly populated
-iptables -N DDS_ISOLATION_GUARD 2>/dev/null || true
-iptables -F DDS_ISOLATION_GUARD
+# 2. Ensure ${CHAIN_NAME} chain exists and is cleanly populated
+iptables -N "$CHAIN_NAME" 2>/dev/null || true
+iptables -F "$CHAIN_NAME"
 
 # Allow return traffic for explicitly DNAT-forwarded management/monitoring ports
-iptables -A DDS_ISOLATION_GUARD -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+iptables -A "$CHAIN_NAME" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
 
 # Silently drop local mDNS noise (avahi) without spamming leak alerts
-iptables -A DDS_ISOLATION_GUARD -d 224.0.0.251/32 -p udp --dport 5353 -m comment --comment "reason=mdns_noise" -j DROP
+iptables -A "$CHAIN_NAME" -d 224.0.0.251/32 -p udp --dport 5353 -m comment --comment "reason=mdns_noise" -j DROP
 
 # Block & log RTPS / DDS discovery & data UDP/TCP ports (7400-7600)
-iptables -A DDS_ISOLATION_GUARD -p udp --dport 7400:7600 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT rtps_udp: " --log-level 4
-iptables -A DDS_ISOLATION_GUARD -p udp --dport 7400:7600 -m comment --comment "reason=rtps_udp" -j DROP
-iptables -A DDS_ISOLATION_GUARD -p tcp --dport 7400:7600 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT rtps_tcp: " --log-level 4
-iptables -A DDS_ISOLATION_GUARD -p tcp --dport 7400:7600 -m comment --comment "reason=rtps_tcp" -j DROP
+iptables -A "$CHAIN_NAME" -p udp --dport 7400:7600 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT rtps_udp: " --log-level 4
+iptables -A "$CHAIN_NAME" -p udp --dport 7400:7600 -m comment --comment "reason=rtps_udp" -j DROP
+iptables -A "$CHAIN_NAME" -p tcp --dport 7400:7600 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT rtps_tcp: " --log-level 4
+iptables -A "$CHAIN_NAME" -p tcp --dport 7400:7600 -m comment --comment "reason=rtps_tcp" -j DROP
 
 # Block & log ALL IPv4 multicast (including 239.255.0.1) and broadcast
-iptables -A DDS_ISOLATION_GUARD -d 224.0.0.0/4 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT multicast: " --log-level 4
-iptables -A DDS_ISOLATION_GUARD -d 224.0.0.0/4 -m comment --comment "reason=multicast" -j DROP
-iptables -A DDS_ISOLATION_GUARD -d 255.255.255.255/32 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT broadcast: " --log-level 4
-iptables -A DDS_ISOLATION_GUARD -d 255.255.255.255/32 -m comment --comment "reason=broadcast" -j DROP
+iptables -A "$CHAIN_NAME" -d 224.0.0.0/4 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT multicast: " --log-level 4
+iptables -A "$CHAIN_NAME" -d 224.0.0.0/4 -m comment --comment "reason=multicast" -j DROP
+iptables -A "$CHAIN_NAME" -d 255.255.255.255/32 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT broadcast: " --log-level 4
+iptables -A "$CHAIN_NAME" -d 255.255.255.255/32 -m comment --comment "reason=broadcast" -j DROP
 
-# Block & log Decosis PLEVID (UDP 5100) and 5G video stream (TCP 5000) leaving vmbr20
-iptables -A DDS_ISOLATION_GUARD -p udp --dport 5100 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT plevid: " --log-level 4
-iptables -A DDS_ISOLATION_GUARD -p udp --dport 5100 -m comment --comment "reason=plevid" -j DROP
-iptables -A DDS_ISOLATION_GUARD -p tcp --dport 5000 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT decosis_5g: " --log-level 4
-iptables -A DDS_ISOLATION_GUARD -p tcp --dport 5000 -m comment --comment "reason=decosis_5g" -j DROP
+# Block & log Decosis PLEVID (UDP 5100) and 5G video stream (TCP 5000) leaving bridge
+iptables -A "$CHAIN_NAME" -p udp --dport 5100 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT plevid: " --log-level 4
+iptables -A "$CHAIN_NAME" -p udp --dport 5100 -m comment --comment "reason=plevid" -j DROP
+iptables -A "$CHAIN_NAME" -p tcp --dport 5000 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT decosis_5g: " --log-level 4
+iptables -A "$CHAIN_NAME" -p tcp --dport 5000 -m comment --comment "reason=decosis_5g" -j DROP
 
-# Block & log any NEW unicast from vmbr20 toward external LAN / RFC1918 networks
+# Block & log any NEW unicast from bridge toward external LAN / RFC1918 networks
 for NET in 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12; do
-  iptables -A DDS_ISOLATION_GUARD -d "$NET" -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT lan_unicast: " --log-level 4
-  iptables -A DDS_ISOLATION_GUARD -d "$NET" -m comment --comment "reason=lan_unicast" -j DROP
+  iptables -A "$CHAIN_NAME" -d "$NET" -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT lan_unicast: " --log-level 4
+  iptables -A "$CHAIN_NAME" -d "$NET" -m comment --comment "reason=lan_unicast" -j DROP
 done
 
 if [ "$MODE" = "maintenance" ]; then
   # Allow only HTTP/HTTPS/DNS for apt-get and git during maintenance
-  iptables -A DDS_ISOLATION_GUARD -p tcp -m multiport --dports 80,443,22 -j RETURN
-  iptables -A DDS_ISOLATION_GUARD -p udp --dport 53 -j RETURN
-  iptables -A DDS_ISOLATION_GUARD -p tcp --dport 53 -j RETURN
+  iptables -A "$CHAIN_NAME" -p tcp -m multiport --dports 80,443,22 -j RETURN
+  iptables -A "$CHAIN_NAME" -p udp --dport 53 -j RETURN
+  iptables -A "$CHAIN_NAME" -p tcp --dport 53 -j RETURN
 fi
 
-# Default-deny all remaining NEW egress from vmbr20 (catches ephemeral DDS/UDP ports too)
-iptables -A DDS_ISOLATION_GUARD -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT other_egress: " --log-level 4
-iptables -A DDS_ISOLATION_GUARD -m comment --comment "reason=other_egress" -j DROP
+# Default-deny all remaining NEW egress from bridge (catches ephemeral DDS/UDP ports too)
+iptables -A "$CHAIN_NAME" -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT other_egress: " --log-level 4
+iptables -A "$CHAIN_NAME" -m comment --comment "reason=other_egress" -j DROP
 
-# 3. Hook DDS_ISOLATION_GUARD at position 1 of FORWARD (for traffic exiting ${BRIDGE_NAME})
-while iptables -C FORWARD -i "$BRIDGE_NAME" ! -o "$BRIDGE_NAME" -j DDS_ISOLATION_GUARD 2>/dev/null; do
-  iptables -D FORWARD -i "$BRIDGE_NAME" ! -o "$BRIDGE_NAME" -j DDS_ISOLATION_GUARD
+# 3. Hook ${CHAIN_NAME} at position 1 of FORWARD (for traffic exiting ${BRIDGE_NAME})
+while iptables -C FORWARD -i "$BRIDGE_NAME" ! -o "$BRIDGE_NAME" -j "$CHAIN_NAME" 2>/dev/null; do
+  iptables -D FORWARD -i "$BRIDGE_NAME" ! -o "$BRIDGE_NAME" -j "$CHAIN_NAME"
 done
-iptables -I FORWARD 1 -i "$BRIDGE_NAME" ! -o "$BRIDGE_NAME" -j DDS_ISOLATION_GUARD
+iptables -I FORWARD 1 -i "$BRIDGE_NAME" ! -o "$BRIDGE_NAME" -j "$CHAIN_NAME"
 
 # Also block multicast sent from ${BRIDGE_NAME} toward the host itself (INPUT)
-while iptables -C INPUT -i "$BRIDGE_NAME" -d 224.0.0.0/4 -j DDS_ISOLATION_GUARD 2>/dev/null; do
-  iptables -D INPUT -i "$BRIDGE_NAME" -d 224.0.0.0/4 -j DDS_ISOLATION_GUARD
+while iptables -C INPUT -i "$BRIDGE_NAME" -d 224.0.0.0/4 -j "$CHAIN_NAME" 2>/dev/null; do
+  iptables -D INPUT -i "$BRIDGE_NAME" -d 224.0.0.0/4 -j "$CHAIN_NAME"
 done
-iptables -I INPUT 1 -i "$BRIDGE_NAME" -d 224.0.0.0/4 -j DDS_ISOLATION_GUARD
+iptables -I INPUT 1 -i "$BRIDGE_NAME" -d 224.0.0.0/4 -j "$CHAIN_NAME"
 
-echo "[+] DDS_ISOLATION_GUARD applied cleanly (mode=$MODE, bridge=$BRIDGE_NAME)."
+echo "[+] ${CHAIN_NAME} applied cleanly (mode=$MODE, bridge=$BRIDGE_NAME)."

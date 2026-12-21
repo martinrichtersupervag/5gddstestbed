@@ -990,9 +990,8 @@
         state: restarted
         daemon_reload: yes
 
-- name: 5. Nastaveni NAT a port forwardingu na Proxmox hostiteli (hermes2)
-  hosts: localhost
-  connection: local
+- name: 5. Nastaveni NAT a port forwardingu na Proxmox hostiteli
+  hosts: "{{ proxmox_host_group | default('localhost') }}"
   become: true
   tags: [host_nat, monitoring, grafana]
   vars:
@@ -1030,8 +1029,7 @@
       failed_when: false
 
 - name: 6. Konfigurace DDS Isolation Guard (kontrolni obal na Proxmox hostiteli)
-  hosts: localhost
-  connection: local
+  hosts: "{{ proxmox_host_group | default('localhost') }}"
   become: true
   tags: [isolation, security]
   vars:

@@ -1,0 +1,115 @@
+---
+# Standardni vstupni bod SCTEST217: provision.yml
+# Vytvori izolovany bridge vmbr2<k> a LXC uzly v prirazenem slotu na Proxmox hostiteli.
+# Fyzicke uzly (is_lxc=false, napr. RPi / Banana Pi / OpenWrt) pouze overi.
+- name: "Provisioning izolovaneho slotu {{ slot_id | default(0) }} na Proxmox hostiteli"
+  hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
+  become: true
+  gather_facts: false
+  vars:
+    s_id: "{{ slot_id | default(0) | int }}"
+    s_bridge: "{{ bridge_name | default('vmbr' ~ (20 + (slot_id | default(0) | int))) }}"
+    s_prefix: "{{ subnet_prefix | default('192.168.' ~ (20 + (slot_id | default(0) | int))) }}"
+    s_gw: "{{ gateway_ip | default(s_prefix ~ '.1') }}"
+    s_storage: "{{ pve_storage | default('local-lvm') }}"
+    s_tpl_debian: "{{ template_debian | default('local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst') }}"
+    s_tpl_ubuntu: "{{ template_ubuntu | default('local:vztmpl/ubuntu-22.04-standard_22.04-1_amd64.tar.zst') }}"
+    s_light: "{{ lightweight_ram | default(false) | bool }}"
+    s_ct_base: "{{ 200 + (s_id | int) * 10 }}"
+    s_suffix: "{{ '-s' ~ s_id if (s_id | int) > 0 else '' }}"
+    s_ct_dds: "{{ s_ct_base | int + 1 }}"
+    s_ct_ros2: "{{ s_ct_base | int + 2 }}"
+    s_ct_gw: "{{ s_ct_base | int + 3 }}"
+    s_ct_mon: "{{ s_ct_base | int + 4 }}"
+  tasks:
+    - name: "Povoleni IPv4 forwardingu v jadre hostitele"
+      ansible.builtin.shell: |
+        sysctl -w net.ipv4.ip_forward=1 >/dev/null
+        echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-ipforward.conf
+      changed_when: false
+
+    - name: "Vytvoreni izolovaneho bridge {{ s_bridge }} ({{ s_gw }}/24)"
+      ansible.builtin.shell: |
+        set -e
+        if ! ip link show {{ s_bridge }} >/dev/null 2>&1; then
+          ip link add name {{ s_bridge }} type bridge
+          ip addr add {{ s_gw }}/24 dev {{ s_bridge }}
+          ip link set dev {{ s_bridge }} up
+          echo "CREATED"
+        else
+          ip link set dev {{ s_bridge }} up
+          echo "EXISTS"
+        fi
+      register: br_res
+      changed_when: "'CREATED' in br_res.stdout"
+
+    - name: "Docasny MASQUERADE NAT a maintenance rezim pro {{ s_bridge }}"
+      ansible.builtin.shell: |
+        EXT_IF="$(ip route show default | awk '/default/ {print $5; exit}')"
+        EXT_IF="${EXT_IF:-vmbr0}"
+        iptables -t nat -C POSTROUTING -s {{ s_prefix }}.0/24 -o "$EXT_IF" -j MASQUERADE 2>/dev/null || \
+          iptables -t nat -A POSTROUTING -s {{ s_prefix }}.0/24 -o "$EXT_IF" -j MASQUERADE
+        iptables -C FORWARD -i {{ s_bridge }} -j ACCEPT 2>/dev/null || iptables -A FORWARD -i {{ s_bridge }} -j ACCEPT
+        iptables -C FORWARD -o {{ s_bridge }} -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
+          iptables -A FORWARD -o {{ s_bridge }} -m state --state RELATED,ESTABLISHED -j ACCEPT
+        if [ -x /usr/local/sbin/dds_isolation_firewall.sh ]; then
+          /usr/local/sbin/dds_isolation_firewall.sh maintenance {{ s_bridge }}
+        fi
+      changed_when: false
+
+    - name: "Priprava SSH klice pro pristup orchestratoru do LXC uzlu"
+      ansible.builtin.shell: |
+        if [ ! -f /root/.ssh/id_ed25519 ]; then
+          ssh-keygen -t ed25519 -N "" -f /root/.ssh/id_ed25519 >/dev/null
+        fi
+        cat /root/.ssh/authorized_keys /root/.ssh/id_ed25519.pub 2>/dev/null | sort -u > /tmp/sctest_5g_keys_{{ s_id }}.pub
+        chmod 0600 /tmp/sctest_5g_keys_{{ s_id }}.pub
+      changed_when: false
+
+    - name: "Vytvoreni LXC kontejneru slotu {{ s_id }} ({{ s_ct_dds }}..{{ s_ct_mon }})"
+      ansible.builtin.shell: |
+        set -e
+        if ! pct status {{ item.ctid }} >/dev/null 2>&1; then
+          pct create {{ item.ctid }} {{ item.tpl }} \
+            --hostname {{ item.name }} \
+            --net0 name=eth0,bridge={{ s_bridge }},ip={{ item.ip }}/24,gw={{ s_gw }} \
+            --nameserver "1.1.1.1 8.8.8.8" \
+            --ssh-public-keys /tmp/sctest_5g_keys_{{ s_id }}.pub \
+            --rootfs {{ s_storage }}:{{ item.disk }} \
+            --memory {{ item.mem }} --swap {{ item.swap }} --cores {{ item.cores }} \
+            --features nesting=1 --unprivileged 0
+          echo "CREATED"
+        else
+          echo "EXISTS"
+        fi
+      loop:
+        - { ctid: "{{ s_ct_dds }}", tpl: "{{ s_tpl_debian }}", name: "dds-node{{ s_suffix }}", ip: "{{ s_prefix }}.11", disk: 20, mem: "{{ 512 if s_light else 1024 }}", swap: 1024, cores: 2 }
+        - { ctid: "{{ s_ct_ros2 }}", tpl: "{{ s_tpl_ubuntu }}", name: "ros2-node{{ s_suffix }}", ip: "{{ s_prefix }}.12", disk: 30, mem: "{{ 1536 if s_light else 3072 }}", swap: 2048, cores: 4 }
+        - { ctid: "{{ s_ct_gw }}", tpl: "{{ s_tpl_ubuntu }}", name: "gateway-node{{ s_suffix }}", ip: "{{ s_prefix }}.13", disk: 20, mem: "{{ 1024 if s_light else 1536 }}", swap: 1024, cores: 2 }
+        - { ctid: "{{ s_ct_mon }}", tpl: "{{ s_tpl_debian }}", name: "monitor-node{{ s_suffix }}", ip: "{{ s_prefix }}.14", disk: 20, mem: "{{ 1024 if s_light else 2048 }}", swap: 1024, cores: 1 }
+      register: ct_res
+      changed_when: "'CREATED' in ct_res.stdout"
+
+    - name: "Povoleni /dev/net/tun pro 5G Gateway CT {{ s_ct_gw }}"
+      ansible.builtin.shell: |
+        grep -q "/dev/net/tun" /etc/pve/lxc/{{ s_ct_gw }}.conf || \
+          printf "\nlxc.cgroup2.devices.allow: c 10:200 rwm\nlxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file\n" >> /etc/pve/lxc/{{ s_ct_gw }}.conf
+      changed_when: false
+
+    - name: "Spusteni LXC kontejneru slotu {{ s_id }}"
+      ansible.builtin.shell: |
+        set -e
+        for ID in {{ s_ct_dds }} {{ s_ct_ros2 }} {{ s_ct_gw }} {{ s_ct_mon }}; do
+          STATUS="$(pct status $ID | awk '{print $2}')"
+          if [ "$STATUS" != "running" ]; then
+            pct start $ID
+          fi
+        done
+      changed_when: false
+
+    - name: "Zajisteni SSH a Python3 uvnitr novych LXC kontejneru"
+      ansible.builtin.shell: |
+        for ID in {{ s_ct_dds }} {{ s_ct_ros2 }} {{ s_ct_gw }} {{ s_ct_mon }}; do
+          pct exec $ID -- bash -c "mkdir -p -m 0700 /root/.ssh && systemctl enable --now ssh >/dev/null 2>&1 || true"
+        done
+      changed_when: false

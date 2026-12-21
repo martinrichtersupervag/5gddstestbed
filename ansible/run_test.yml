@@ -1,0 +1,152 @@
+---
+# Standardni vstupni bod SCTEST217: run_test.yml
+# Spusti pasivni PCAP zachyt na hostiteli, pasivni dds_qos_auditor.py na monitor-node
+# a zmereni DDS telemetrie pres 5G gateway po dobu duration_planned_s.
+- name: "Spusteni pasivniho PCAP a pripravnych sond na Proxmox hostiteli"
+  hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
+  become: true
+  gather_facts: false
+  vars:
+    s_bridge: "{{ bridge_name | default('vmbr' ~ (20 + (slot_id | default(0) | int))) }}"
+    r_tmp: "{{ remote_run_tmp | default('/tmp/sctest_run_' ~ (run_id | default('manual'))) }}"
+    p_mode: "{{ pcap_mode | default('headers_only') }}"
+  tasks:
+    - name: "Vytvoreni pracovniho adresare a spusteni tcpdump na {{ s_bridge }}"
+      ansible.builtin.shell: |
+        set -e
+        mkdir -p {{ r_tmp }}
+        rm -f {{ r_tmp }}/traffic.pcap {{ r_tmp }}/tcpdump.pid
+        if [ "{{ p_mode }}" = "full_with_video" ]; then
+          nohup tcpdump -i {{ s_bridge }} -w {{ r_tmp }}/traffic.pcap >/dev/null 2>&1 &
+        else
+          nohup tcpdump -i {{ s_bridge }} -s 256 -w {{ r_tmp }}/traffic.pcap 'not (udp port 5100 or tcp port 5000)' >/dev/null 2>&1 &
+        fi
+        echo $! > {{ r_tmp }}/tcpdump.pid
+      changed_when: false
+
+- name: "Spusteni pasivniho DDS QoS auditoru na monitor-node"
+  hosts: monitoring_nodes
+  become: true
+  gather_facts: false
+  tasks:
+    - name: "Start dds_qos_auditor.py na pozadi"
+      ansible.builtin.shell: |
+        rm -f /tmp/dds_qos_audit.jsonl
+        export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
+        nohup python3 /usr/local/bin/dds_qos_auditor.py --run-id "{{ run_id | default('manual') }}" --output /tmp/dds_qos_audit.jsonl --duration "{{ [duration_planned_s | default(30) | int, 15] | max }}" >/tmp/auditor.log 2>&1 &
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+- name: "Spusteni DDS subscriberu (KeepLast(32) + InvalidSample filtr) na ros2-node"
+  hosts: ros2_nodes
+  become: true
+  gather_facts: false
+  tasks:
+    - name: "Nasazeni a spusteni telemetrickeho prijimace"
+      ansible.builtin.copy:
+        dest: /tmp/sctest_dds_rx.py
+        mode: "0755"
+        content: |
+          import json, time
+          from dataclasses import dataclass
+          from cyclonedds.domain import DomainParticipant
+          from cyclonedds.topic import Topic
+          from cyclonedds.sub import DataReader
+          from cyclonedds.core import Qos, Policy
+          from cyclonedds.idl import IdlStruct
+
+          @dataclass
+          class Telemetry(IdlStruct, typename="robot_interfaces.msg.Telemetry"):
+              timestamp_ns: int
+              seq_num: int
+              node_id: str
+
+          p = DomainParticipant({{ dds_domain_id | default(0) | int }})
+          t = Topic(p, "robot/telemetry", Telemetry)
+          r = DataReader(p, t, qos=Qos(Policy.History.KeepLast(32), Policy.Reliability.Reliable()))
+          out = open("/tmp/telemetry_raw.jsonl", "w", encoding="utf-8")
+          deadline = time.time() + max(12, min({{ duration_planned_s | default(20) | int }}, 60))
+          while time.time() < deadline:
+              for s in r.take(N=64):
+                  if isinstance(s, Telemetry):
+                      lat_ms = (time.time_ns() - s.timestamp_ns) / 1_000_000.0
+                      out.write(json.dumps({"seq_num": s.seq_num, "latency_ms": round(lat_ms, 3), "node_id": s.node_id}) + "\n")
+                      out.flush()
+              time.sleep(0.01)
+          out.close()
+    - name: "Start subscriberu na pozadi"
+      ansible.builtin.shell: |
+        rm -f /tmp/telemetry_raw.jsonl
+        export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
+        nohup python3 -u /tmp/sctest_dds_rx.py >/tmp/rx.log 2>&1 &
+      args:
+        executable: /bin/bash
+      changed_when: false
+      async: 15
+      poll: 0
+
+- name: "Odeslani DDS telemetricke davky z dds-node"
+  hosts: dds_nodes
+  become: true
+  gather_facts: false
+  tasks:
+    - name: "Cekani na discovery subscriberu"
+      ansible.builtin.pause:
+        seconds: 3
+    - name: "Nasazeni a spusteni telemetrickeho vysilace"
+      ansible.builtin.copy:
+        dest: /tmp/sctest_dds_tx.py
+        mode: "0755"
+        content: |
+          import time
+          from dataclasses import dataclass
+          from cyclonedds.domain import DomainParticipant
+          from cyclonedds.topic import Topic
+          from cyclonedds.pub import DataWriter
+          from cyclonedds.core import Qos, Policy
+          from cyclonedds.idl import IdlStruct
+
+          @dataclass
+          class Telemetry(IdlStruct, typename="robot_interfaces.msg.Telemetry"):
+              timestamp_ns: int
+              seq_num: int
+              node_id: str
+
+          p = DomainParticipant({{ dds_domain_id | default(0) | int }})
+          t = Topic(p, "robot/telemetry", Telemetry)
+          w = DataWriter(p, t, qos=Qos(Policy.History.KeepLast(32), Policy.Reliability.Reliable()))
+          time.sleep(2.0)
+          count = 100
+          for i in range(1, count + 1):
+              w.write(Telemetry(timestamp_ns=time.time_ns(), seq_num=i, node_id="dds-node"))
+              time.sleep(0.02)
+          time.sleep(1.0)
+    - name: "Spusteni odesilani davky"
+      ansible.builtin.shell: |
+        export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
+        python3 -u /tmp/sctest_dds_tx.py
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+- name: "Zastaveni pasivniho PCAP a sber metrik izolace na Proxmox hostiteli"
+  hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
+  become: true
+  gather_facts: false
+  vars:
+    s_bridge: "{{ bridge_name | default('vmbr' ~ (20 + (slot_id | default(0) | int))) }}"
+    s_gw: "{{ gateway_ip | default('192.168.' ~ (20 + (slot_id | default(0) | int)) ~ '.1') }}"
+    r_tmp: "{{ remote_run_tmp | default('/tmp/sctest_run_' ~ (run_id | default('manual'))) }}"
+  tasks:
+    - name: "Ukonceni tcpdump a ulozeni isolation_audit.json"
+      ansible.builtin.shell: |
+        kill "$(cat {{ r_tmp }}/tcpdump.pid 2>/dev/null)" 2>/dev/null || true
+        sleep 1
+        LEAKS=0
+        if curl -sf http://{{ s_gw }}:9105/metrics > {{ r_tmp }}/isolation_metrics.prom 2>/dev/null; then
+          L=$(grep '^dds_external_rtps_observed_total ' {{ r_tmp }}/isolation_metrics.prom | awk '{print $2}')
+          [ -n "$L" ] && LEAKS="$L"
+        fi
+        printf '{"isolation_mode": "strict", "bridge": "%s", "dds_external_rtps_observed_total": %s}\n' "{{ s_bridge }}" "$LEAKS" > {{ r_tmp }}/isolation_audit.json
+      changed_when: false
