@@ -38,9 +38,10 @@
   tasks:
     - name: "Ukonceni auditoru a fetch dds_qos_audit.jsonl"
       ansible.builtin.shell: |
-        pkill -f dds_qos_auditor.py 2>/dev/null || true
+        pkill -f '[d]ds_qos_auditor.py' 2>/dev/null || true
         sleep 1
       changed_when: false
+      failed_when: false
     - name: "Fetch dds_qos_audit.jsonl"
       ansible.builtin.fetch:
         src: "/tmp/dds_qos_audit.jsonl"
