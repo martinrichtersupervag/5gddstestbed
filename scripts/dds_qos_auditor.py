@@ -107,9 +107,15 @@ def run_live_audit(output_path: Path, run_id: str, duration_s: float, domain_id:
     participant = DomainParticipant(domain_id)
     reader_qos = Qos(Policy.History.KeepLast(32))
 
-    r_part = BuiltinDataReader(participant, BuiltinTopicDcpsParticipant, qos=reader_qos)
-    r_pub = BuiltinDataReader(participant, BuiltinTopicDcpsPublication, qos=reader_qos)
-    r_sub = BuiltinDataReader(participant, BuiltinTopicDcpsSubscription, qos=reader_qos)
+    try:
+        r_part = BuiltinDataReader(participant, BuiltinTopicDcpsParticipant, qos=reader_qos)
+        r_pub = BuiltinDataReader(participant, BuiltinTopicDcpsPublication, qos=reader_qos)
+        r_sub = BuiltinDataReader(participant, BuiltinTopicDcpsSubscription, qos=reader_qos)
+    except Exception:
+        # BuiltinDataReader v nekterych verzich cyclonedds pouziva pevne vestavene QoS
+        r_part = BuiltinDataReader(participant, BuiltinTopicDcpsParticipant)
+        r_pub = BuiltinDataReader(participant, BuiltinTopicDcpsPublication)
+        r_sub = BuiltinDataReader(participant, BuiltinTopicDcpsSubscription)
 
     running = True
 

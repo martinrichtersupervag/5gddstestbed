@@ -165,5 +165,16 @@
           L=$(grep '^dds_external_rtps_observed_total ' {{ r_tmp }}/isolation_metrics.prom | awk '{print $2}')
           [ -n "$L" ] && LEAKS="$L"
         fi
-        printf '{"isolation_mode": "strict", "bridge": "%s", "dds_external_rtps_observed_total": %s}\n' "{{ s_bridge }}" "$LEAKS" > {{ r_tmp }}/isolation_audit.json
+        CLOCK_SRC="host_monotonic_utc"
+        SYNC_OFFSET="null"
+        if command -v chronyc >/dev/null 2>&1; then
+          OFF_RAW=$(chronyc tracking 2>/dev/null | awk '/System time/ {print $4, $6}')
+          if [ -n "$OFF_RAW" ]; then
+            CLOCK_SRC="chrony_ntp"
+            OFF_SEC=$(echo "$OFF_RAW" | awk '{print $1}')
+            OFF_DIR=$(echo "$OFF_RAW" | awk '{print $2}')
+            SYNC_OFFSET=$(python3 -c "v=float('$OFF_SEC')*1000.0; print(round(v if '$OFF_DIR'=='fast' else -v, 3))" 2>/dev/null || echo "null")
+          fi
+        fi
+        printf '{"isolation_mode": "strict", "bridge": "%s", "dds_external_rtps_observed_total": %s, "clock_source": "%s", "time_sync_offset_ms": %s}\n' "{{ s_bridge }}" "$LEAKS" "$CLOCK_SRC" "$SYNC_OFFSET" > {{ r_tmp }}/isolation_audit.json
       changed_when: false
