@@ -69,7 +69,7 @@
         dest: /tmp/sctest_dds_rx.py
         mode: "0755"
         content: |
-          import json, time
+          import json, socket, time
           from dataclasses import dataclass
           from cyclonedds.domain import DomainParticipant
           from cyclonedds.topic import Topic
@@ -84,9 +84,14 @@
               seq_num: int
               node_id: str
 
-          p = DomainParticipant({{ dds_domain_id | default(0) | int }})
+          rel_cfg = "{{ qos_reliability | default('RELIABLE') | upper }}"
+          dur_cfg = "{{ qos_durability | default('TRANSIENT_LOCAL') | upper }}"
+          rel_pol = Policy.Reliability.BestEffort if rel_cfg == "BEST_EFFORT" else Policy.Reliability.Reliable(duration(milliseconds=100))
+          dur_pol = Policy.Durability.Volatile if dur_cfg == "VOLATILE" else Policy.Durability.TransientLocal
+
+          p = DomainParticipant({{ dds_domain_id | default(0) | int }}, qos=Qos(Policy.Userdata(f"node=ros2-node;host={socket.gethostname()}".encode("utf-8"))))
           t = Topic(p, "robot/telemetry", Telemetry)
-          r = DataReader(p, t, qos=Qos(Policy.History.KeepLast(32), Policy.Reliability.Reliable(duration(milliseconds=100))))
+          r = DataReader(p, t, qos=Qos(Policy.History.KeepLast(32), rel_pol, dur_pol))
           out = open("/tmp/telemetry_raw.jsonl", "w", encoding="utf-8")
           planned_s = max(10, {{ duration_planned_s | default(20) | int }})
           deadline = time.monotonic() + planned_s + 10.0
@@ -137,7 +142,7 @@
         dest: /tmp/sctest_dds_tx.py
         mode: "0755"
         content: |
-          import time
+          import socket, time
           from dataclasses import dataclass
           from cyclonedds.domain import DomainParticipant
           from cyclonedds.topic import Topic
@@ -152,9 +157,14 @@
               seq_num: int
               node_id: str
 
-          p = DomainParticipant({{ dds_domain_id | default(0) | int }})
+          rel_cfg = "{{ qos_reliability | default('RELIABLE') | upper }}"
+          dur_cfg = "{{ qos_durability | default('TRANSIENT_LOCAL') | upper }}"
+          rel_pol = Policy.Reliability.BestEffort if rel_cfg == "BEST_EFFORT" else Policy.Reliability.Reliable(duration(milliseconds=100))
+          dur_pol = Policy.Durability.Volatile if dur_cfg == "VOLATILE" else Policy.Durability.TransientLocal
+
+          p = DomainParticipant({{ dds_domain_id | default(0) | int }}, qos=Qos(Policy.Userdata(f"node=dds-node;host={socket.gethostname()}".encode("utf-8"))))
           t = Topic(p, "robot/telemetry", Telemetry)
-          w = DataWriter(p, t, qos=Qos(Policy.History.KeepLast(32), Policy.Reliability.Reliable(duration(milliseconds=100))))
+          w = DataWriter(p, t, qos=Qos(Policy.History.KeepLast(32), rel_pol, dur_pol))
           time.sleep(2.0)
 
           planned_s = max(10, {{ duration_planned_s | default(20) | int }})
