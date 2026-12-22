@@ -33,10 +33,14 @@
       ansible.builtin.shell: |
         rm -f /tmp/dds_qos_audit.jsonl /tmp/auditor.log
         export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
-        nohup python3 -u /usr/local/bin/dds_qos_auditor.py --run-id "{{ run_id | default('manual') }}" --output /tmp/dds_qos_audit.jsonl --duration "{{ [duration_planned_s | default(30) | int + 15, 25] | max }}" >/tmp/auditor.log 2>&1 &
+        export DDS_DOMAIN_ID="{{ dds_domain_id | default(0) | int }}"
+        nohup python3 -u /usr/local/bin/dds_qos_auditor.py --run-id "{{ run_id | default('manual') }}" --domain-id "{{ dds_domain_id | default(0) | int }}" --output /tmp/dds_qos_audit.jsonl --duration "{{ [duration_planned_s | default(30) | int + 25, 35] | max }}" >/tmp/auditor.log 2>&1 &
       args:
         executable: /bin/bash
       changed_when: false
+    - name: "Pockani na inicializaci pasivniho DDS auditoru"
+      ansible.builtin.pause:
+        seconds: 3
 
 - name: "Spusteni DDS subscriberu (KeepLast(32) + InvalidSample filtr) na ros2-node"
   hosts: ros2_nodes
@@ -95,7 +99,7 @@
   tasks:
     - name: "Cekani na discovery subscriberu a pasivniho auditoru"
       ansible.builtin.pause:
-        seconds: 5
+        seconds: 6
     - name: "Nasazeni a spusteni telemetrickeho vysilace"
       ansible.builtin.copy:
         dest: /tmp/sctest_dds_tx.py
