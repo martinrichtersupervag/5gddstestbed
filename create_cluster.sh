@@ -125,6 +125,17 @@ for ID in "$CT_DDS" "$CT_ROS2" "$CT_GW" "$CT_MON"; do
   pct exec "$ID" -- bash -c "ssh-keyscan -H github.com >> /root/.ssh/known_hosts 2>/dev/null" || true
 done
 
+echo "[+] Cekam na nabehnuti SSH (:22) na vsech 4 uzlech slotu..."
+for OCT in 11 12 13 14; do
+  TIP="${SUBNET_PREFIX}.${OCT}"
+  for _ in $(seq 1 40); do
+    if timeout 1 bash -c "</dev/tcp/${TIP}/22" 2>/dev/null; then
+      break
+    fi
+    sleep 1
+  done
+done
+
 # 8. Aktualizace inventory.ini s ForwardAgent=yes pro Ansible
 mkdir -p "$(dirname "$INVENTORY_OUT")"
 cat << INVENTORY > "$INVENTORY_OUT"
