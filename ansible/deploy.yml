@@ -129,10 +129,14 @@
 
     - name: "Spusteni dds_discovery_exporter.py na monitor-node (:9106)"
       ansible.builtin.shell: |
-        pkill -f '[d]ds_discovery_exporter.py' 2>/dev/null || true
+        if [ -f /tmp/discovery_exporter.pid ]; then
+          kill "$(cat /tmp/discovery_exporter.pid)" 2>/dev/null || true
+          rm -f /tmp/discovery_exporter.pid
+        fi
         export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
         export DDS_DOMAIN_ID="{{ dds_domain_id | default(0) | int }}"
         nohup python3 -u /usr/local/bin/dds_discovery_exporter.py --port 9106 --domain-id "{{ dds_domain_id | default(0) | int }}" >/tmp/discovery_exporter.log 2>&1 &
+        echo $! > /tmp/discovery_exporter.pid
       args:
         executable: /bin/bash
       when: "'monitoring_nodes' in group_names"
