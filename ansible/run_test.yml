@@ -55,7 +55,21 @@
       args:
         executable: /bin/bash
       changed_when: false
-    - name: "Pockani na inicializaci pasivniho DDS auditoru"
+    - name: "Spusteni Decosis_CID a Decosis_HUMS jako systemd-run jednotek na monitor-node"
+      ansible.builtin.shell: |
+        systemctl stop decosis-cid.service decosis-hums.service 2>/dev/null || true
+        systemctl reset-failed decosis-cid.service decosis-hums.service 2>/dev/null || true
+        if [ -f /opt/decosis/Decosis_CID/src/decosis_cid_node.py ]; then
+          systemd-run --unit=decosis-cid --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml --setenv=DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }} /usr/bin/python3 -u /opt/decosis/Decosis_CID/src/decosis_cid_node.py
+        fi
+        if [ -f /opt/decosis/Decosis_HUMS/src/decosis_hums_server.py ]; then
+          systemd-run --unit=decosis-hums --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml --setenv=DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }} /usr/bin/python3 -u /opt/decosis/Decosis_HUMS/src/decosis_hums_server.py
+        fi
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: "Pockani na inicializaci pasivniho DDS auditoru, CID a HUMS"
       ansible.builtin.pause:
         seconds: 3
 
@@ -103,6 +117,17 @@
                       out.flush()
               time.sleep(0.01)
           out.close()
+    - name: "Start Decosis_ROS2 jako systemd-run jednotky (ros2-node)"
+      ansible.builtin.shell: |
+        systemctl stop decosis-ros2.service 2>/dev/null || true
+        systemctl reset-failed decosis-ros2.service 2>/dev/null || true
+        if [ -f /opt/decosis/Decosis_ROS2/src/decosis_ros2_node.py ]; then
+          systemd-run --unit=decosis-ros2 --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml --setenv=DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }} /usr/bin/python3 -u /opt/decosis/Decosis_ROS2/src/decosis_ros2_node.py
+        fi
+      args:
+        executable: /bin/bash
+      changed_when: false
+
     - name: "Start subscriberu jako systemd sluzby na pozadi"
       ansible.builtin.shell: |
         set -e
@@ -181,6 +206,17 @@
               time.sleep(min(interval_s, rem))
           time.sleep(1.0)
           print(f"SENT_SAMPLES={seq} DURATION_S={planned_s}")
+    - name: "Start Decosis_gateway jako systemd-run jednotky (dds-node)"
+      ansible.builtin.shell: |
+        systemctl stop decosis-gateway.service 2>/dev/null || true
+        systemctl reset-failed decosis-gateway.service 2>/dev/null || true
+        if [ -f /opt/decosis/Decosis_gateway/src/decosis_gateway_node.py ]; then
+          systemd-run --unit=decosis-gateway --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml --setenv=DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }} /usr/bin/python3 -u /opt/decosis/Decosis_gateway/src/decosis_gateway_node.py
+        fi
+      args:
+        executable: /bin/bash
+      changed_when: false
+
     - name: "Spusteni odesilani dat po celou dobu testu"
       ansible.builtin.shell: |
         export CYCLONEDDS_URI=file:///etc/cyclonedds.xml

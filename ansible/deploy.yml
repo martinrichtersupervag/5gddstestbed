@@ -68,7 +68,7 @@
         export DEBIAN_FRONTEND=noninteractive
         if command -v apt-get >/dev/null 2>&1; then
           apt-get update -qq >/dev/null 2>&1 || true
-          apt-get install -y -qq --no-install-recommends python3 python3-pip iproute2 iputils-ping tcpdump procps curl prometheus-node-exporter >/dev/null 2>&1 || true
+          apt-get install -y -qq --no-install-recommends python3 python3-pip git iproute2 iputils-ping tcpdump procps curl prometheus-node-exporter >/dev/null 2>&1 || true
         fi
       changed_when: false
 
@@ -194,6 +194,33 @@
         executable: /bin/bash
       when: "'monitoring_nodes' in group_names"
       changed_when: false
+
+    - name: "Klonovani Decosis_gateway na dds-node (režim maintenance)"
+      ansible.builtin.git:
+        repo: "https://github.com/martinrichtersupervag/Decosis_Gateway.git"
+        dest: /opt/decosis/Decosis_gateway
+        version: "{{ decosis_gateway_ref | default('main') }}"
+        force: true
+      when: "'dds_nodes' in group_names"
+
+    - name: "Klonovani Decosis_ROS2 na ros2-node (režim maintenance)"
+      ansible.builtin.git:
+        repo: "https://github.com/martinrichtersupervag/Decosis_ROS.git"
+        dest: /opt/decosis/Decosis_ROS2
+        version: "{{ decosis_ros2_ref | default('main') }}"
+        force: true
+      when: "'ros2_nodes' in group_names"
+
+    - name: "Klonovani Decosis_CID a Decosis_HUMS na monitor-node (režim maintenance)"
+      ansible.builtin.git:
+        repo: "{{ item.repo }}"
+        dest: "{{ item.dest }}"
+        version: "{{ item.ref }}"
+        force: true
+      loop:
+        - { repo: "https://github.com/martinrichtersupervag/Decosis_CID.git", dest: "/opt/decosis/Decosis_CID", ref: "{{ decosis_cid_ref | default('main') }}" }
+        - { repo: "https://github.com/martinrichtersupervag/Decosis_HUMS.git", dest: "/opt/decosis/Decosis_HUMS", ref: "{{ decosis_hums_ref | default('main') }}" }
+      when: "'monitoring_nodes' in group_names"
 
 - name: "Uzamceni bridge do rezimu strict (DDS_ISOLATION_GUARD)"
   hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
