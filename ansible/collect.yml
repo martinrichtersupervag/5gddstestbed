@@ -38,7 +38,7 @@
   tasks:
     - name: "Ukonceni auditoru a fetch dds_qos_audit.jsonl"
       ansible.builtin.shell: |
-        pkill -f '[d]ds_qos_auditor.py' 2>/dev/null || true
+        systemctl stop dds-qos-auditor.service 2>/dev/null || pkill -f '[d]ds_qos_auditor.py' 2>/dev/null || true
         sleep 1
       changed_when: false
       failed_when: false

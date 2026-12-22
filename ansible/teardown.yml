@@ -30,6 +30,10 @@
           fi
         done
         if [ "{{ s_id }}" -gt 0 ]; then
+          systemctl stop dds-isolation-guard-s{{ s_id }}.service 2>/dev/null || true
+          rm -f /etc/systemd/system/dds-isolation-guard-s{{ s_id }}.service
+          systemctl daemon-reload 2>/dev/null || true
+          rm -f /etc/dds_isolation_mode_{{ s_bridge }}
           ip link del {{ s_bridge }} 2>/dev/null || true
         fi
         rm -f /tmp/sctest_5g_keys_{{ s_id }}.pub

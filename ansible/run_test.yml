@@ -29,12 +29,29 @@
   become: true
   gather_facts: false
   tasks:
-    - name: "Start dds_qos_auditor.py na pozadi"
+    - name: "Start dds_qos_auditor.py jako systemd sluzby na pozadi"
       ansible.builtin.shell: |
+        set -e
+        systemctl stop dds-qos-auditor.service 2>/dev/null || true
         rm -f /tmp/dds_qos_audit.jsonl /tmp/auditor.log
-        export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
-        export DDS_DOMAIN_ID="{{ dds_domain_id | default(0) | int }}"
-        nohup python3 -u /usr/local/bin/dds_qos_auditor.py --run-id "{{ run_id | default('manual') }}" --domain-id "{{ dds_domain_id | default(0) | int }}" --output /tmp/dds_qos_audit.jsonl --duration "{{ [duration_planned_s | default(30) | int + 25, 35] | max }}" >/tmp/auditor.log 2>&1 &
+        cat > /etc/systemd/system/dds-qos-auditor.service <<'EOF'
+        [Unit]
+        Description=Passive DDS QoS Compliance Auditor
+        After=network.target
+
+        [Service]
+        Type=simple
+        Environment="CYCLONEDDS_URI=file:///etc/cyclonedds.xml"
+        Environment="DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }}"
+        ExecStart=/usr/bin/python3 -u /usr/local/bin/dds_qos_auditor.py --run-id "{{ run_id | default('manual') }}" --domain-id {{ dds_domain_id | default(0) | int }} --output /tmp/dds_qos_audit.jsonl --duration {{ [duration_planned_s | default(30) | int + 25, 35] | max }}
+        StandardOutput=append:/tmp/auditor.log
+        StandardError=append:/tmp/auditor.log
+
+        [Install]
+        WantedBy=multi-user.target
+        EOF
+        systemctl daemon-reload
+        systemctl start dds-qos-auditor.service
       args:
         executable: /bin/bash
       changed_when: false
@@ -81,16 +98,31 @@
                       out.flush()
               time.sleep(0.01)
           out.close()
-    - name: "Start subscriberu na pozadi"
+    - name: "Start subscriberu jako systemd sluzby na pozadi"
       ansible.builtin.shell: |
+        set -e
+        systemctl stop sctest-dds-rx.service 2>/dev/null || true
         rm -f /tmp/telemetry_raw.jsonl /tmp/rx.log
-        export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
-        nohup python3 -u /tmp/sctest_dds_rx.py >/tmp/rx.log 2>&1 &
+        cat > /etc/systemd/system/sctest-dds-rx.service <<'EOF'
+        [Unit]
+        Description=SCTEST217 DDS Telemetry Subscriber
+        After=network.target
+
+        [Service]
+        Type=simple
+        Environment="CYCLONEDDS_URI=file:///etc/cyclonedds.xml"
+        ExecStart=/usr/bin/python3 -u /tmp/sctest_dds_rx.py
+        StandardOutput=append:/tmp/rx.log
+        StandardError=append:/tmp/rx.log
+
+        [Install]
+        WantedBy=multi-user.target
+        EOF
+        systemctl daemon-reload
+        systemctl start sctest-dds-rx.service
       args:
         executable: /bin/bash
       changed_when: false
-      async: 15
-      poll: 0
 
 - name: "Odeslani DDS telemetricke davky z dds-node po dobu duration_planned_s"
   hosts: dds_nodes

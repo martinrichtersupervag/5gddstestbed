@@ -8,6 +8,8 @@
   become: true
   gather_facts: true
   vars:
+    s_id: "{{ slot_id | default(0) | int }}"
+    s_ct_base: "{{ 200 + (s_id | int) * 10 }}"
     s_bridge: "{{ bridge_name | default('vmbr' ~ (20 + (slot_id | default(0) | int))) }}"
     s_prefix: "{{ subnet_prefix | default('192.168.' ~ (20 + (slot_id | default(0) | int))) }}"
     s_gw: "{{ gateway_ip | default(s_prefix ~ '.1') }}"
@@ -30,6 +32,23 @@
         if [ "{{ s_bridge }}" = "vmbr20" ]; then
           systemctl enable --now dds-isolation-firewall >/dev/null 2>&1 || true
           systemctl enable --now dds-isolation-guard >/dev/null 2>&1 || true
+        else
+          cat > /etc/systemd/system/dds-isolation-guard-s{{ s_id }}.service <<EOF
+        [Unit]
+        Description=DDS Isolation Guard Prometheus Exporter (slot {{ s_id }}, {{ s_bridge }})
+        After=network.target
+
+        [Service]
+        Type=simple
+        ExecStart=/usr/bin/python3 -u /usr/local/bin/dds_isolation_exporter.py --host {{ s_gw }} --port 9105 --ext-iface {{ ext_iface }} --bridge {{ s_bridge }} --subnet-prefix {{ s_prefix }}. --ct-nodes {{ s_ct_base | int + 1 }}:dds-node-s{{ s_id }},{{ s_ct_base | int + 2 }}:ros2-node-s{{ s_id }},{{ s_ct_base | int + 4 }}:monitor-node-s{{ s_id }}
+        Restart=always
+        RestartSec=2
+
+        [Install]
+        WantedBy=multi-user.target
+        EOF
+          systemctl daemon-reload
+          systemctl restart dds-isolation-guard-s{{ s_id }}.service
         fi
       changed_when: false
 
@@ -127,16 +146,46 @@
         - { src: "files/dds_discovery_exporter.py", dest: "/usr/local/bin/dds_discovery_exporter.py" }
       when: "'monitoring_nodes' in group_names"
 
-    - name: "Spusteni dds_discovery_exporter.py na monitor-node (:9106)"
+    - name: "Konfigurace topics_meta.json a systemd sluzby dds-discovery-exporter (:9106) na monitor-node"
       ansible.builtin.shell: |
-        if [ -f /tmp/discovery_exporter.pid ]; then
-          kill "$(cat /tmp/discovery_exporter.pid)" 2>/dev/null || true
-          rm -f /tmp/discovery_exporter.pid
-        fi
-        export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
-        export DDS_DOMAIN_ID="{{ dds_domain_id | default(0) | int }}"
-        nohup python3 -u /usr/local/bin/dds_discovery_exporter.py --port 9106 --domain-id "{{ dds_domain_id | default(0) | int }}" >/tmp/discovery_exporter.log 2>&1 &
-        echo $! > /tmp/discovery_exporter.pid
+        set -e
+        mkdir -p /opt/decosis
+        cat > /opt/decosis/topics_meta.json <<'EOF'
+        {
+          "hosts": {
+            "{{ dds_ip }}": "{{ hostvars[groups['dds_nodes'][0]].inventory_hostname }}",
+            "{{ ros2_ip }}": "{{ hostvars[groups['ros2_nodes'][0]].inventory_hostname }}",
+            "{{ gw_ip }}": "{{ hostvars[groups['gateway_nodes'][0]].inventory_hostname }}",
+            "{{ mon_ip }}": "{{ hostvars[groups['monitoring_nodes'][0]].inventory_hostname }}"
+          }
+        }
+        EOF
+        rm -f /tmp/discovery_exporter.log
+        cat > /etc/systemd/system/dds-discovery-exporter.service <<'EOF'
+        [Unit]
+        Description=DDS Discovery & QoS Prometheus Exporter (:9106)
+        After=network.target
+
+        [Service]
+        Type=simple
+        Environment="CYCLONEDDS_URI=file:///etc/cyclonedds.xml"
+        Environment="DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }}"
+        ExecStart=/usr/bin/python3 -u /usr/local/bin/dds_discovery_exporter.py --port 9106 --meta /opt/decosis/topics_meta.json --domain-id {{ dds_domain_id | default(0) | int }}
+        StandardOutput=append:/tmp/discovery_exporter.log
+        StandardError=append:/tmp/discovery_exporter.log
+        Restart=always
+        RestartSec=2
+
+        [Install]
+        WantedBy=multi-user.target
+        EOF
+        systemctl daemon-reload
+        systemctl enable dds-discovery-exporter.service >/dev/null 2>&1 || true
+        systemctl restart dds-discovery-exporter.service
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+          curl -sf http://127.0.0.1:9106/health >/dev/null 2>&1 && break
+          sleep 0.5
+        done
       args:
         executable: /bin/bash
       when: "'monitoring_nodes' in group_names"
