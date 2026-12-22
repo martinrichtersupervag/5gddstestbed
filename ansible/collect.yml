@@ -42,9 +42,13 @@
         sleep 1
       changed_when: false
       failed_when: false
-    - name: "Fetch dds_qos_audit.jsonl"
+    - name: "Fetch dds_qos_audit.jsonl a diagnostickych logu"
       ansible.builtin.fetch:
-        src: "/tmp/dds_qos_audit.jsonl"
-        dest: "{{ run_bundle_dir }}/dds_qos_audit.jsonl"
+        src: "/tmp/{{ item }}"
+        dest: "{{ run_bundle_dir }}/{{ item }}"
         flat: true
+      loop:
+        - "dds_qos_audit.jsonl"
+        - "auditor.log"
+        - "discovery_exporter.log"
       ignore_errors: true

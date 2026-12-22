@@ -49,7 +49,16 @@
         export DEBIAN_FRONTEND=noninteractive
         if command -v apt-get >/dev/null 2>&1; then
           apt-get update -qq >/dev/null 2>&1 || true
-          apt-get install -y -qq --no-install-recommends python3 python3-pip iproute2 iputils-ping tcpdump procps curl >/dev/null 2>&1 || true
+          apt-get install -y -qq --no-install-recommends python3 python3-pip iproute2 iputils-ping tcpdump procps curl prometheus-node-exporter >/dev/null 2>&1 || true
+        fi
+      changed_when: false
+
+    - name: "Spusteni prometheus-node-exporter na :9100"
+      ansible.builtin.raw: |
+        if command -v systemctl >/dev/null 2>&1; then
+          systemctl enable --now prometheus-node-exporter >/dev/null 2>&1 || true
+        elif command -v prometheus-node-exporter >/dev/null 2>&1; then
+          pgrep -x prometheus-node >/dev/null 2>&1 || nohup prometheus-node-exporter >/tmp/node_exporter.log 2>&1 &
         fi
       changed_when: false
 
@@ -108,12 +117,26 @@
       when: "'ros2_nodes' in group_names"
       changed_when: false
 
-    - name: "Nasazeni pasivniho dds_qos_auditor.py na monitor-node"
+    - name: "Nasazeni pasivniho dds_qos_auditor.py a dds_discovery_exporter.py na monitor-node"
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../scripts/dds_qos_auditor.py"
-        dest: /usr/local/bin/dds_qos_auditor.py
+        src: "{{ playbook_dir }}/../{{ item.src }}"
+        dest: "{{ item.dest }}"
         mode: "0755"
+      loop:
+        - { src: "scripts/dds_qos_auditor.py", dest: "/usr/local/bin/dds_qos_auditor.py" }
+        - { src: "files/dds_discovery_exporter.py", dest: "/usr/local/bin/dds_discovery_exporter.py" }
       when: "'monitoring_nodes' in group_names"
+
+    - name: "Spusteni dds_discovery_exporter.py na monitor-node (:9106)"
+      ansible.builtin.shell: |
+        pkill -f '[d]ds_discovery_exporter.py' 2>/dev/null || true
+        export CYCLONEDDS_URI=file:///etc/cyclonedds.xml
+        export DDS_DOMAIN_ID="{{ dds_domain_id | default(0) | int }}"
+        nohup python3 -u /usr/local/bin/dds_discovery_exporter.py --port 9106 --domain-id "{{ dds_domain_id | default(0) | int }}" >/tmp/discovery_exporter.log 2>&1 &
+      args:
+        executable: /bin/bash
+      when: "'monitoring_nodes' in group_names"
+      changed_when: false
 
 - name: "Uzamceni bridge do rezimu strict (DDS_ISOLATION_GUARD)"
   hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
