@@ -67,8 +67,8 @@
       ansible.builtin.raw: |
         export DEBIAN_FRONTEND=noninteractive
         if command -v apt-get >/dev/null 2>&1; then
-          apt-get update -qq >/dev/null 2>&1 || true
-          apt-get install -y -qq --no-install-recommends python3 python3-pip iproute2 iputils-ping tcpdump procps curl prometheus-node-exporter >/dev/null 2>&1 || true
+          apt-get -o DPkg::Lock::Timeout=120 update -qq >/dev/null 2>&1 || true
+          apt-get -o DPkg::Lock::Timeout=120 install -y -qq --no-install-recommends python3 python3-pip iproute2 iputils-ping tcpdump procps curl prometheus-node-exporter >/dev/null 2>&1
         fi
       changed_when: false
 
