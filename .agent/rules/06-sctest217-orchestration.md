@@ -21,3 +21,9 @@ description: Pravidla pro napojení testbed projektů na univerzální orchestr�
 5. **Opakovatelnost a compliance:**
    - Každý běh uchovává zmrazenou konfiguraci (`run_vars.json`, `inventory.ini`, `run_manifest.json`, git SHA) a lze jej kdykoli zopakovat s novým názvem přes **`🔁 Zkopírovat / Opakovat`** (`/runs?clone=<run_id>` nebo `POST /api/v1/runs/<id>/clone`, vazba `parent_run_id`).
    - Počítače/kontejnery mimo rozsah testbedu (např. `CT 113` a `CT 120` na `192.168.0.233`) se nikdy nemažou; `CT 120` obsahuje cross-vendor DDS/RTPS benchmarky a má duální rozhraní (`vmbr20` + `vmbr0`), proto se nesmí spouštět.
+
+6. **Dvourežimové FAIR RDM jádro & sdílený JupyterLab (`CT 311–315` na `hermes`):**
+   - `SCTEST217` podporuje jak **Režim A (externí/laboratorní měření bez testbedu, např. `icaros48`)** přes `/projects/new` a `/projects/<id>/upload` (`01-bronze` + `SHA256SUMS.txt` + `ro-crate-metadata.json`), tak **Režim B (automatizovaný testbed `5Gtestbed`)**.
+   - **Sdílený JupyterLab (`CT 315`, `192.168.0.244:8888`, `1.5 GiB` RAM):** oddělené složky `/workspace/<project_id>/` + bezhlavé spouštění přes `papermill` / `nbconvert` (`in: bronze/silver` → `out: silver/gold`).
+   - **Dvojí provenience notebooků:** čisté zdrojové `.ipynb` šablony patří do Git repozitáře ve **Forgejo (`CT 314`, `192.168.0.243:3000`)**; při zápisu výsledku přes `TestbedClient.save_silver()` / `save_gold()` se do Kadi4Mat automaticky přiloží vyhodnocený `.ipynb`, `.html` report a `git_commit_sha` s vazbou `is_derived_from`.
+   - **Výuková videa (`docs/tutorials/build_video.py`):** používají symbolické URL (`{{ core_url }}`, `{{ kadi_url }}`, `{{ jupyter_url }}`, `kadi_record_id`, `kadi_collection_id`), nikoli natvrdo psaná ID záznamů.
