@@ -146,15 +146,26 @@ sequenceDiagram
 ---
 
 ### VI. Experimental Evaluation: Multi-Hour Comparative QoS Campaigns (cca 1.5 strany)
-- **6.1 Metodika měření a matice 3hodinových (`10 800 s`) srovnávacích běhů:**
-  - Všechny běhy jsou spouštěny plně automatizovaně z lokálního Forgejo repozitáře přes FIFO frontu SCTEST217, s čistým sestavením LXC kontejnerů před každým testem a archivací do Kadi4Mat:
-    1. **Scénář A (Baseline URLLC + Reliable DDS):** `5QI 82 URLLC` + DDS `RELIABLE` / `TRANSIENT_LOCAL` (3 h) – ověření základní latence (~`7.5 ms` avg, ~`13 ms` P99) a nulové ztrátovosti (`0.0 %`).
-    2. **Scénář B (Degraded 5G + Reliable Retransmission):** `5QI 9 Best Effort` (`25 ms ± 10 ms`, `1 %` link loss) + DDS `RELIABLE` / `TRANSIENT_LOCAL` (3 h) – demonstrace záchrany ztracených paketů pomocí RTPS retransmise (`HEARTBEAT`/`ACKNACK`) za cenu nárůstu P99 latence (tail latency spikes).
-    3. **Scénář C (Degraded 5G + Best-Effort Streaming):** `5QI 9 Best Effort` + DDS `BEST_EFFORT` / `VOLATILE` (3 h) – eliminace retransmisních špiček a head-of-line blockingu za cenu přímého propadu ~`1 %` vzorků na aplikační vrstvě.
-    4. **Scénář D (URLLC + Best-Effort Low-Overhead):** `5QI 82 URLLC` + DDS `BEST_EFFORT` / `VOLATILE` (3 h) – porovnání režie protokolu RTPS bez potvrzování na čistém 5G kanálu.
-- **6.2 Vyhodnocení izolace sběrnice, velikosti PCAP a reprodukovatelnosti:**
-  - Potvrzení `dds_external_rtps_observed_total = 0` napříč desítkami hodin kumulativního provozu.
-  - Efektivita `headers_only` PCAP záznamu (~`100 MB` za 3 hodiny běhu) umožňující dlouhodobé kampaně i na skromném laboratorním hardwaru.
+- **6.1 Metodika měření a matice 4× 3hodinových (`10 800 s`) srovnávacích běhů (`decosis-full`):**
+  - Všechny 4 běhy proběhly plně automatizovaně z lokálního Forgejo repozitáře (`http://192.168.0.243:3000/mrichter/5gtestbed.git`) přes FIFO frontu SCTEST217 (celkem **12 hodin čistého měření**, **`43 096` aplikačních vzorků**), pokaždé s čistým vytvořením a následným smazáním LXC kontejnerů (`destroy_nodes`) a kompletní archivací do Kadi4Mat (`01-bronze` + `02-silver`):
+
+| Kampaň (`run_id`) | 5G profil (`tc netem`) | DDS QoS (`Reliability` / `Durability`) | Vzorky | Aplikační ztráta | Avg latence | P99 latence | DCPS QoS udál. | RTPS úniky | `chrony` offset | PCAP (`headers_only`) | Compliance verdikt |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **A** (`…a13ec3`) | `5QI 82 URLLC` (`2±0.5 ms`, `0 %` loss) | `RELIABLE` / `TRANSIENT_LOCAL` | `10 796` | **`0.0 %`** | **`7.660 ms`** | **`12.905 ms`** | `36` | **`0`** | `+0.122 ms` | `124.43 MB` | **`PASS`** |
+| **B** (`…77cc34`) | `5QI 9 Best Effort` (`25±10 ms`, `1 %` loss) | `RELIABLE` / `TRANSIENT_LOCAL` | `10 796` | **`0.0 %`** | **`32.554 ms`** | **`159.147 ms`** | `36` | **`0`** | `+0.239 ms` | `133.98 MB` | **`FAIL`** *(P99 > 50 ms)* |
+| **C** (`…e046f6`) | `5QI 9 Best Effort` (`25±10 ms`, `1 %` loss) | `BEST_EFFORT` / `VOLATILE` | `10 707` | **`0.834 %`** | **`31.066 ms`** | **`44.201 ms`** | `36` | **`0`** | `-0.147 ms` | `130.84 MB` | **`PASS`** |
+| **D** (`…655740`) | `5QI 82 URLLC` (`2±0.5 ms`, `0 %` loss) | `BEST_EFFORT` / `VOLATILE` | `10 797` | **`0.0 %`** | **`7.642 ms`** | **`12.932 ms`** | `36` | **`0`** | `+0.100 ms` | `121.24 MB` | **`PASS`** |
+
+- **6.2 Klíčové vědecké závěry z naměřených dat:**
+  1. **Trade-off ztrátovost vs. tail latency (Kampaň B vs. C na stejné `5QI 9` lince):**
+     - `RELIABLE` (Kampaň B) díky DDSI-RTPS retransmisím (`HEARTBEAT`/`ACKNACK`) **zcela zachránil ztracené pakety (`0.0 %` aplikační ztráta oproti `0.834 %` v Kampani C)**, ale způsobil nárůst P99 latence z **`44.201 ms` na `159.147 ms` (3,6×)** — čímž automatický Compliance Evaluator korektně vyhodnotil **`FAIL` na SLA limitu `50.0 ms`**.
+     - To je prakticky použitelné pro návrh NGVA vozidel: pro řídicí/poplašné zprávy (`DecosisAlarm`, `DecosisQoSCommand`) je vhodné `RELIABLE` + `5QI 82`, zatímco pro živé video/telemetrii nad degradovanou `5QI 9` linkou je výhodnější `BEST_EFFORT` (zabrání head-of-line špičkám).
+  2. **Režie RTPS na bezeztrátovém kanálu (Kampaň A vs. D na `5QI 82`):**
+     - Na čisté `5QI 82 URLLC` lince dosahují `RELIABLE` i `BEST_EFFORT` totožné latence (~`7.65 ms` avg, ~`12.9 ms` P99) a `0.0 %` ztráty, přičemž `BEST_EFFORT` má měřitelně menší kontrolní provoz (PCAP `121.24 MB` vs. `124.43 MB`, resp. `133.98 MB` při retransmisích v Kampani B).
+  3. **Ověření izolace, přesnosti času a úspornosti záznamu:**
+     - Napříč všemi **12 hodinami** provozu byl `dds_external_rtps_observed_total = 0`.
+     - Synchronizace hodin `chrony` NTP se držela v intervalu **`±0.24 ms`** ve všech 4 kampaních.
+     - Režim PCAP `headers_only` udržel velikost záznamu na **`121–134 MB` za 3 hodiny běhu** (snadná dlouhodobá archivace v Kadi4Mat i na skromném laboratorním hardwaru).
 
 ---
 
