@@ -33,6 +33,7 @@ from ngva_stanag_dds import (
     NgvaCidBus,
     Stanag4676TrackReport,
 )
+from ngva_registry_client import RegistryClient
 from plevid_receiver import GvspFrame, GvspReassembler, decode_klv
 
 ALERT_NO_VIDEO_SOURCE = "no connection with Decosis video source"
@@ -185,6 +186,15 @@ class DecosisCidCore:
 
 def run_cid(listen_host: str, listen_port: int, use_dds: bool = True) -> None:
     bus = NgvaCidBus(use_dds=use_dds)
+    reg_client = RegistryClient(
+        node_name="Decosis_CID",
+        serial_number="DECOSIS-CID-01",
+        descriptor="NGVA_CID_Detector_01",
+    )
+    print(
+        f"[Decosis_CID] identity uuid={reg_client.identity.uuid_hex[:8]} rid={reg_client.resource_id}",
+        flush=True,
+    )
     core = DecosisCidCore(bus=bus)
 
     running = True
@@ -238,8 +248,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Decosis_CID PLEVID receiver + NGVA + STANAG 4676 node")
     parser.add_argument("--listen-host", default=os.getenv("DECOSIS_CID_LISTEN_HOST", "0.0.0.0"))
     parser.add_argument("--listen-port", type=int, default=int(os.getenv("DECOSIS_CID_LISTEN_PORT", "5100")))
+    parser.add_argument("--reset-identity", action="store_true", help="Reset stored Resource ID/Descriptor and exit")
     parser.add_argument("--no-dds", action="store_true")
     args = parser.parse_args()
+    if args.reset_identity:
+        reg_client = RegistryClient(
+            node_name="Decosis_CID",
+            serial_number="DECOSIS-CID-01",
+            descriptor="NGVA_CID_Detector_01",
+        )
+        reg_client.store.reset()
+        print("[Decosis_CID] Stored Resource ID and Descriptor reset.", flush=True)
+        return
     run_cid(args.listen_host, args.listen_port, use_dds=not args.no_dds)
 
 
