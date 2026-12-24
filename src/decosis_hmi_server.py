@@ -388,8 +388,21 @@ def main() -> None:
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--domain", type=int, default=int(os.environ.get("NGVA_DOMAIN_ID", "0")))
+    parser.add_argument("--reset-identity", action="store_true", help="Reset stored Resource ID/Descriptor and exit")
     parser.add_argument("--no-dds", action="store_true")
     args = parser.parse_args()
+
+    from ngva_registry_client import RegistryClient
+    reg_client = RegistryClient(
+        node_name="Decosis_HMI",
+        serial_number="DECOSIS-HMI-01",
+        descriptor="NGVA_HMI_CrewTerminal_01",
+    )
+    if args.reset_identity:
+        reg_client.store.reset()
+        print("[Decosis_HMI] Stored Resource ID and Descriptor reset.", flush=True)
+        return
+    print(f"[Decosis_HMI] identity uuid={reg_client.identity.uuid_hex[:8]} rid={reg_client.resource_id}", flush=True)
 
     bus = NgvaHmiBus(domain_id=args.domain, use_dds=not args.no_dds)
     store = HmiStateStore(dds_enabled=bus.use_dds)
