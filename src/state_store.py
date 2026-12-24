@@ -10,11 +10,17 @@ from typing import Dict, List, Optional
 
 from ngva_hums_dds import DecosisAlarm, DecosisNodeStatus, Stanag4676TrackReport
 
-KNOWN_NODES = ("Decosis_ROS2", "Decosis_gateway", "Decosis_CID", "Decosis_HUMS", "Decosis_HMI")
+KNOWN_NODES = ("Decosis_Registry", "Decosis_ROS2", "Decosis_gateway", "Decosis_CID", "Decosis_HUMS", "Decosis_HMI")
 CONTROLLABLE_NODES = ("Decosis_ROS2", "Decosis_gateway", "Decosis_CID")
 ALARM_CLEARED = "L_Actual_Alarm_StateType_Cleared"
 
 DEFAULT_FUNCTION_HINTS: Dict[str, str] = {
+    "Decosis_Registry": (
+        "Decosis_Registry (běží na registry-node, CT 205, 192.168.20.15:9107)\n"
+        "decosis_registry_node.py, registry_store.py, ngva_vehicle_config_dds.py\n"
+        "Samostatný NGVA Registry Service (PCRS) démon dle AEP-4754 Vehicle_Configuration_PSM. "
+        "Přiděluje perzistentní 4místná Resource ID, detekuje konflikty ID a exportuje /metrics na portu 9107."
+    ),
     "Decosis_ROS2": (
         "Decosis_ROS2 (běží na ros2-node, CT 202, 192.168.20.12)\n"
         "decosis_ros2_node.py, generate_assets.py, klv.py\n"
