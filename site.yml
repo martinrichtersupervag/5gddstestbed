@@ -122,6 +122,7 @@
                       <Peers>
                           <Peer address="{{ hostvars[groups['ros2_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.12') }}"/>
                           <Peer address="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}"/>
+                          <Peer address="{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}"/>
                       </Peers>
                   </Discovery>
               </Domain>
@@ -231,6 +232,7 @@
                       <Peers>
                           <Peer address="{{ hostvars[groups['dds_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.11') }}"/>
                           <Peer address="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}"/>
+                          <Peer address="{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}"/>
                       </Peers>
                   </Discovery>
               </Domain>
@@ -700,6 +702,7 @@
                           <Peer address="{{ hostvars[groups['dds_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.11') }}"/>
                           <Peer address="{{ hostvars[groups['ros2_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.12') }}"/>
                           <Peer address="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}"/>
+                          <Peer address="{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}"/>
                       </Peers>
                   </Discovery>
               </Domain>
@@ -1038,7 +1041,7 @@
     slot_bridge: "{{ bridge_name | default('vmbr' ~ (20 + (slot_id | default(0) | int))) }}"
     slot_subnet_prefix: "{{ subnet_prefix | default('192.168.' ~ (20 + (slot_id | default(0) | int))) }}"
     slot_gw_ip: "{{ gateway_ip | default(slot_subnet_prefix ~ '.1') }}"
-    slot_ct_nodes: "{{ hostvars[groups['dds_nodes'][0]].ct_id | default(201) }}:dds-node,{{ hostvars[groups['ros2_nodes'][0]].ct_id | default(202) }}:ros2-node,{{ hostvars[groups['monitoring_nodes'][0]].ct_id | default(204) }}:monitor-node"
+    slot_ct_nodes: "{{ hostvars[groups['dds_nodes'][0]].ct_id | default(201) }}:dds-node,{{ hostvars[groups['ros2_nodes'][0]].ct_id | default(202) }}:ros2-node,{{ hostvars[groups['monitoring_nodes'][0]].ct_id | default(204) }}:monitor-node,{{ hostvars[groups['registry_nodes'][0]].ct_id | default(205) }}:registry-node"
   tasks:
     - name: Nasazeni firewall skriptu dds_isolation_firewall.sh
       copy:
@@ -1120,3 +1123,74 @@
       systemd:
         name: dds-isolation-guard
         state: restarted
+
+- name: 7. Konfigurace registry-node (Decosis_Registry PCRS demon, CT 205)
+  hosts: registry_nodes
+  become: true
+  tags: [registry, decosis]
+  tasks:
+    - name: Vytvoreni perzistentniho adresare /var/lib/decosis_registry (zachovano pri redeploy)
+      file:
+        path: /var/lib/decosis_registry
+        state: directory
+        mode: "0755"
+
+    - name: Konfigurace /etc/cyclonedds.xml na registry-node (AllowMulticast=false, pouze interni Peers)
+      copy:
+        dest: /etc/cyclonedds.xml
+        mode: "0644"
+        content: |
+          <?xml version="1.0" encoding="UTF-8" ?>
+          <CycloneDDS xmlns="https://cdds.io/config">
+              <Domain id="any">
+                  <General>
+                      <AllowMulticast>false</AllowMulticast>
+                  </General>
+                  <Discovery>
+                      <Peers>
+                          <Peer address="{{ hostvars[groups['dds_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.11') }}"/>
+                          <Peer address="{{ hostvars[groups['ros2_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.12') }}"/>
+                          <Peer address="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}"/>
+                          <Peer address="{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}"/>
+                      </Peers>
+                      <ParticipantIndex>auto</ParticipantIndex>
+                  </Discovery>
+              </Domain>
+          </CycloneDDS>
+
+    - name: Nasazeni systemd sluzby decosis-registry.service
+      copy:
+        dest: /etc/systemd/system/decosis-registry.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Decosis NGVA Registry Service (PCRS)
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          Type=simple
+          Environment="CYCLONEDDS_URI=file:///etc/cyclonedds.xml"
+          Environment="REGISTRY_DB_PATH=/var/lib/decosis_registry/registry.db"
+          Environment="REGISTRY_CONFIG_PATH=/opt/decosis/Decosis_Registry/config/vehicle_configuration.json"
+          Environment="REGISTRY_METRICS_PORT=9107"
+          Environment="NGVA_DOMAIN_ID=0"
+          ExecStart=/usr/bin/python3 -u /opt/decosis/Decosis_Registry/src/decosis_registry_node.py
+          Restart=always
+          RestartSec=2
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Aktivace a spusteni decosis-registry (pokud existuje nasazeny kod)
+      stat:
+        path: /opt/decosis/Decosis_Registry/src/decosis_registry_node.py
+      register: reg_script
+
+    - name: Start decosis-registry.service
+      systemd:
+        name: decosis-registry
+        enabled: true
+        state: started
+        daemon_reload: true
+      when: reg_script.stat.exists

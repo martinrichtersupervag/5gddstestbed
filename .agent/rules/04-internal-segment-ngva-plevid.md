@@ -13,6 +13,9 @@ description: Kontrakty interního segmentu za gateway (Decosis_gateway, PLEVID/G
    - `NGVA/Decosis/Alarm` (`P_Alarms_PSM.DecosisAlarm`) – stavy `Unacknowledged` / `Cleared`, kategorie `Warning` / `Caution`.
    - `NGVA/Decosis/QoSCommand` (`P_Video_PSM.DecosisQoSCommand`) – příkazy `THROTTLE`, `RESUME`, `BLOCK`, `UNBLOCK`.
    - `STANAG4676/Decosis/TrackReport` (`STANAG_4676.TrackReport`) – publikace detekovaných objektů + KLV souřadnic.
+   - `P_Vehicle_Configuration_PSM__C_*` (`P_Vehicle_Configuration_PSM::C_*`, generováno z oficiálního IDL přes `idlc -l py`) – NGVA Registry Service (PCRS): `C_Actual_Resource`, `C_Registry_Service`, `C_Registry_Service_requestResourceId`, `C_Registry_Service_resourceIdMapping`, `C_Actual_Resource_supplyResourceId`, `C_Actual_Resource_resetStaticResource`, `C_Actual_Configured_Vehicle_reportIdConflict`.
+     - `Decosis_Registry` běží jako samostatný démon na `registry-node` (CT `205`, `192.168.20.15`, `/metrics` na portu `9107`).
+     - 4místné rozsahy: `1000–1999` infrastruktura (Registry `1001`), `2000–2999` zpracování/brány, `3000–3999` externí zdroje přes proxy (`Decosis_ROS2` registruje `Decosis_gateway`), `9000–9999` surplus; `0` je trvale rezervováno jako null.
 
 ## Povinné provozní chování (nesmí se rozbít)
 - **Vzájemné hlídání a alerty:**

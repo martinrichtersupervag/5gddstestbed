@@ -12,6 +12,7 @@ description: Pravidla pro správu více repozitářů a budoucí distribuované 
   - `Decosis_CID/` → `Decosis_CID`
   - `Decosis_HUMS/` → `Decosis_HUMS`
   - `Decosis_HMI/` → `Decosis_HMI`
+  - `Decosis_Registry/` → samostatný NGVA Registry Service (PCRS) démon (CT `205`, `192.168.20.15:9107`)
   - `SCTEST217/` → samostatný repozitář základního datového jádra a univerzálního orchestrátoru (Kadi4Mat + `/config` + `/targets` + `/runs`)
   - Každý další budoucí uzel přidat stejným způsobem (vlastní repozitář + záznam v `5Gtestbed/.gitignore` + `README.md`, `FUNCTION.MD`, `IMPLEMENTATION_PLAN.md`, `tests/`).
 

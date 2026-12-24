@@ -66,3 +66,11 @@ scrape_configs:
       - targets: ["127.0.0.1:9106"]
         labels:
           role: "DDS Discovery Exporter"
+
+  - job_name: "decosis_registry"
+    honor_labels: true
+    scrape_interval: 2s
+    static_configs:
+      - targets: ["192.168.20.15:9107"]
+        labels:
+          role: "NGVA Registry Service (PCRS)"

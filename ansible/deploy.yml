@@ -62,6 +62,7 @@
     ros2_ip: "{{ hostvars[groups['ros2_nodes'][0]].node_ip | default(s_prefix ~ '.12') }}"
     gw_ip: "{{ hostvars[groups['gateway_nodes'][0]].node_ip | default(s_prefix ~ '.13') }}"
     mon_ip: "{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default(s_prefix ~ '.14') }}"
+    reg_ip: "{{ hostvars[groups['registry_nodes'][0]].node_ip | default(s_prefix ~ '.15') }}"
   tasks:
     - name: "Instalace Python3, pip, tcpdump a iproute2 na uzlu"
       ansible.builtin.raw: |
@@ -86,7 +87,7 @@
         python3 -c "import cyclonedds" >/dev/null 2>&1 || \
           pip3 install --quiet --break-system-packages cyclonedds || \
           pip3 install --quiet cyclonedds
-      when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names"
+      when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names or 'registry_nodes' in group_names"
       changed_when: false
 
     - name: "Konfigurace /etc/cyclonedds.xml (AllowMulticast=false, pouze interni Peers)"
@@ -108,11 +109,12 @@
                           <Peer address="{{ dds_ip }}"/>
                           <Peer address="{{ ros2_ip }}"/>
                           <Peer address="{{ mon_ip }}"/>
+                          <Peer address="{{ reg_ip }}"/>
                       </Peers>
                   </Discovery>
               </Domain>
           </CycloneDDS>
-      when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names"
+      when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names or 'registry_nodes' in group_names"
 
     - name: "Aktivace IP forwarding a QoS profilu na 5G Gateway ({{ network_5g_profile | default('5QI 82 URLLC') }})"
       ansible.builtin.raw: |
