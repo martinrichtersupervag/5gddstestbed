@@ -52,9 +52,11 @@
               cpu_load: float
               emergency_stop: bool
 
+          from cyclonedds.qos import Qos, Policy
+
           participant = DomainParticipant()
           topic = Topic(participant, "robot/telemetry", Telemetry)
-          reader = DataReader(participant, topic)
+          reader = DataReader(participant, topic, qos=Qos(Policy.History.KeepLast(32)))
 
           samples_received = []
           latencies = []
@@ -63,7 +65,9 @@
 
           print("Čekám na zprávy...", flush=True)
           while time.time() - start_time < timeout_s:
-              for sample in reader.take():
+              for sample in reader.take(N=64):
+                  if not isinstance(sample, Telemetry):
+                      continue
                   now_ns = time.time_ns()
                   latency_ms = (now_ns - sample.timestamp_ns) / 1_000_000.0
                   latencies.append(latency_ms)
