@@ -33,6 +33,7 @@ from ngva_dds import (
     DecosisNodeStatus,
     NgvaGatewayBus,
 )
+from ngva_registry_client import ProxyIdentityStore, RegistryClient, default_state_dir
 from plevid_gvsp import build_gvsp_frame_packets
 
 FRAME_MAGIC = b"DC5G"
@@ -268,9 +269,22 @@ def run_gateway(
     cid_host: str,
     cid_port: int,
     use_dds: bool = True,
+    source_key: str = "ros2-node",
 ) -> None:
     udp_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     bus = NgvaGatewayBus(use_dds=use_dds)
+    reg_client = RegistryClient(
+        node_name="Decosis_gateway",
+        serial_number="DECOSIS-GATEWAY-01",
+        descriptor="NGVA_PLEVID_Gateway_01",
+    )
+    proxy_store = ProxyIdentityStore(default_state_dir("Decosis_gateway") / "proxy_identities.json")
+    proxy_ident = proxy_store.get_or_create(source_key, serial_number="DECOSIS-ROS2-01")
+    print(
+        f"[Decosis_gateway] identity uuid={reg_client.identity.uuid_hex[:8]} rid={reg_client.resource_id} "
+        f"proxy({source_key}) uuid={proxy_ident.uuid_hex[:8]} rid={proxy_ident.resource_id}",
+        flush=True,
+    )
     core = DecosisGatewayCore(
         bus=bus,
         send_gvsp_fn=lambda pkt: udp_sock.sendto(pkt, (cid_host, cid_port)),
@@ -349,9 +363,33 @@ def main() -> None:
     parser.add_argument("--listen-port", type=int, default=int(os.getenv("DECOSIS_GW_LISTEN_PORT", "5000")))
     parser.add_argument("--cid-host", default=os.getenv("DECOSIS_CID_HOST", "192.168.20.14"))
     parser.add_argument("--cid-port", type=int, default=int(os.getenv("DECOSIS_CID_PORT", "5100")))
+    parser.add_argument("--source-key", default=os.getenv("DECOSIS_ROS2_SOURCE_KEY", "ros2-node"))
+    parser.add_argument("--reset-identity", action="store_true", help="Reset stored Resource ID/Descriptor and exit")
+    parser.add_argument("--reset-proxy", default="", help="Reset proxy identity for given source_key and exit")
     parser.add_argument("--no-dds", action="store_true")
     args = parser.parse_args()
-    run_gateway(args.listen_host, args.listen_port, args.cid_host, args.cid_port, use_dds=not args.no_dds)
+    if args.reset_identity:
+        reg_client = RegistryClient(
+            node_name="Decosis_gateway",
+            serial_number="DECOSIS-GATEWAY-01",
+            descriptor="NGVA_PLEVID_Gateway_01",
+        )
+        reg_client.store.reset()
+        print("[Decosis_gateway] Stored Resource ID and Descriptor reset.", flush=True)
+        return
+    if args.reset_proxy:
+        proxy_store = ProxyIdentityStore(default_state_dir("Decosis_gateway") / "proxy_identities.json")
+        ok = proxy_store.reset_key(args.reset_proxy)
+        print(f"[Decosis_gateway] reset-proxy({args.reset_proxy}) -> {ok}", flush=True)
+        return
+    run_gateway(
+        args.listen_host,
+        args.listen_port,
+        args.cid_host,
+        args.cid_port,
+        use_dds=not args.no_dds,
+        source_key=args.source_key,
+    )
 
 
 if __name__ == "__main__":
