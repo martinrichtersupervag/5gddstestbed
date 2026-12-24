@@ -15,6 +15,7 @@ CT_DDS=$((CT_BASE + 1))
 CT_ROS2=$((CT_BASE + 2))
 CT_GW=$((CT_BASE + 3))
 CT_MON=$((CT_BASE + 4))
+CT_REG=$((CT_BASE + 5))
 HOST_SUFFIX=""
 if [ "$SLOT_ID" -gt 0 ]; then
   HOST_SUFFIX="-s${SLOT_ID}"
@@ -25,6 +26,7 @@ DDS_MEM="${DDS_MEM:-1024}"
 ROS2_MEM="${ROS2_MEM:-3072}"
 GW_MEM="${GW_MEM:-1536}"
 MON_MEM="${MON_MEM:-2048}"
+REG_MEM="${REG_MEM:-512}"
 
 INVENTORY_OUT="${INVENTORY_OUT:-/root/5gddstestbed/inventory.ini}"
 
@@ -117,16 +119,26 @@ pct create "$CT_MON" "$TEMPLATE_DEBIAN" \
   --rootfs "${STORAGE}:20" \
   --memory "$MON_MEM" --swap 1024 --cores 1 --features nesting=1 --unprivileged 0
 
+echo "[+] Vytvarim CT ${CT_REG} (NGVA Registry Node / PCRS)..."
+pct create "$CT_REG" "$TEMPLATE_DEBIAN" \
+  --hostname "registry-node${HOST_SUFFIX}" \
+  --password "$ROOT_PASS" \
+  --net0 "name=eth0,bridge=${BRIDGE_NAME},ip=${SUBNET_PREFIX}.15/24,gw=${GW_IP}" \
+  --nameserver "1.1.1.1 8.8.8.8" \
+  --ssh-public-keys "$SSH_KEY_PUB" \
+  --rootfs "${STORAGE}:10" \
+  --memory "$REG_MEM" --swap 512 --cores 1 --features nesting=1 --unprivileged 0
+
 # 7. Spusteni kontejneru a predkonfigurace GitHub known_hosts
 echo "[+] Spoustim vsechny kontejnery..."
-for ID in "$CT_DDS" "$CT_ROS2" "$CT_GW" "$CT_MON"; do
+for ID in "$CT_DDS" "$CT_ROS2" "$CT_GW" "$CT_MON" "$CT_REG"; do
   pct start "$ID"
   pct exec "$ID" -- mkdir -p -m 0700 /root/.ssh
   pct exec "$ID" -- bash -c "ssh-keyscan -H github.com >> /root/.ssh/known_hosts 2>/dev/null" || true
 done
 
-echo "[+] Cekam na nabehnuti SSH (:22) na vsech 4 uzlech slotu..."
-for OCT in 11 12 13 14; do
+echo "[+] Cekam na nabehnuti SSH (:22) na vsech 5 uzlech slotu..."
+for OCT in 11 12 13 14 15; do
   TIP="${SUBNET_PREFIX}.${OCT}"
   for _ in $(seq 1 40); do
     if timeout 1 bash -c "</dev/tcp/${TIP}/22" 2>/dev/null; then
@@ -159,6 +171,9 @@ gateway-node${HOST_SUFFIX}  ansible_host=${SUBNET_PREFIX}.13 node_ip=${SUBNET_PR
 
 [monitoring_nodes]
 monitor-node${HOST_SUFFIX}  ansible_host=${SUBNET_PREFIX}.14 node_ip=${SUBNET_PREFIX}.14 ct_id=${CT_MON}
+
+[registry_nodes]
+registry-node${HOST_SUFFIX} ansible_host=${SUBNET_PREFIX}.15 node_ip=${SUBNET_PREFIX}.15 ct_id=${CT_REG}
 INVENTORY
 
-echo "[+] Hotovo! Kontejnery ${CT_DDS}-${CT_MON} (Slot ${SLOT_ID}, ${BRIDGE_NAME}) bezi a inventar je v ${INVENTORY_OUT}."
+echo "[+] Hotovo! Kontejnery ${CT_DDS}-${CT_REG} (Slot ${SLOT_ID}, ${BRIDGE_NAME}) bezi a inventar je v ${INVENTORY_OUT}."
