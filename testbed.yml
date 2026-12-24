@@ -1,8 +1,8 @@
 # Standardni kontrakt testbed projektu pro SCTEST217 Orchestrator
 schema_version: "1.0"
 project_id: "5gtestbed"
-title: "5G DDS Testbed – Compliance & QoS Archiv"
-description: "Izolovaný 4-uzlový testbed simulující DDS / ROS 2 / Decosis komunikaci přes privátní 5G síť (Open5GS + UERANSIM) s řízením QoS a izolací DDS_ISOLATION_GUARD."
+title: "5G DDS Testbed – Decosis Full Stack (4–5 DDS participants)"
+description: "Plný 4-uzlový Decosis/NGVA/STANAG 4676 testbed (Decosis_gateway, Decosis_ROS2, Decosis_CID, Decosis_HUMS) přes izolovanou 5G síť s DDS_ISOLATION_GUARD."
 
 entry_playbooks:
   provision: "ansible/provision.yml"
@@ -89,4 +89,4 @@ parameters:
   - key: "skip_heavy_build"
     label: "Přeskočit těžký Gazebo/ROS2 build (rychlý compliance běh)"
     type: "bool"
-    default: true
+    default: false
