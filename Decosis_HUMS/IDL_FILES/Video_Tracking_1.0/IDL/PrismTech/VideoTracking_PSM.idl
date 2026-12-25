@@ -1,0 +1,453 @@
+#include "LDM_Common.idl"
+
+// This module contains data structures for control and management of a video tracker system to detect objects and to track their pixel positions in a video data stream.
+// 
+// Responsibilities of this domain are:
+// 
+//     Detecting multiple objects in a video stream (Aided Target Recognition)
+//     Tracking multiple objects in a video stream (In-Frame Tracking)
+//     Line-of-Sight tracking of a single object in a video stream (LOS Tracking) and generating rate commands for a pan-tilt-mount
+//     Provide data structures for the tracked objects and the tracker configuration
+// 
+// $Rev: 4138 $
+module P_VideoTracking_PSM
+{
+   enum T_Video_Tracked_Object_StateType
+   {
+      L_Video_Tracked_Object_StateType_Lead_on,
+      L_Video_Tracked_Object_StateType_Lock_on,
+      L_Video_Tracked_Object_StateType_TrackedObject_Detected,
+      L_Video_Tracked_Object_StateType_TrackedObject_Focussed
+   };
+
+   enum T_Video_Tracker_StateType
+   {
+      L_Video_Tracker_StateType_Multi_Object_Tracking_NO_OBJECT_OF_INTEREST,
+      L_Video_Tracker_StateType_Multi_Object_Tracking_OBJECT_OF_INTERESTS_DETECTED,
+      L_Video_Tracker_StateType_Single_Object_Tracking_NO_OBJECT_OF_INTEREST,
+      L_Video_Tracker_StateType_Single_Object_Tracking_LOCK_ON_PENDING,
+      L_Video_Tracker_StateType_Single_Object_Tracking_LEAD_ON_PENDING,
+      L_Video_Tracker_StateType_Single_Object_Tracking_LOCKED_ON,
+      L_Video_Tracker_StateType_Single_Object_Tracking_LEADING_ON,
+      L_Video_Tracker_StateType_CALIBRATION
+   };
+
+   // Defines literals to classify an object
+   enum T_ObjectType
+   {
+      L_ObjectType_PERSON,
+      L_ObjectType_UNKOWN,
+      L_ObjectType_VEHICLE,
+      L_ObjectType_X_ETC
+   };
+
+   // Defines literals for the focus switch mode
+   enum T_FocusSwitchDemandType
+   {
+      L_FocusSwitchDemandType_DIRECTION_DOWN,
+      L_FocusSwitchDemandType_DIRECTION_LEFT,
+      L_FocusSwitchDemandType_DIRECTION_NEAREST,
+      L_FocusSwitchDemandType_DIRECTION_RIGHT,
+      L_FocusSwitchDemandType_DIRECTION_UP
+   };
+
+   // Defines a type for a 2d polygon
+   struct T_Polygon2DType
+   {
+      sequence <P_LDM_Common::T_Position2DType, 50> A_points;
+   };
+
+   // Type for the list of tracking parameters.
+   typedef sequence <P_LDM_Common::T_ShortString> T_TrackingParameterList;
+
+   // The features of objects tracked during multi object tracking and LOS tracking.
+   struct C_Video_Tracked_Object
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int64 A_trackID;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_velocityAz;
+      P_LDM_Common::T_AngularVelocityinRadiansPerSecType A_velocityEl;
+      P_LDM_Common::T_Boolean A_isCoasting;
+      P_LDM_Common::T_Double A_confidence;
+      T_ObjectType A_trackedObjectType;
+      P_LDM_Common::T_Size2DType A_objectSize;
+      P_LDM_Common::T_Position2DType A_objectPositionInImage;
+      T_Video_Tracked_Object_StateType A_VideoTrackedObjectState;
+   };
+   #pragma keylist C_Video_Tracked_Object A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Contains all tracked objects of one video frame
+   struct C_Track_Data_VideoFrame
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int64 A_frameID;
+      sequence <P_LDM_Common::T_IdentifierType> A_trackObjects_sourceID;
+      P_LDM_Common::T_IdentifierType A_videoTracker_sourceID;
+   };
+   #pragma keylist C_Track_Data_VideoFrame A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Desired characteristics of objects to track
+   struct C_Track_Object_Characteristics
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ObjectType A_trackedObjectType;
+      P_LDM_Common::T_Size2DType A_size;
+      P_LDM_Common::T_IdentifierType A_videoTracker_sourceID;
+   };
+   #pragma keylist C_Track_Object_Characteristics A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Deletes the sensor mask 
+   struct C_Sensor_Mask_deleteSensorMask
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Sensor_Mask_deleteSensorMask A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // (De)Activates the sensor mask. 
+   struct C_Sensor_Mask_setSensorMaskActive
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_active;
+   };
+   #pragma keylist C_Sensor_Mask_setSensorMaskActive A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set ID of associated sensor 
+   struct C_Sensor_Mask_setSensorID
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_id;
+   };
+   #pragma keylist C_Sensor_Mask_setSensorID A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Masks areas in the image, that should be excluded from the tracking process. 
+   struct C_Sensor_Mask
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Polygon2DType A_objectPolygonPoints;
+      P_LDM_Common::T_IdentifierType A_sensorID;
+      P_LDM_Common::T_Boolean A_sensorMaskActivated;
+      P_LDM_Common::T_IdentifierType A_videoTracker_sourceID;
+   };
+   #pragma keylist C_Sensor_Mask A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Let's the tracker focus on one object at the centre of the screen and track it without moving the mount.
+   // 
+   struct C_Video_Tracker_lockOnAtCentre
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_lockOnAtCentre A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Let's the tracker focus one object in the centre of the video picture and leads the mount so the target will be followed.
+   struct C_Video_Tracker_leadOnAtCentre
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_leadOnAtCentre A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // deactivetes the multiple object tracking mode
+   struct C_Video_Tracker_deactivateMultiObjectTracking
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_deactivateMultiObjectTracking A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Deletes the focus on a certain object.
+   struct C_Video_Tracker_deleteFocus
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_deleteFocus A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // changes the state of a certain object to focussed. This operation is part of the video tracker to avoid the overhead when switching focus.
+   struct C_Video_Tracker_setFocussedObject
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_newFocusObject;
+   };
+   #pragma keylist C_Video_Tracker_setFocussedObject A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // E.g. calibration of background / false alarms
+   // 
+   struct C_Video_Tracker_stopCalibration
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_stopCalibration A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // E.g. calibration of background / false alarms
+   struct C_Video_Tracker_startCalibration
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_startCalibration A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This command lets the tracker search for an object on the defined tracking offset relative to the middle of the video frame. If it finds an object the tracker will track the object as long as it is in the field of view of the video source. The tracker will not control the mount.  
+   // 
+   // 
+   // 
+   struct C_Video_Tracker_lockOnAtPos
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Position2DType A_position;
+   };
+   #pragma keylist C_Video_Tracker_lockOnAtPos A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This command lets the tracker use an already focussed object as the target. If it finds an object the tracker will track the object as long as it is in the field of view of the video source. The tracker will not control the mount. 
+   // 
+   // 
+   struct C_Video_Tracker_lockOnAtFocussedObject
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_lockOnAtFocussedObject A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This command lets the tracker search for an object on the defined tracking offset relative to the middle of the video frame. If it finds an object the tracker will control the mount associated to the video source to follow the object (leadOn).  
+   struct C_Video_Tracker_leadOnAtPos
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Position2DType A_position;
+   };
+   #pragma keylist C_Video_Tracker_leadOnAtPos A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This command lets the tracker use an already focussed object as the target. If an object is focussed the tracker will control the mount associated to the video source to follow the object (leadOn). 
+   struct C_Video_Tracker_leadOnAtFocussedObject
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_leadOnAtFocussedObject A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Deletes all tracks
+   struct C_Video_Tracker_deleteAllTracks
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_deleteAllTracks A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Activates the multi object tracking
+   struct C_Video_Tracker_activateMultiObjectTracking
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_activateMultiObjectTracking A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Command to set the tracking offsets, because the tracker can either be in lockOn or on leadOn only one command is needed.
+   struct C_Video_Tracker_setTrackingOffset
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_offsetAzimuth;
+      P_LDM_Common::T_AngleInRadiansType A_offsetElevation;
+   };
+   #pragma keylist C_Video_Tracker_setTrackingOffset A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set ID of associated mount
+   struct C_Video_Tracker_setMountID
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_id;
+   };
+   #pragma keylist C_Video_Tracker_setMountID A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Deletes all sensor masks
+   struct C_Video_Tracker_deleteAllSensorMasks
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_deleteAllSensorMasks A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sensor mask in image coordinates. Mask area is excluded from detection & tracking. The Sensor mask will be added to the sensor masks of the tracker and receives an Id from the tracker.
+   struct C_Video_Tracker_setSensorMask
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Polygon2DType A_polygon;
+      P_LDM_Common::T_IdentifierType A_sensorID;
+      P_LDM_Common::T_Boolean A_sensorMaskActivated;
+   };
+   #pragma keylist C_Video_Tracker_setSensorMask A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Set name of detection & tracking parameter set
+   struct C_Video_Tracker_setTrackingParameterSet
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_setName;
+   };
+   #pragma keylist C_Video_Tracker_setTrackingParameterSet A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // (De)Activates the automatic object classification.
+   struct C_Video_Tracker_setObjectClassificationActive
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_activated;
+   };
+   #pragma keylist C_Video_Tracker_setObjectClassificationActive A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // For Detection & Multi Object Tracking: Value from 0 to 1
+   struct C_Video_Tracker_setSensitivity
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_sensitivity;
+   };
+   #pragma keylist C_Video_Tracker_setSensitivity A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // For Detection & Multi Object Tracking: If set to true, first detected object is used for leadOn
+   struct C_Video_Tracker_setAutoLeadOnDetections
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_activated;
+   };
+   #pragma keylist C_Video_Tracker_setAutoLeadOnDetections A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // In MultiObjectTracking mode, one of the detected/tracked objects is marked as focussed object.
+   // The focussed object can be changed with this command.
+   struct C_Video_Tracker_switchFocus
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_FocusSwitchDemandType A_demand;
+   };
+   #pragma keylist C_Video_Tracker_switchFocus A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Deletes the current focussed track
+   struct C_Video_Tracker_deleteFocussedTrack
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Video_Tracker_deleteFocussedTrack A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Desired characteristics of the object to be tracked. 
+   struct C_Video_Tracker_setObjectCharacteristics
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_characteristics;
+   };
+   #pragma keylist C_Video_Tracker_setObjectCharacteristics A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The video tracker status itself. It generates the objects of interest out of a video frame during multi object mode and handles the tracking of one object when lead/locked on. 
+   struct C_Video_Tracker
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_autoLeadOnDetections;
+      P_LDM_Common::T_Boolean A_isCoasting;
+      P_LDM_Common::T_IdentifierType A_mountID;
+      P_LDM_Common::T_Boolean A_objectClassificationActivated;
+      P_LDM_Common::T_Double A_sensitivity;
+      P_LDM_Common::T_MediumString A_trackingParameterSet;
+      P_LDM_Common::T_AngleInRadiansType A_trackingOffsetAzimuth;
+      P_LDM_Common::T_AngleInRadiansType A_trackingOffsetElevation;
+      T_Video_Tracker_StateType A_VideoTrackerState;
+      sequence <P_LDM_Common::T_IdentifierType> A_trackObjectCharacteristics_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_sensorMask_sourceID;
+      P_LDM_Common::T_IdentifierType A_videoTrackerSpecification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableCharacteristics_sourceID;
+   };
+   #pragma keylist C_Video_Tracker A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Video tracker specification. 
+   struct C_Video_Tracker_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_maxTrackableObjects;
+      P_LDM_Common::T_Int32 A_maxSensorMasks;
+      T_TrackingParameterList A_availableTrackingParameter;
+      sequence <P_LDM_Common::T_IdentifierType> A_videoTracker_sourceID;
+   };
+   #pragma keylist C_Video_Tracker_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Desired characteristics of objects to track 
+   struct C_Track_Object_Characteristics_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ObjectType A_trackedObjectType;
+      P_LDM_Common::T_Size2DType A_minimumSize;
+      P_LDM_Common::T_Size2DType A_maximumSize;
+      P_LDM_Common::T_IdentifierType A_videoTracker_sourceID;
+   };
+   #pragma keylist C_Track_Object_Characteristics_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+};

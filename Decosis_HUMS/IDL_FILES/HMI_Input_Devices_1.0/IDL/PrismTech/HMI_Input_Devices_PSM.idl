@@ -1,0 +1,452 @@
+#include "LDM_Common.idl"
+
+// This PIM provides representations for all hardware input devices and their emitted events.
+// 
+// $Rev: 5170 $
+module P_HMI_Input_Devices_PSM
+{
+   // 
+   // 
+   enum T_Hand_Controller_Button_StateType
+   {
+      L_Hand_Controller_Button_StateType_Unselected,
+      L_Hand_Controller_Button_StateType_Selected
+   };
+
+   // 
+   // RDE_9906_
+   enum T_Physical_Key_StateType
+   {
+      L_Physical_Key_StateType_Unselected,
+      L_Physical_Key_StateType_Selected
+   };
+
+   // 
+   // 
+   enum T_Physical_Keyboard_StateType
+   {
+      L_Physical_Keyboard_StateType_Unlocked,
+      L_Physical_Keyboard_StateType_Locked
+   };
+
+   enum T_CalibrationState
+   {
+      L_CalibrationState_Calibration_not_Calibrated,
+      L_CalibrationState_Calibration_Calibrated,
+      L_CalibrationState_Calibration_Calibration_in_Progress
+   };
+
+   enum T_Force_Feedback_Actuator_StateType
+   {
+      L_Force_Feedback_Actuator_StateType_Inactive,
+      L_Force_Feedback_Actuator_StateType_Active
+   };
+
+   enum T_Serial_Keyboard_StateType
+   {
+      L_Serial_Keyboard_StateType_Unlocked,
+      L_Serial_Keyboard_StateType_Locked
+   };
+
+   enum T_Hard_Button_StateType
+   {
+      L_Hard_Button_StateType_Unselected_Enabled,
+      L_Hard_Button_StateType_Unselected_Disabled,
+      L_Hard_Button_StateType_Selected
+   };
+
+   // Defines different types of axes that are available.
+   enum T_AxisType
+   {
+      L_AxisType_POSITION,
+      L_AxisType_FORCE,
+      L_AxisType_VELOCITY
+   };
+
+   // Defines the available force feedback options.
+   enum T_ForceFeedBackType
+   {
+      L_ForceFeedBackType_VIBRATION,
+      L_ForceFeedBackType_COUNTERFORCE
+   };
+
+   // Defines the kind of axis.RDE_9904_
+   enum T_AxisCoordType
+   {
+      L_AxisCoordType_LINEAR,
+      L_AxisCoordType_RADIAL
+   };
+
+   // Describes which dimension the axis represents. RDE_9904_
+   enum T_AxisDimensionType
+   {
+      L_AxisDimensionType_UNDEFINED,
+      L_AxisDimensionType_X,
+      L_AxisDimensionType_Y,
+      L_AxisDimensionType_Z,
+      L_AxisDimensionType_YAW,
+      L_AxisDimensionType_PITCH,
+      L_AxisDimensionType_ROLL,
+      L_AxisDimensionType_OTHER
+   };
+
+   // Defines the available types of devices for further specification. RDE_9903_ RDE_18529_
+   enum T_AxisControlledDeviceType
+   {
+      L_AxisControlledDeviceType_JOYSTICK,
+      L_AxisControlledDeviceType_ROLLERBALL,
+      L_AxisControlledDeviceType_POTENTIOMETER,
+      L_AxisControlledDeviceType_THUMBCONTROLLER,
+      L_AxisControlledDeviceType_OTHER
+   };
+
+   // Defines the button type. 
+   // RDE_9900_
+   // Rationale: Since the data model describes a domain, it should differ between button and switch. A latch button is something in between.
+   enum T_ButtonType
+   {
+      L_ButtonType_BUTTON,
+      L_ButtonType_LATCH_BUTTON
+   };
+
+   // Defines the types available for hard buttons. 
+   // 
+   // Rationale: The hard button is differed from the hand controller button, because of the two field of usage. 
+   enum T_HardButtonType
+   {
+      L_HardButtonType_COMMON_FUNCTION_BUTTON,
+      L_HardButtonType_RECONFIGURABLE_BUTTON,
+      L_HardButtonType_TOP_LEVEL_MENU_BUTTON
+   };
+
+   // Defines one button or a latch of a hand controller. RDE_18429_ RDE_18432_
+   // 
+   struct C_Hand_Controller_Button
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Hand_Controller_Button_StateType A_actualHandControllerState;
+      P_LDM_Common::T_IdentifierType A_itsSpecification_sourceID;
+      P_LDM_Common::T_IdentifierType A_Hardware_Input_Device_sourceID;
+   };
+   #pragma keylist C_Hand_Controller_Button A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Represents a physical key (e.g. of a keyboard). 
+   // 
+   struct C_Physical_Key
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_keyName;
+      T_Physical_Key_StateType A_actualPhysicalKeyState;
+      P_LDM_Common::T_IdentifierType A_associatedKeyboard_sourceID;
+   };
+   #pragma keylist C_Physical_Key A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // A hand controller is a dedicated controlling device (e.g. Joystick). It consists of several keys and controls a cursor.
+   // 
+   struct C_Compound_Device
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableInputDevices_sourceID;
+   };
+   #pragma keylist C_Compound_Device A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Physical_Keyboard_Unlock
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Physical_Keyboard_Unlock A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   struct C_Physical_Keyboard_Lock
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Physical_Keyboard_Lock A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Setter for the backlight of the keyboard.
+   // 
+   struct C_Physical_Keyboard_setBacklightLevel
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_level;
+   };
+   #pragma keylist C_Physical_Keyboard_setBacklightLevel A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Defines a physical keyboard. It consists of several physical keys. RDE_18430_
+   // 
+   struct C_Physical_Keyboard
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_PercentageType A_backlightLevel;
+      T_Physical_Keyboard_StateType A_actualPhysicalKeyboardState;
+      sequence <P_LDM_Common::T_IdentifierType> A_itsActualPhysicalKeys_sourceID;
+      P_LDM_Common::T_IdentifierType A_Hardware_Input_Device_sourceID;
+   };
+   #pragma keylist C_Physical_Keyboard A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // 
+   // Defines the counterpart class for a display screen.
+   // 
+   // 
+   struct C_Display_Screen
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Display_Screen A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The axis defines rotational part of the device.
+   struct C_Axis
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_value;
+      P_LDM_Common::T_IdentifierType A_axisSpecification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableForceFeedbackActuator_sourceID;
+      P_LDM_Common::T_IdentifierType A_assignedToDevice_sourceID;
+   };
+   #pragma keylist C_Axis A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The Hardware input device is the generic representation of all hardware input devicesRDE_9905_ RDE_18432_RDE_18433_
+   struct C_Hardware_Input_Device
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_description;
+      P_LDM_Common::T_ShortString A_inputDeviceName;
+      P_LDM_Common::T_IdentifierType A_associatedCompoundDevice_sourceID;
+      P_LDM_Common::T_IdentifierType A_itsActual_Display_Screen_sourceID;
+   };
+   #pragma keylist C_Hardware_Input_Device A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the calibration status for the device
+   struct C_Axis_Controlled_Device_setCalibrationStatus
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_CalibrationState A_CalibrationStatus;
+   };
+   #pragma keylist C_Axis_Controlled_Device_setCalibrationStatus A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The axis controlled device is a further abstraction of the input device and introduces the calibration modes as well as input devices that provide axis for control. RDE_18427_
+   // 
+   // 
+   struct C_Axis_Controlled_Device
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_AxisControlledDeviceType A_deviceType;
+      T_CalibrationState A_CalibrationStatus;
+      sequence <P_LDM_Common::T_IdentifierType> A_availableForceFeedbackActuator_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_axis_sourceID;
+      P_LDM_Common::T_IdentifierType A_Hardware_Input_Device_sourceID;
+   };
+   #pragma keylist C_Axis_Controlled_Device A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The axis specification defines all static values of an axis.
+   struct C_Axis_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_maximumValue;
+      P_LDM_Common::T_Double A_minimumValue;
+      P_LDM_Common::T_ShortString A_axisName;
+      P_LDM_Common::T_Double A_resolution;
+      T_AxisType A_type;
+      T_AxisCoordType A_coordType;
+      T_AxisDimensionType A_assignedDimension;
+      sequence <P_LDM_Common::T_IdentifierType> A_axis_sourceID;
+   };
+   #pragma keylist C_Axis_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The switch abstract the input device further into switch like components. A switch stays in a set position. RDE_18432_
+   // 
+   struct C_Switch
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_Hardware_Input_Device_sourceID;
+   };
+   #pragma keylist C_Switch A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Defines a multi position switch. 
+   // 
+   struct C_Multi_Position_Switch
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      sequence <P_LDM_Common::T_IdentifierType> A_possiblePositions_sourceID;
+      P_LDM_Common::T_IdentifierType A_currentPosition_sourceID;
+      P_LDM_Common::T_IdentifierType A_defaultPosition_sourceID;
+      P_LDM_Common::T_IdentifierType A_Switch_sourceID;
+   };
+   #pragma keylist C_Multi_Position_Switch A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Special position for a multi-position switch.RDE_9905_
+   // 
+   struct C_Switch_Position_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_positionName;
+      P_LDM_Common::T_IdentifierType A_switchWithPositions_sourceID;
+      P_LDM_Common::T_IdentifierType A_positionedSwitch_sourceID;
+      P_LDM_Common::T_IdentifierType A_switchWithDefaultPosition_sourceID;
+   };
+   #pragma keylist C_Switch_Position_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The encoder is a basically a multi position switch, but its current position is encoded into a single value.
+   // 
+   struct C_Encoder
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_encodedValue;
+      sequence <P_LDM_Common::T_IdentifierType> A_possiblePositions_sourceID;
+      P_LDM_Common::T_IdentifierType A_Switch_sourceID;
+   };
+   #pragma keylist C_Encoder A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // One of the encoders possible positions.
+   // 
+   struct C_Encoder_Position_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_positionName;
+      P_LDM_Common::T_Int32 A_lowerValue;
+      P_LDM_Common::T_Int32 A_upperValue;
+      P_LDM_Common::T_IdentifierType A_associatedEncoder_sourceID;
+   };
+   #pragma keylist C_Encoder_Position_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The specification for a force feedback actuator
+   struct C_Force_Feedback_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ForceFeedBackType A_type;
+      P_LDM_Common::T_Int32 A_minimumForceValue;
+      P_LDM_Common::T_Int32 A_maximumForceValue;
+      sequence <P_LDM_Common::T_IdentifierType> A_actuator_sourceID;
+   };
+   #pragma keylist C_Force_Feedback_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Stops the currently executed action.
+   struct C_Force_Feedback_Actuator_StopForceFeedback
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Force_Feedback_Actuator_StopForceFeedback A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Starts the actuator with the given parameters.
+   // 
+   // 
+   struct C_Force_Feedback_Actuator_StartForceFeedback
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_forceValue;
+      P_LDM_Common::T_Int32 A_duration;
+   };
+   #pragma keylist C_Force_Feedback_Actuator_StartForceFeedback A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The actual force feedback actuator. A new command will overwrite the old settings and starts the action with new force and duration.
+   struct C_Force_Feedback_Actuator
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int32 A_currentForceValue;
+      T_Force_Feedback_Actuator_StateType A_ForceFeedbackMode;
+      P_LDM_Common::T_IdentifierType A_forceFeedbackSpecification_sourceID;
+      P_LDM_Common::T_IdentifierType A_associatedAxisControlledDevice_sourceID;
+      P_LDM_Common::T_IdentifierType A_associatedAxis_sourceID;
+   };
+   #pragma keylist C_Force_Feedback_Actuator A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // The serial keyboard is a specific keyboard, connected via a serial connection. RDE_18437_
+   // 
+   struct C_Serial_Keyboard
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int64 A_serialPortId;
+      P_LDM_Common::T_Int64 A_baudRate;
+      P_LDM_Common::T_Int64 A_breakKeyCode;
+      P_LDM_Common::T_DurationType A_stuckKeyTimeout;
+      T_Serial_Keyboard_StateType A_actualSerialKeyboardState;
+      P_LDM_Common::T_IdentifierType A_Physical_Keyboard_sourceID;
+   };
+   #pragma keylist C_Serial_Keyboard A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Enables the button. An enabled button can be used by the user.
+   struct C_Hard_Button_enable
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Hard_Button_enable A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Disables the button. This inhibits the activation by the user.
+   struct C_Hard_Button_disable
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Hard_Button_disable A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Represents the fixed bezel buttons around the display screen. RDE_9900_RDE_9906_RDE_9902_RDE_9901_RDE_18432_
+   // 
+   struct C_Hard_Button
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Hard_Button_StateType A_actualHardButtonState;
+      P_LDM_Common::T_IdentifierType A_itsSpecification_sourceID;
+      P_LDM_Common::T_IdentifierType A_Hardware_Input_Device_sourceID;
+   };
+   #pragma keylist C_Hard_Button A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Specification for the hand controller button.
+   struct C_Hand_Controller_Button_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_ButtonType A_buttonType;
+      sequence <P_LDM_Common::T_IdentifierType> A_assignedToButtons_sourceID;
+   };
+   #pragma keylist C_Hand_Controller_Button_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Specification for the hard button.
+   struct C_Hard_Button_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_HardButtonType A_buttonType;
+      sequence <P_LDM_Common::T_IdentifierType> A_assignedButtons_sourceID;
+   };
+   #pragma keylist C_Hard_Button_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+};
