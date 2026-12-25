@@ -122,7 +122,7 @@
                       <Peers>
                           <Peer address="{{ hostvars[groups['ros2_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.12') }}"/>
                           <Peer address="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}"/>
-                          <Peer address="{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}"/>
+                          <Peer address="{% if 'registry_nodes' in groups and groups['registry_nodes'] | length > 0 %}{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}{% else %}{{ (subnet_prefix | default('192.168.20')) ~ '.15' }}{% endif %}"/>
                       </Peers>
                   </Discovery>
               </Domain>
@@ -232,7 +232,7 @@
                       <Peers>
                           <Peer address="{{ hostvars[groups['dds_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.11') }}"/>
                           <Peer address="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}"/>
-                          <Peer address="{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}"/>
+                          <Peer address="{% if 'registry_nodes' in groups and groups['registry_nodes'] | length > 0 %}{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}{% else %}{{ (subnet_prefix | default('192.168.20')) ~ '.15' }}{% endif %}"/>
                       </Peers>
                   </Discovery>
               </Domain>
@@ -702,7 +702,7 @@
                           <Peer address="{{ hostvars[groups['dds_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.11') }}"/>
                           <Peer address="{{ hostvars[groups['ros2_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.12') }}"/>
                           <Peer address="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}"/>
-                          <Peer address="{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}"/>
+                          <Peer address="{% if 'registry_nodes' in groups and groups['registry_nodes'] | length > 0 %}{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}{% else %}{{ (subnet_prefix | default('192.168.20')) ~ '.15' }}{% endif %}"/>
                       </Peers>
                   </Discovery>
               </Domain>
@@ -1041,7 +1041,7 @@
     slot_bridge: "{{ bridge_name | default('vmbr' ~ (20 + (slot_id | default(0) | int))) }}"
     slot_subnet_prefix: "{{ subnet_prefix | default('192.168.' ~ (20 + (slot_id | default(0) | int))) }}"
     slot_gw_ip: "{{ gateway_ip | default(slot_subnet_prefix ~ '.1') }}"
-    slot_ct_nodes: "{{ hostvars[groups['dds_nodes'][0]].ct_id | default(201) }}:dds-node,{{ hostvars[groups['ros2_nodes'][0]].ct_id | default(202) }}:ros2-node,{{ hostvars[groups['monitoring_nodes'][0]].ct_id | default(204) }}:monitor-node,{{ hostvars[groups['registry_nodes'][0]].ct_id | default(205) }}:registry-node"
+    slot_ct_nodes: "{{ hostvars[groups['dds_nodes'][0]].ct_id | default(201) }}:dds-node,{{ hostvars[groups['ros2_nodes'][0]].ct_id | default(202) }}:ros2-node,{{ hostvars[groups['monitoring_nodes'][0]].ct_id | default(204) }}:monitor-node{% if groups.get('registry_nodes', []) | length > 0 %},{{ hostvars[groups['registry_nodes'][0]].ct_id | default(205) }}:registry-node{% endif %}"
   tasks:
     - name: Nasazeni firewall skriptu dds_isolation_firewall.sh
       copy:
@@ -1151,7 +1151,7 @@
                           <Peer address="{{ hostvars[groups['dds_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.11') }}"/>
                           <Peer address="{{ hostvars[groups['ros2_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.12') }}"/>
                           <Peer address="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.14') }}"/>
-                          <Peer address="{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}"/>
+                          <Peer address="{% if 'registry_nodes' in groups and groups['registry_nodes'] | length > 0 %}{{ hostvars[groups['registry_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.20')) ~ '.15') }}{% else %}{{ (subnet_prefix | default('192.168.20')) ~ '.15' }}{% endif %}"/>
                       </Peers>
                       <ParticipantIndex>auto</ParticipantIndex>
                   </Discovery>

@@ -62,7 +62,7 @@
     ros2_ip: "{{ hostvars[groups['ros2_nodes'][0]].node_ip | default(s_prefix ~ '.12') }}"
     gw_ip: "{{ hostvars[groups['gateway_nodes'][0]].node_ip | default(s_prefix ~ '.13') }}"
     mon_ip: "{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default(s_prefix ~ '.14') }}"
-    reg_ip: "{{ hostvars[groups['registry_nodes'][0]].node_ip | default(s_prefix ~ '.15') }}"
+    reg_ip: "{% if 'registry_nodes' in groups and groups['registry_nodes'] | length > 0 %}{{ hostvars[groups['registry_nodes'][0]].node_ip | default(s_prefix ~ '.15') }}{% else %}{{ s_prefix ~ '.15' }}{% endif %}"
   tasks:
     - name: "Instalace Python3, pip, tcpdump a iproute2 na uzlu"
       ansible.builtin.raw: |
