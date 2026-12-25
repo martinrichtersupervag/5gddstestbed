@@ -10,18 +10,12 @@
 *.log.*
 *.sig
 
-pkg/
-src/
+/pkg/
+/src/
 __pycache__/
 *.pyc
+.pytest_cache/
+.venv/
 
-# Podrizene repozitare s vlastnim lifecyclem
-Decosis_ROS2/
-Decosis_ROS/
-Decosis_gateway/
-Decosis_Gateway/
-Decosis_CID/
-Decosis_HUMS/
-Decosis_HMI/
+# Oddelena platforma Vrstvy 2 (vlastni repozitar)
 SCTEST217/
-Decosis_Registry/
