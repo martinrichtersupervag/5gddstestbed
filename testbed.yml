@@ -1,8 +1,8 @@
-# Standardni kontrakt testbed projektu pro SCTEST217 Orchestrator
+# Standardni kontrakt testbed projektu pro SCTEST217 Orchestrator (Vrstva 3 - Monorepo)
 schema_version: "1.0"
 project_id: "5gtestbed"
-title: "5G DDS Testbed – Decosis Full Stack (4–5 DDS participants)"
-description: "Plný 4-uzlový Decosis/NGVA/STANAG 4676 testbed (Decosis_gateway, Decosis_ROS2, Decosis_CID, Decosis_HUMS) přes izolovanou 5G síť s DDS_ISOLATION_GUARD."
+title: "5G DDS Testbed – Decosis Monorepo (NGVA / STANAG 4676)"
+description: "Jednotné monorepo testovací stolice a všech 6 Decosis modulů (Decosis_gateway, Decosis_ROS2, Decosis_CID, Decosis_HUMS, Decosis_HMI, Decosis_Registry) s výměnným síťovým profilem (5G / WiFi / MANET / Ethernet) a DDS_ISOLATION_GUARD."
 
 entry_playbooks:
   provision: "ansible/provision.yml"
@@ -69,9 +69,9 @@ parameters:
     default: "CycloneDDS"
 
   - key: "network_5g_profile"
-    label: "5G QoS profil"
+    label: "Síťový / bezdrátový profil"
     type: "select"
-    options: ["5QI 82 URLLC", "5QI 9 Best Effort"]
+    options: ["5QI 82 URLLC", "5QI 9 Best Effort", "WiFi", "MANET", "Ethernet Baseline"]
     default: "5QI 82 URLLC"
 
   - key: "qos_reliability"

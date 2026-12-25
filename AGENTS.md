@@ -13,8 +13,10 @@ Tento soubor definuje nepřekročitelné invarianty projektu `5Gtestbed` a navá
    - V modulech definujících `IdlStruct` **nikdy nepoužívej** `from __future__ import annotations` (způsobuje `TypeError` při rozlišení typů v `cyclonedds`).
    - Každý `DataReader` musí mít `Qos(Policy.History.KeepLast(32))`, číst přes `take(N=64)` a filtrovat `InvalidSample` (přes `isinstance(s, ExpectedClass)` nebo `hasattr(...)`).
 
-3. **Oddělený lifecycle podřízených repozitářů:**
-   - Složky `Decosis_ROS2/`, `Decosis_gateway/`, `Decosis_CID/` a `Decosis_HUMS/` jsou samostatné git repozitáře (ignorované v `5Gtestbed/.gitignore`). Commity a pushe dělej vždy ve správném repozitáři.
+3. **Jednotné monorepo `5gddstestbed` + `Decosis_*` a kontrakt `testbed.yml`:**
+   - Složky `Decosis_ROS2/`, `Decosis_gateway/`, `Decosis_CID/`, `Decosis_HUMS/`, `Decosis_HMI/` a `Decosis_Registry/` jsou **přímou součástí monorepa `5Gtestbed`** (`5gddstestbed.git`), takže jeden commit SHA jednoznačně určuje verzi testovací stolice i všech testovaných uzlů.
+   - Deklarativním kontraktem vůči orchestrátoru Vrstvy 2 (`SCTEST217`) je soubor `testbed.yml` + 5 Ansible playbooků (`ansible/{provision,deploy,run_test,collect,teardown}.yml`).
+   - Pouze složka `SCTEST217/` (platforma Vrstvy 2) zůstává samostatným git repozitářem ignorovaným v `5Gtestbed/.gitignore`.
 
 4. **Prometheus & Grafana pravidla:**
    - Nikdy nepoužívej proměnlivé hodnoty (např. `state="ONLINE"`) jako Prometheus label na gauge metrice.

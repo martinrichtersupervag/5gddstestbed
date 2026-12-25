@@ -116,15 +116,28 @@
           </CycloneDDS>
       when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names or 'registry_nodes' in group_names"
 
-    - name: "Aktivace IP forwarding a QoS profilu na 5G Gateway ({{ network_5g_profile | default('5QI 82 URLLC') }})"
+    - name: "Aktivace IP forwarding a síťového / bezdrátového profilu na Gateway ({{ network_5g_profile | default('5QI 82 URLLC') }})"
       ansible.builtin.raw: |
         sysctl -w net.ipv4.ip_forward=1 net.ipv4.conf.all.send_redirects=0 net.ipv4.conf.default.send_redirects=0 net.ipv4.conf.eth0.send_redirects=0 >/dev/null
         tc qdisc del dev eth0 root 2>/dev/null || true
-        if echo "{{ network_5g_profile | default('5QI 82 URLLC') }}" | grep -q "82"; then
-          tc qdisc add dev eth0 root netem delay 2ms 0.5ms rate 50mbit
-        else
-          tc qdisc add dev eth0 root netem delay 25ms 10ms loss 1% rate 10mbit
-        fi
+        PROF="{{ network_5g_profile | default('5QI 82 URLLC') }}"
+        case "$PROF" in
+          *Ethernet*)
+            # Referenční baseline bez přidaného zpoždění a ztrát
+            ;;
+          *82*)
+            tc qdisc add dev eth0 root netem delay 2ms 0.5ms rate 50mbit
+            ;;
+          *WiFi*)
+            tc qdisc add dev eth0 root netem delay 8ms 4ms loss 0.3% rate 35mbit
+            ;;
+          *MANET*)
+            tc qdisc add dev eth0 root netem delay 35ms 15ms loss 2% rate 4mbit
+            ;;
+          *)
+            tc qdisc add dev eth0 root netem delay 25ms 10ms loss 1% rate 10mbit
+            ;;
+        esac
       when: "'gateway_nodes' in group_names"
       changed_when: false
 
@@ -197,32 +210,30 @@
       when: "'monitoring_nodes' in group_names"
       changed_when: false
 
-    - name: "Klonovani Decosis_gateway na dds-node (režim maintenance)"
+    - name: "Klonovani / aktualizace monorepa 5gddstestbed (vsechny Decosis_* moduly na stejnem commit SHA, rezim maintenance)"
       ansible.builtin.git:
-        repo: "https://github.com/martinrichtersupervag/Decosis_Gateway.git"
-        dest: /opt/decosis/Decosis_gateway
-        version: "{{ decosis_gateway_ref | default('main') }}"
+        repo: "{{ testbed_repo_url | default('https://github.com/martinrichtersupervag/5gddstestbed.git') }}"
+        dest: /opt/decosis/5gtestbed
+        version: "{{ testbed_repo_ref | default('master') }}"
         force: true
-      when: "'dds_nodes' in group_names"
+        accept_hostkey: true
+      when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names or 'registry_nodes' in group_names"
 
-    - name: "Klonovani Decosis_ROS2 na ros2-node (režim maintenance)"
-      ansible.builtin.git:
-        repo: "https://github.com/martinrichtersupervag/Decosis_ROS.git"
-        dest: /opt/decosis/Decosis_ROS2
-        version: "{{ decosis_ros2_ref | default('main') }}"
-        force: true
-      when: "'ros2_nodes' in group_names"
-
-    - name: "Klonovani Decosis_CID a Decosis_HUMS na monitor-node (režim maintenance)"
-      ansible.builtin.git:
-        repo: "{{ item.repo }}"
-        dest: "{{ item.dest }}"
-        version: "{{ item.ref }}"
-        force: true
-      loop:
-        - { repo: "https://github.com/martinrichtersupervag/Decosis_CID.git", dest: "/opt/decosis/Decosis_CID", ref: "{{ decosis_cid_ref | default('main') }}" }
-        - { repo: "https://github.com/martinrichtersupervag/Decosis_HUMS.git", dest: "/opt/decosis/Decosis_HUMS", ref: "{{ decosis_hums_ref | default('main') }}" }
-      when: "'monitoring_nodes' in group_names"
+    - name: "Propojeni adresaru /opt/decosis/Decosis_* na naklonovane monorepo"
+      ansible.builtin.shell: |
+        set -e
+        for comp in Decosis_ROS2 Decosis_gateway Decosis_CID Decosis_HUMS Decosis_HMI Decosis_Registry; do
+          if [ -d "/opt/decosis/5gtestbed/$comp" ]; then
+            if [ -d "/opt/decosis/$comp" ] && [ ! -L "/opt/decosis/$comp" ]; then
+              rm -rf "/opt/decosis/$comp"
+            fi
+            ln -sfn "/opt/decosis/5gtestbed/$comp" "/opt/decosis/$comp"
+          fi
+        done
+      args:
+        executable: /bin/bash
+      when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names or 'registry_nodes' in group_names"
+      changed_when: false
 
 - name: "Uzamceni bridge do rezimu strict (DDS_ISOLATION_GUARD)"
   hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
