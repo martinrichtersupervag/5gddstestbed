@@ -1,0 +1,563 @@
+#include "LDM_Common.idl"
+
+// Control of power related components is the primary purpose of this domain.
+// 
+// Responsibilities of this domain are:
+// setting power node component limits where applicable
+// controlling power node component shutdown if required
+// controlling  power node component operating modes
+// monitoring  power node component parameters  
+// 
+// NB: Power management is not included in this domain and is expected to be performed by an application domain. 
+// 
+module P_Power_PSM
+{
+   enum T_Battery_StateType
+   {
+      L_Battery_StateType_CONNECTED,
+      L_Battery_StateType_ISOLATED
+   };
+
+   enum T_Charger_StateType
+   {
+      L_Charger_StateType_CONNECTED_INTELLIGENT,
+      L_Charger_StateType_CONNECTED_FAST,
+      L_Charger_StateType_CONNECTED_TRICKLE,
+      L_Charger_StateType_ISOLATED
+   };
+
+   enum T_DC_Converter_StateType
+   {
+      L_DC_Converter_StateType_CONNECTED,
+      L_DC_Converter_StateType_ISOLATED
+   };
+
+   enum T_Fuel_Cell_StateType
+   {
+      L_Fuel_Cell_StateType_CONNECTED,
+      L_Fuel_Cell_StateType_ISOLATED
+   };
+
+   enum T_AC_Generator_StateType
+   {
+      L_AC_Generator_StateType_CONNECTED,
+      L_AC_Generator_StateType_ISOLATED
+   };
+
+   enum T_Channel_StateType
+   {
+      L_Channel_StateType_ISOLATED,
+      L_Channel_StateType_CONNECTED_OFF,
+      L_Channel_StateType_CONNECTED_ON
+   };
+
+   enum T_Power_Distribution_Node_StateType
+   {
+      L_Power_Distribution_Node_StateType_ISOLATED,
+      L_Power_Distribution_Node_StateType_CONNECTED_ON,
+      L_Power_Distribution_Node_StateType_CONNECTED_OFF
+   };
+
+   enum T_DC_Generator_StateType
+   {
+      L_DC_Generator_StateType_CONNECTED,
+      L_DC_Generator_StateType_ISOLATED
+   };
+
+   enum T_Inverter_StateType
+   {
+      L_Inverter_StateType_CONNECTED,
+      L_Inverter_StateType_ISOLATED
+   };
+
+   // Enumerated Fuel Cell types.
+   enum T_FuelCellType
+   {
+      L_FuelCellType_ALKALI,
+      L_FuelCellType_PEM,
+      L_FuelCellType_SOLIDOXIDE
+   };
+
+   // Enumerated fuel types for Fuel Cells.
+   enum T_FuelCellFuelType
+   {
+      L_FuelCellFuelType_DIESEL,
+      L_FuelCellFuelType_HYDROGEN,
+      L_FuelCellFuelType_METHANOL
+   };
+
+   // Enumerated generator types.
+   enum T_GeneratorType
+   {
+      L_GeneratorType_APU,
+      L_GeneratorType_MAIN
+   };
+
+   // Enumerated Battery types.
+   enum T_BatteryType
+   {
+      L_BatteryType_LEAD_ACID,
+      L_BatteryType_LITHIUM_ION
+   };
+
+   // Enumerated D C Converter types.
+   enum T_DCConverterType
+   {
+      L_DCConverterType_AC_DC,
+      L_DCConverterType_DC_DC
+   };
+
+   // This represents the state of the selected battery (power providing resource).
+   struct C_Battery
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ChargeInCoulombsType A_remainingCharge;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_temperature;
+      P_LDM_Common::T_Boolean A_charging;
+      T_Battery_StateType A_connection;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_DC_Generator_sourceID;
+   };
+   #pragma keylist C_Battery A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This causes the setting of the operating mode of the charger.
+   // 
+   // 
+   struct C_Charger_setChargerOperatingMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Charger_StateType A_setMode;
+   };
+   #pragma keylist C_Charger_setChargerOperatingMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the state of the selected charger (power converting resource).
+   struct C_Charger
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Charger_StateType A_chargerMode;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_Power_Converting_Resource_sourceID;
+   };
+   #pragma keylist C_Charger A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This causes the setting of the operating mode of the converter.
+   struct C_DC_Converter_setDCConverterOperatingMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_DC_Converter_StateType A_setMode;
+   };
+   #pragma keylist C_DC_Converter_setDCConverterOperatingMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the state of the selected Direct Current converter (power converting resource).
+   // 
+   // NB  A Direct Current converter may be an Alternating Current to Direct Current converter or a Direct Current to Direct Current converter.
+   struct C_DC_Converter
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_VoltageInVoltsType A_noise;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_temperature;
+      T_DC_Converter_StateType A_converterMode;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_Power_Converting_Resource_sourceID;
+   };
+   #pragma keylist C_DC_Converter A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the state of the selected fuel cell (power providing resource).
+   struct C_Fuel_Cell
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_PercentageType A_remainingFuelLevel;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_temperature;
+      T_Fuel_Cell_StateType A_connection;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_DC_Generator_sourceID;
+   };
+   #pragma keylist C_Fuel_Cell A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This causes the setting of the operating mode of the AC generator.
+   struct C_AC_Generator_setACGeneratorOperatingMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_AC_Generator_StateType A_setMode;
+   };
+   #pragma keylist C_AC_Generator_setACGeneratorOperatingMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the state of the selected AC generator  (power providing resource).
+   struct C_AC_Generator
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_phase;
+      P_LDM_Common::T_FrequencyInHertzType A_frequency;
+      T_AC_Generator_StateType A_connection;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_Power_Providing_Resource_sourceID;
+   };
+   #pragma keylist C_AC_Generator A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This causes the setting of the voltage and current limits for a given channel of a power distribution node.
+   // 
+   // 
+   struct C_Channel_setChannelLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_CurrentInAmpsType A_currentLimit;
+      P_LDM_Common::T_VoltageInVoltsType A_voltageLimit;
+   };
+   #pragma keylist C_Channel_setChannelLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This causes the setting of the operating mode of the channel.
+   struct C_Channel_setChannelOperatingMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Channel_StateType A_setMode;
+   };
+   #pragma keylist C_Channel_setChannelOperatingMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the state of a selected channel of a power distribution node.
+   struct C_Channel
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int16 A_channelNumber;
+      P_LDM_Common::T_CurrentInAmpsType A_current;
+      P_LDM_Common::T_VoltageInVoltsType A_voltage;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_temperature;
+      P_LDM_Common::T_CurrentInAmpsType A_currentLimit;
+      P_LDM_Common::T_VoltageInVoltsType A_voltageLimit;
+      P_LDM_Common::T_Boolean A_overcurrent;
+      P_LDM_Common::T_Boolean A_overvoltage;
+      T_Channel_StateType A_channelMode;
+      P_LDM_Common::T_IdentifierType A_connectedPowerConsumer_sourceID;
+      P_LDM_Common::T_IdentifierType A_parentDistributionNode_sourceID;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+   };
+   #pragma keylist C_Channel A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This causes the setting of the voltage and current limits for a power distribution node.
+   struct C_Power_Distribution_Node_setPowerDistributionNodeLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_CurrentInAmpsType A_currentLimit;
+      P_LDM_Common::T_VoltageInVoltsType A_voltageLimit;
+   };
+   #pragma keylist C_Power_Distribution_Node_setPowerDistributionNodeLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This causes the setting of the operating mode of the power distribution node.
+   struct C_Power_Distribution_Node_setPowerDistributionNodeOperatingMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Power_Distribution_Node_StateType A_setMode;
+   };
+   #pragma keylist C_Power_Distribution_Node_setPowerDistributionNodeOperatingMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the state of the complete power distribution node. A power distribution node will contain one or more power channels.
+   struct C_Power_Distribution_Node
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_CurrentInAmpsType A_current;
+      P_LDM_Common::T_VoltageInVoltsType A_voltage;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_temperature;
+      P_LDM_Common::T_Boolean A_overcurrent;
+      P_LDM_Common::T_Boolean A_overvoltage;
+      P_LDM_Common::T_CurrentInAmpsType A_currentLimit;
+      P_LDM_Common::T_VoltageInVoltsType A_voltageLimit;
+      T_Power_Distribution_Node_StateType A_nodeMode;
+      sequence <P_LDM_Common::T_IdentifierType> A_distributionPowerChannel_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_connectedPowerProvider_sourceID;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_Power_Node_Component_sourceID;
+   };
+   #pragma keylist C_Power_Distribution_Node A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This causes the shutdown of a power node component.
+   struct C_Power_Node_Component_shutdownPowerComponent
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+   #pragma keylist C_Power_Node_Component_shutdownPowerComponent A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents a generic power node component.
+   struct C_Power_Node_Component
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_sourcePowerChannel_sourceID;
+      P_LDM_Common::T_IdentifierType A_powerDistributionNode_sourceID;
+   };
+   #pragma keylist C_Power_Node_Component A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents a generic power consuming resource.
+   struct C_Power_Consuming_Resource
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_Power_Node_Component_sourceID;
+   };
+   #pragma keylist C_Power_Consuming_Resource A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents a generic power providing resource. 
+   // 
+   // Power providing resources in the system may be batteries, fuel cells, Direct Current generators or Alternating Current generators.
+   // 
+   struct C_Power_Providing_Resource
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_CurrentInAmpsType A_current;
+      P_LDM_Common::T_VoltageInVoltsType A_voltage;
+      P_LDM_Common::T_IdentifierType A_Power_Node_Component_sourceID;
+   };
+   #pragma keylist C_Power_Providing_Resource A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents a generic power converting resource.
+   // 
+   // Power converting resources in the system may be chargers, Direct Current converters or inverters.
+   struct C_Power_Converting_Resource
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_CurrentInAmpsType A_current;
+      P_LDM_Common::T_VoltageInVoltsType A_voltage;
+      P_LDM_Common::T_Boolean A_overcurrent;
+      P_LDM_Common::T_Boolean A_overvoltage;
+      P_LDM_Common::T_IdentifierType A_Power_Node_Component_sourceID;
+   };
+   #pragma keylist C_Power_Converting_Resource A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the static (specification) values of a fuel cell.
+   struct C_Fuel_Cell_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_FuelCellType A_typeOfCell;
+      T_FuelCellFuelType A_typeOfFuel;
+      P_LDM_Common::T_PowerInWattsType A_maximumPower;
+      P_LDM_Common::T_VoltageInVoltsType A_maximumOutputVoltage;
+      P_LDM_Common::T_VoltageInVoltsType A_nominalOutputVoltage;
+      P_LDM_Common::T_CurrentInAmpsType A_maximumInstantaneousCurrent;
+      P_LDM_Common::T_CurrentInAmpsType A_maximumContinuousCurrent;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_minimumOperatingTemperature;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_maximumOperatingTemperature;
+      P_LDM_Common::T_Boolean A_supportsTemperatureMeasurement;
+      P_LDM_Common::T_Boolean A_supportsRemainingFuelMeasurement;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedFuelCell_sourceID;
+   };
+   #pragma keylist C_Fuel_Cell_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the static (specification) values of a generator.
+   struct C_Generator_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_GeneratorType A_typeOfGenerator;
+      P_LDM_Common::T_PowerInWattsType A_maximumPower;
+      P_LDM_Common::T_VoltageInVoltsType A_maximumOutputVoltage;
+      P_LDM_Common::T_VoltageInVoltsType A_nominalOutputVoltage;
+      P_LDM_Common::T_CurrentInAmpsType A_maximumInstantaneousCurrent;
+      P_LDM_Common::T_CurrentInAmpsType A_maximumContinuousCurrent;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_maximumOperatingTemperature;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_minimumOperatingTemperature;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedACGenerator_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedDCGenerator_sourceID;
+   };
+   #pragma keylist C_Generator_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the static (specification) values of a battery.
+   struct C_Battery_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_BatteryType A_typeOfBattery;
+      P_LDM_Common::T_CapacityInAmpereHoursType A_nominalCapacity;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_maximumOperatingTemperature;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_minimumOperatingTemperature;
+      P_LDM_Common::T_CurrentInAmpsType A_nominalContinuousChargeCurrent;
+      P_LDM_Common::T_CurrentInAmpsType A_maximumInstantaneousDischargeCurrent;
+      P_LDM_Common::T_CurrentInAmpsType A_maximumContinuousDischargeCurrent;
+      P_LDM_Common::T_VoltageInVoltsType A_nominalOperatingVoltage;
+      P_LDM_Common::T_VoltageInVoltsType A_dischargeCutOffVoltage;
+      P_LDM_Common::T_Boolean A_supportsFastCharge;
+      P_LDM_Common::T_Boolean A_supportsTrickleCharge;
+      P_LDM_Common::T_Boolean A_supportsTemperatureMeasurement;
+      P_LDM_Common::T_Boolean A_supportsRemainingChargeMeasurement;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedBattery_sourceID;
+   };
+   #pragma keylist C_Battery_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   //  This represents the static (specification) values of a converter.
+   struct C_DC_Converter_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_DCConverterType A_typeOfConverter;
+      P_LDM_Common::T_VoltageInVoltsType A_nominalInputVoltage;
+      P_LDM_Common::T_VoltageInVoltsType A_maximumInputVoltage;
+      P_LDM_Common::T_VoltageInVoltsType A_minimumInputVoltage;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedDCConverter_sourceID;
+      P_LDM_Common::T_IdentifierType A_Power_Converter_Specification_sourceID;
+   };
+   #pragma keylist C_DC_Converter_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the static (specification) values of a charger.
+   struct C_Charger_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_supportsIntelligentCharging;
+      P_LDM_Common::T_Boolean A_supportsFastCharging;
+      P_LDM_Common::T_Boolean A_supportsTrickleCharging;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedCharger_sourceID;
+      P_LDM_Common::T_IdentifierType A_Power_Converter_Specification_sourceID;
+   };
+   #pragma keylist C_Charger_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the static (specification) values common to all power node components.
+   // 
+   struct C_Power_Node_Component_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedPowerComponent_sourceID;
+   };
+   #pragma keylist C_Power_Node_Component_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This causes the setting of the operating mode of the DC Generator.
+   // 
+   struct C_DC_Generator_setDCGeneratorOperatingMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_DC_Generator_StateType A_setMode;
+   };
+   #pragma keylist C_DC_Generator_setDCGeneratorOperatingMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the state of the selected Direct Current generator (power providing resource).
+   // 
+   struct C_DC_Generator
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_DC_Generator_StateType A_connection;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_Power_Providing_Resource_sourceID;
+   };
+   #pragma keylist C_DC_Generator A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   //  This represents the static (specification) values of a power node.
+   // 
+   struct C_Power_Distribution_Component_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_VoltageInVoltsType A_maximumOperatingVoltage;
+      P_LDM_Common::T_VoltageInVoltsType A_nominalOperatingVoltage;
+      P_LDM_Common::T_VoltageInVoltsType A_minimumOperatingVoltage;
+      P_LDM_Common::T_CurrentInAmpsType A_maximumContinuousCurrent;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_maximumOperatingTemperature;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_minimumOperatingTemperature;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedPowerDistributionNode_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedPowerChannel_sourceID;
+   };
+   #pragma keylist C_Power_Distribution_Component_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This causes the setting of the voltage and current limits for an inverter.
+   struct C_Inverter_setInverterLimits
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_CurrentInAmpsType A_currentLimit;
+      P_LDM_Common::T_VoltageInVoltsType A_voltageLimit;
+   };
+   #pragma keylist C_Inverter_setInverterLimits A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This causes the setting of the operating mode of the inverter.
+   struct C_Inverter_setInverterOperatingMode
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_Inverter_StateType A_setMode;
+   };
+   #pragma keylist C_Inverter_setInverterOperatingMode A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the state of the selected Inverter  (power converting resource).
+   // 
+   struct C_Inverter
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_AngleInRadiansType A_phase;
+      P_LDM_Common::T_FrequencyInHertzType A_frequency;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_temperature;
+      P_LDM_Common::T_VoltageInVoltsType A_voltageLimit;
+      P_LDM_Common::T_CurrentInAmpsType A_currentLimit;
+      T_Inverter_StateType A_connection;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_Power_Converting_Resource_sourceID;
+   };
+   #pragma keylist C_Inverter A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This reports the static (specification) values of an inverter.
+   struct C_Inverter_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_VoltageInVoltsType A_nominalInputVoltage;
+      P_LDM_Common::T_VoltageInVoltsType A_maximumInputVoltage;
+      P_LDM_Common::T_VoltageInVoltsType A_minimumInputVoltage;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedInverter_sourceID;
+      P_LDM_Common::T_IdentifierType A_Power_Converter_Specification_sourceID;
+   };
+   #pragma keylist C_Inverter_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This represents the static (specification) values of a generalised Power converter.
+   // 
+   struct C_Power_Converter_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_VoltageInVoltsType A_maximumOutputVoltage;
+      P_LDM_Common::T_VoltageInVoltsType A_nominalOutputVoltage;
+      P_LDM_Common::T_CurrentInAmpsType A_maximumContinuousCurrent;
+      P_LDM_Common::T_CurrentInAmpsType A_maximumInstantaneousCurrent;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_maximumOperatingTemperature;
+      P_LDM_Common::T_TemperatureInDegreesKelvinType A_minimumOperatingTemperature;
+   };
+   #pragma keylist C_Power_Converter_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+};

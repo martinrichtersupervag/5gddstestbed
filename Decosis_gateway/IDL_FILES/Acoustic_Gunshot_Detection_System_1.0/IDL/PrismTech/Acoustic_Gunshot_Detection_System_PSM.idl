@@ -1,0 +1,67 @@
+#include "LDM_Common.idl"
+
+// This package defines 
+// - data produced by sound detector systems and intended to be shared with other subsystems,
+// - commands exposed by sound detector systems and expected to be called by other subsystems.
+module P_Acoustic_Gunshot_Detection_System_PSM
+{
+   enum T_Acoustic_Gunshot_Detection_System_StateType
+   {
+      L_Acoustic_Gunshot_Detection_System_StateType_BLANKING,
+      L_Acoustic_Gunshot_Detection_System_StateType_ENABLED,
+      L_Acoustic_Gunshot_Detection_System_StateType_terminationstate_0
+   };
+
+   // This defines the specific information to an acoustic gunshot detection.
+   // 
+   struct C_Acoustic_Gunshot_Detection
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_machWaveDetected;
+      P_LDM_Common::T_Boolean A_muzzleWaveDetected;
+      P_LDM_Common::T_Double A_calibre;
+      P_LDM_Common::T_Boolean A_calibreIdentified;
+      P_LDM_Common::T_DateTimeType A_machWaveDate;
+      P_LDM_Common::T_DateTimeType A_muzzleWaveDate;
+      P_LDM_Common::T_IdentifierType A_sourceEquipment_sourceID;
+      P_LDM_Common::T_IdentifierType A_Tactical_Sensor_Detection_sourceID;
+   };
+   #pragma keylist C_Acoustic_Gunshot_Detection A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // This describes the static capabilities of an acoustic gunshot detection system.
+   struct C_Acoustic_Gunshot_Detection_System_Specification
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_isMinimumDetectionRangeSupported;
+      P_LDM_Common::T_Boolean A_isSetMinimumDetectionRangeSupported;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedAcousticGunshotDetectionSystems_sourceID;
+   };
+   #pragma keylist C_Acoustic_Gunshot_Detection_System_Specification A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Sets the minimum range for an enemy fire detection (see description of attribute MinimumDetectionRange).
+   struct C_Acoustic_Gunshot_Detection_System_setMinimumDetectionRange
+   {
+      P_LDM_Common::T_IdentifierType A_recipientID;
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_DistanceInMetresType A_range;
+   };
+   #pragma keylist C_Acoustic_Gunshot_Detection_System_setMinimumDetectionRange A_recipientID.A_resourceId A_recipientID.A_instanceId A_sourceID.A_resourceId A_sourceID.A_instanceId
+
+   // Describes the status of an acoustic gunshot detection system.
+   struct C_Acoustic_Gunshot_Detection_System
+   {
+      P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_DistanceInMetresType A_minimumDetectionRange;
+      T_Acoustic_Gunshot_Detection_System_StateType A_currentState;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_acousticGunshotDetections_sourceID;
+      P_LDM_Common::T_IdentifierType A_mountedEquipment_sourceID;
+      P_LDM_Common::T_IdentifierType A_Tactical_Sensor_Tactical_Sensor_sourceID;
+   };
+   #pragma keylist C_Acoustic_Gunshot_Detection_System A_sourceID.A_resourceId A_sourceID.A_instanceId
+};
