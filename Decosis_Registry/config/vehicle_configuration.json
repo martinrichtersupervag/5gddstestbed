@@ -1,0 +1,55 @@
+{
+  "vehicle_id": "DECOSIS-TESTBED-01",
+  "registry_resource_id": 1001,
+  "pending_serial_timeout_s": 2.0,
+  "ranges": {
+    "infrastructure": [1000, 1999],
+    "processing": [2000, 2999],
+    "external_proxy": [3000, 3999],
+    "surplus": [9000, 9999]
+  },
+  "expected_resources": {
+    "Decosis_Registry": {
+      "serial_number": "DECOSIS-REGISTRY-01",
+      "descriptor": "NGVA_PCRS_Registry_Service_01",
+      "range": "infrastructure",
+      "preferred_id": 1001,
+      "dependants": []
+    },
+    "Decosis_HUMS": {
+      "serial_number": "DECOSIS-HUMS-01",
+      "descriptor": "NGVA_HUMS_Monitoring_01",
+      "range": "infrastructure",
+      "preferred_id": 1101,
+      "dependants": ["Decosis_Registry"]
+    },
+    "Decosis_HMI": {
+      "serial_number": "DECOSIS-HMI-01",
+      "descriptor": "NGVA_HMI_CrewTerminal_01",
+      "range": "infrastructure",
+      "preferred_id": 1201,
+      "dependants": ["Decosis_Registry"]
+    },
+    "Decosis_gateway": {
+      "serial_number": "DECOSIS-GATEWAY-01",
+      "descriptor": "NGVA_PLEVID_Gateway_01",
+      "range": "processing",
+      "preferred_id": 2001,
+      "dependants": ["Decosis_CID"]
+    },
+    "Decosis_CID": {
+      "serial_number": "DECOSIS-CID-01",
+      "descriptor": "NGVA_CID_Detector_01",
+      "range": "processing",
+      "preferred_id": 2101,
+      "dependants": []
+    },
+    "Decosis_ROS2": {
+      "serial_number": "DECOSIS-ROS2-01",
+      "descriptor": "NGVA_External_VideoSource_ROS2_01",
+      "range": "external_proxy",
+      "preferred_id": 3001,
+      "dependants": ["Decosis_gateway"]
+    }
+  }
+}
