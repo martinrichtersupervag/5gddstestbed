@@ -23,3 +23,7 @@ description: Pravidla pro správu více repozitářů a budoucí distribuované 
    - Preferovat čistý Python 3 + `cyclonedds`; pokud uzel vyžaduje těžké knihovny (kamera, LLM/AI), izolovat je do volitelného modulu/adapteru, aby základní unit testy běžely i bez GPU/kamery.
 3. **Ansible inventory:**
    - Pro nové fyzické stroje (Raspberry Pi, samostatné PC) používat dedikované skupiny v `inventory.ini` (např. `[rpi_nodes]`, `[external_5g_nodes]`, `[internal_ngva_nodes]`), aby `pct` příkazy běžely jen pro Proxmox LXC, zatímco konfigurace služeb a CycloneDDS `Peers` fungovala jednotně napříč všemi stroji.
+
+## Nasazení a zákaz přímých úprav na serverech
+- Veškeré úpravy se provádějí **výhradně lokálně**, lokální repozitář se **commitne a pushne** do vzdáleného repozitáře (GitHub / Forgejo) a na cílovém serveru se provádí **pouze `git pull`**.
+- **Přímé úpravy souborů na serveru (např. přes SSH/`scp`/`rsync` ad-hoc patch) nejsou povoleny.**

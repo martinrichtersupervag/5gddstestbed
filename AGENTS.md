@@ -26,6 +26,11 @@ Tento soubor definuje nepřekročitelné invarianty projektu `5Gtestbed` a navá
    - Syntaxe Ansible (`ansible-playbook -i inventory.ini site.yml --syntax-check`).
    - Integrační a izolační test (`./validate_integration.sh` – všech 5 fází včetně Fáze 5 izolace).
 
+6. **Zákaz přímých úprav na serverech (pouze Git workflow):**
+   - Veškeré úpravy kódu a konfigurace se provádějí **výhradně lokálně** v příslušném repozitáři.
+   - Změny se vždy **commitnou a pushnou** z lokálního repozitáře do vzdáleného repozitáře (GitHub / Forgejo).
+   - Na cílových serverech a kontejnerech se nasazuje **pouze přes `git pull`** (přímé úpravy souborů na serveru nejsou povoleny).
+
 ## Detailní pravidla a postupy
 - Architektonická pravidla: `.agent/rules/`
 - Provozní runbooky (skills): `.agent/skills/`
