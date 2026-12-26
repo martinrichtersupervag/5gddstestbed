@@ -2,19 +2,21 @@
 description: Pravidla pro správu více repozitářů a budoucí distribuované nasazení na více strojů (Proxmox + Raspberry Pi).
 ---
 
-# Multi-repo správa a distribuované nasazení (Proxmox + Raspberry Pi)
+# Monorepo správa a distribuované nasazení (Proxmox + Raspberry Pi)
 
 ## Struktura repozitářů
-- `5Gtestbed` (`origin/master`) – infrastruktura, Ansible, Proxmox skripty, izolace DDS, Prometheus/Grafana dashboardy, `.agent/`.
-- Podřízené samostatné repozitáře (`origin/main`, ignorované v `5Gtestbed/.gitignore`):
-  - `Decosis_ROS2/` → `Decosis_ROS`
-  - `Decosis_gateway/` → `Decosis_Gateway`
-  - `Decosis_CID/` → `Decosis_CID`
-  - `Decosis_HUMS/` → `Decosis_HUMS`
-  - `Decosis_HMI/` → `Decosis_HMI`
-  - `Decosis_Registry/` → samostatný NGVA Registry Service (PCRS) démon (CT `205`, `192.168.20.15:9107`)
-  - `SCTEST217/` → samostatný repozitář základního datového jádra a univerzálního orchestrátoru (Kadi4Mat + `/config` + `/targets` + `/runs`)
-  - Každý další budoucí uzel přidat stejným způsobem (vlastní repozitář + záznam v `5Gtestbed/.gitignore` + `README.md`, `FUNCTION.MD`, `IMPLEMENTATION_PLAN.md`, `tests/`).
+- `5Gtestbed` (`origin/master`, `forgejo/master` – `5gddstestbed.git`) – jednotné **monorepo** obsahující infrastrukturu, Ansible (`site.yml`, `ansible/`), `testbed.yml`, Proxmox skripty, izolaci DDS, Prometheus/Grafana dashboardy, `.agent/` a všechny testované uzly:
+  - `Decosis_ROS2/`
+  - `Decosis_gateway/`
+  - `Decosis_CID/`
+  - `Decosis_HUMS/`
+  - `Decosis_HMI/`
+  - `Decosis_Registry/` (NGVA Registry Service / PCRS démon, CT `205`, `192.168.20.15:9107`)
+- `SCTEST217/` → jediný samostatný repozitář (platforma Vrstvy 2 – orchestrátor a FAIR datové jádro Kadi4Mat), ignorovaný v `5Gtestbed/.gitignore`.
+- **Výsledky měření a Jupyter notebooky se do `5Gtestbed` neukládají:**
+  - Výsledky běhů, grafy a screenshoty patří do `SCTEST217` / **Kadi4Mat** (`01-bronze` / `02-silver` / `03-gold`).
+  - Zdrojové `.ipynb` šablony patří do **Forgejo (`CT 314`)** / sdíleného **JupyterLab (`CT 315`)**.
+- Každý další budoucí Decosis/NGVA uzel přidat přímo jako podsložku do monorepa (`README.md`, `FUNCTION.MD`, `IMPLEMENTATION_PLAN.md`, `tests/`).
 
 ## Pravidla pro distribuci na více počítačů / Raspberry Pi
 1. **Žádné natvrdo zadrátované IP adresy ani cesty v aplikačním kódu:**

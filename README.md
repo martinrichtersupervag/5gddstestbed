@@ -48,7 +48,10 @@ cd /root/5gddstestbed
 **Pomocné skripty ve složce `scripts/`:**
 - `scripts/load_inventory.sh` – dynamicky načítá konfiguraci uzlů z `inventory.ini` pro ostatní bash skripty.
 - `scripts/start_5g_stack.sh` – spouští Open5GS Core démony a UERANSIM `nr-gnb` + `nr-ue` na 5G bráně.
-- `scripts/generate_dashboards.py` – rozdělí a vygeneruje Grafana dashboardy (`dds_resources_01` a `dds_network_01`).
+- `scripts/generate_dashboards.py` – vygeneruje všechny Grafana dashboardy v `files/grafana_*_dashboard.json` (přehledové i per-node).
+- `scripts/extract_topics_meta.py` – generuje `files/topics_meta.json` z Python `IdlStruct` definic Decosis uzlů.
+- `scripts/dds_qos_auditor.py` – pasivní DDS QoS Compliance Auditor (nasazován na `monitor-node`).
+- `scripts/collect_run_bundle.py` – Out-of-Band sběrač výsledků běhu a kontrolních součtů pro Kadi4Mat (`01-bronze`).
 
 ### Rychlý postup na Proxmoxu (když už je cluster vytvořený)
 
@@ -74,8 +77,10 @@ Pro spuštění nebo zastavení celého clusteru (kontejnerů i služeb) ze vzd�
 - `update_cluster.sh`, `site.yml`, `inventory.ini` – instalace a konfigurace všech uzlů pomocí Ansible.
 - `test-connection-cluster.sh` – rychlá kontrola SSH/Ansible konektivity.
 - `validate_integration.sh`, `validate_integration.yml` – automatizovaný test přenosu dat a SLA.
-- `open5gs/`, `ueransim/` – konfigurační soubory pro 5G Core (SMF, UPF) a simulátor RAN/UE (gNB, UE).
-- `routing/`, `qos_profiles/`, `scripts/` – pomocné skripty pro 5G bránu (směrování, `tc netem` QoS profily, start 5G stacku).
+- `testbed.yml`, `ansible/` – deklarativní kontrakt a 5 vstupních playbooků (`provision`, `deploy`, `run_test`, `collect`, `teardown`) pro orchestrátor Vrstvy 2 (`SCTEST217`).
+- `Decosis_ROS2/`, `Decosis_gateway/`, `Decosis_CID/`, `Decosis_HUMS/`, `Decosis_HMI/`, `Decosis_Registry/` – zdrojové kódy všech testovaných uzlů jako přímá součást monorepa `5Gtestbed`.
+- `files/`, `scripts/`, `tests/` – exportery, firewall `DDS_ISOLATION_GUARD`, Prometheus konfigurace, Grafana dashboardy, compliance nástroje a unit testy.
+- `SCTEST217/` – oddělený repozitář platformy Vrstvy 2 (ignorován v `.gitignore`). Výsledky simulací a Jupyter notebooky se ukládají do **Kadi4Mat** / **Forgejo + JupyterLab** (nikoli do tohoto repozitáře).
 
 ## Požadavky
 
