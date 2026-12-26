@@ -111,7 +111,14 @@
       ansible.builtin.shell: |
         set -e
         for ID in {{ s_ct_dds }} {{ s_ct_ros2 }} {{ s_ct_gw }} {{ s_ct_mon }}; do
-          pct exec $ID -- bash -c "mkdir -p -m 0700 /root/.ssh && rm -f /run/nologin && (systemctl enable --now ssh >/dev/null 2>&1 || systemctl restart ssh 2>&1 || echo \"WARN: ssh service start/restart selhal na CT $ID\" >&2)"
+          pct exec $ID -- bash -c "
+            mkdir -p -m 0700 /root/.ssh
+            rm -f /run/nologin
+            # Na Ubuntu 22.04 LXC muze ssh.socket blokovat port 22 pro ssh.service (race condition -> Address already in use)
+            systemctl disable --now ssh.socket >/dev/null 2>&1 || true
+            systemctl reset-failed ssh.service >/dev/null 2>&1 || true
+            systemctl enable --now ssh.service >/dev/null 2>&1 || systemctl restart ssh.service 2>&1 || echo \"WARN: ssh service start/restart selhal na CT $ID\" >&2
+          "
         done
         ERR_LOG="$(mktemp)"
         trap 'rm -f "$ERR_LOG"' EXIT
@@ -142,8 +149,10 @@
                 ip -4 addr show 2>&1 || true
                 echo '--- ss -tlnp ---'
                 ss -tlnp 2>&1 || true
-                echo '--- systemctl status ssh ---'
-                systemctl status ssh --no-pager -l 2>&1 || true
+                echo '--- systemctl status ssh.socket ---'
+                systemctl status ssh.socket --no-pager -l 2>&1 || true
+                echo '--- systemctl status ssh.service ---'
+                systemctl status ssh.service --no-pager -l 2>&1 || true
                 echo '--- /etc/ssh/sshd_config ---'
                 grep -E '^(PermitRootLogin|PubkeyAuthentication|PasswordAuthentication|ListenAddress|Port)' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null || true
                 echo '--- /root/.ssh ---'
