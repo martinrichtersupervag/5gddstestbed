@@ -136,6 +136,27 @@ class TestDdsDiscoveryExporter(unittest.TestCase):
             {"reliability_incompatible", "durability_incompatible", "representation_incompatible"},
         )
 
+        # Dual XCDR1+XCDR2 endpoint must be compatible with both XCDR1 and XCDR2
+        compatible_eps = [
+            {
+                "role": "pub",
+                "node": "dds-node",
+                "topic": "robot/telemetry",
+                "reliability": "BestEffort",
+                "durability": "Volatile",
+                "representation": "XCDR1+XCDR2",
+            },
+            {
+                "role": "sub",
+                "node": "ros2-node",
+                "topic": "robot/telemetry",
+                "reliability": "BestEffort",
+                "durability": "Volatile",
+                "representation": "XCDR2",
+            },
+        ]
+        self.assertEqual(exp.detect_qos_mismatches(compatible_eps), [])
+
 
 if __name__ == "__main__":
     unittest.main()

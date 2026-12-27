@@ -161,9 +161,13 @@ def extract_qos_summary(qos: Any) -> Dict[str, str]:
             depth = m.group(1) if m else "1"
             result["history"] = f"KeepLast({depth})"
         elif "DataRepresentation" in s:
-            if "use_xcdrv2_representation=True" in s:
+            has_v1 = "use_cdrv0_representation=True" in s
+            has_v2 = "use_xcdrv2_representation=True" in s
+            if has_v1 and has_v2:
+                result["representation"] = "XCDR1+XCDR2"
+            elif has_v2:
                 result["representation"] = "XCDR2"
-            elif "use_cdrv0_representation=True" in s:
+            elif has_v1:
                 result["representation"] = "XCDR1"
     return result
 
@@ -228,7 +232,9 @@ def detect_qos_mismatches(endpoints: List[Dict[str, Any]]) -> List[Dict[str, str
                         })
                 pub_r = pub.get("representation", "Default")
                 sub_r = sub.get("representation", "Default")
-                if pub_r in ("XCDR1", "XCDR2") and sub_r in ("XCDR1", "XCDR2") and pub_r != sub_r:
+                pub_reps = set(pub_r.split("+")) if pub_r not in ("Default", "", None) else set()
+                sub_reps = set(sub_r.split("+")) if sub_r not in ("Default", "", None) else set()
+                if pub_reps and sub_reps and not (pub_reps & sub_reps):
                     key = (topic, "representation_incompatible")
                     if key not in seen:
                         seen.add(key)
