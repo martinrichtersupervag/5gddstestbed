@@ -244,6 +244,19 @@
       when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names or 'registry_nodes' in group_names"
       changed_when: false
 
+    - name: "Restart dds-discovery-exporter po naklonovani monorepa (aktivace NGVA XCDR2 tapu)"
+      ansible.builtin.shell: |
+        set -e
+        systemctl restart dds-discovery-exporter.service
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+          curl -sf http://127.0.0.1:9106/health >/dev/null 2>&1 && break
+          sleep 0.5
+        done
+      args:
+        executable: /bin/bash
+      when: "'monitoring_nodes' in group_names"
+      changed_when: false
+
 - name: "Uzamceni bridge do rezimu strict (DDS_ISOLATION_GUARD)"
   hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
   become: true

@@ -37,12 +37,16 @@ for _candidate in (
         sys.path.insert(0, str(_candidate))
 
 try:
-    import ngva_xcdr2_common as nx
+    import cyclonedds  # noqa: F401
 
-    HAS_CYCLONEDDS = bool(nx.HAS_CYCLONEDDS)
+    HAS_CYCLONEDDS = True
+except Exception:
+    HAS_CYCLONEDDS = False
+
+try:
+    import ngva_xcdr2_common as nx
 except Exception:
     nx = None  # type: ignore
-    HAS_CYCLONEDDS = False
 
 
 DEFAULT_PORT = 9106
@@ -528,8 +532,8 @@ class CycloneDdsCollector:
         self._thread: Optional[threading.Thread] = None
 
     def start(self) -> None:
-        if not HAS_CYCLONEDDS or nx is None:
-            print("[dds-discovery] CycloneDDS / ngva_xcdr2 not available; running in passive/empty mode.", flush=True)
+        if not HAS_CYCLONEDDS:
+            print("[dds-discovery] CycloneDDS not installed; running in passive/empty mode.", flush=True)
             return
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
@@ -563,28 +567,31 @@ class CycloneDdsCollector:
         dr_sub = BuiltinDataReader(participant, BuiltinTopicDcpsSubscription)
 
         # Passive XCDR2 rate tap readers (AGENTS.md invariant: KeepLast(32), take(N=64), filter InvalidSample)
-        state_qos = nx.make_xcdr2_state_qos()
-        event_qos = nx.make_xcdr2_event_qos()
-        tap_specs = [
-            (nx.TOPIC_ACTUAL_RESOURCE, nx.vc_psm.C_Actual_Resource, state_qos),
-            (nx.TOPIC_REGISTRY_SERVICE, nx.vc_psm.C_Registry_Service, state_qos),
-            (nx.TOPIC_ACTUAL_ALARM, nx.alarms_psm.C_Actual_Alarm, state_qos),
-            (nx.TOPIC_ACTUAL_VIDEO_STREAM, nx.video_psm.C_Actual_Video_Stream, state_qos),
-            (nx.TOPIC_VIDEO_STATISTICS, nx.video_psm.C_Statistics, state_qos),
-            (nx.TOPIC_SET_FRAME_RATE, nx.video_psm.C_Actual_Video_Stream_setFrameRate, event_qos),
-            (nx.TOPIC_CANCEL_VIDEO_STREAM, nx.video_psm.C_Actual_Video_Stream_cancelVideoStream, event_qos),
-            (nx.TOPIC_REQUEST_VIDEO_STREAM, nx.video_psm.C_Actual_Video_Stream_requestVideoStream, event_qos),
-            (nx.TOPIC_VIDEO_TRACKED_OBJECT, nx.tracking_psm.C_Video_Tracked_Object, event_qos),
-            (nx.TOPIC_DETECTION, nx.sensor_psm.C_Detection, event_qos),
-            (nx.TOPIC_POSITION, nx.nav_psm.C_Position, event_qos),
-            (nx.TOPIC_HMI_APPLICATION, nx.hmi_psm.C_HMI_Application, state_qos),
-        ]
-        taps = [
-            (t_name, cls, DataReader(participant, Topic(participant, t_name, cls), qos=q))
-            for t_name, cls, q in tap_specs
-        ]
-
-        print(f"[dds-discovery] NGVA XCDR2 collector active on domain {self.domain_id} (host={hostname})", flush=True)
+        taps: List[Tuple[str, Any, Any]] = []
+        if nx is not None and getattr(nx, "HAS_CYCLONEDDS", False):
+            state_qos = nx.make_xcdr2_state_qos()
+            event_qos = nx.make_xcdr2_event_qos()
+            tap_specs = [
+                (nx.TOPIC_ACTUAL_RESOURCE, nx.vc_psm.C_Actual_Resource, state_qos),
+                (nx.TOPIC_REGISTRY_SERVICE, nx.vc_psm.C_Registry_Service, state_qos),
+                (nx.TOPIC_ACTUAL_ALARM, nx.alarms_psm.C_Actual_Alarm, state_qos),
+                (nx.TOPIC_ACTUAL_VIDEO_STREAM, nx.video_psm.C_Actual_Video_Stream, state_qos),
+                (nx.TOPIC_VIDEO_STATISTICS, nx.video_psm.C_Statistics, state_qos),
+                (nx.TOPIC_SET_FRAME_RATE, nx.video_psm.C_Actual_Video_Stream_setFrameRate, event_qos),
+                (nx.TOPIC_CANCEL_VIDEO_STREAM, nx.video_psm.C_Actual_Video_Stream_cancelVideoStream, event_qos),
+                (nx.TOPIC_REQUEST_VIDEO_STREAM, nx.video_psm.C_Actual_Video_Stream_requestVideoStream, event_qos),
+                (nx.TOPIC_VIDEO_TRACKED_OBJECT, nx.tracking_psm.C_Video_Tracked_Object, event_qos),
+                (nx.TOPIC_DETECTION, nx.sensor_psm.C_Detection, event_qos),
+                (nx.TOPIC_POSITION, nx.nav_psm.C_Position, event_qos),
+                (nx.TOPIC_HMI_APPLICATION, nx.hmi_psm.C_HMI_Application, state_qos),
+            ]
+            taps = [
+                (t_name, cls, DataReader(participant, Topic(participant, t_name, cls), qos=q))
+                for t_name, cls, q in tap_specs
+            ]
+            print(f"[dds-discovery] NGVA XCDR2 collector active on domain {self.domain_id} (host={hostname}, taps={len(taps)})", flush=True)
+        else:
+            print(f"[dds-discovery] Built-in discovery active on domain {self.domain_id} (host={hostname}, NGVA XCDR2 taps disabled: module missing)", flush=True)
 
         while not self._stop.is_set():
             try:
