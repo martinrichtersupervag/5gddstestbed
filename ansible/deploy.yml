@@ -155,6 +155,13 @@
       when: "'ros2_nodes' in group_names"
       changed_when: false
 
+    - name: "Vytvoreni adresare /opt/decosis na monitor-node"
+      ansible.builtin.file:
+        path: /opt/decosis
+        state: directory
+        mode: "0755"
+      when: "'monitoring_nodes' in group_names"
+
     - name: "Nasazeni pasivniho dds_qos_auditor.py, dds_discovery_exporter.py a topics_meta.json na monitor-node"
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../{{ item.src }}"
