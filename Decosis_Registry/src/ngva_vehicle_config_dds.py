@@ -1,261 +1,56 @@
-"""NGVA Vehicle_Configuration_PSM DDS wrapper for Decosis_Registry.
+"""NGVA Vehicle_Configuration_1.0 & Alarms_1.0 XCDR2 DDS wrapper for Decosis_Registry.
 
-Uses the official CycloneDDS idlc-generated Python modules (P_LDM_Common,
-P_Vehicle_Configuration_PSM) when cyclonedds is installed, and falls back to
-equivalent plain dataclasses for unit tests without cyclonedds.
+Uses the shared CycloneDDS idlc-generated XCDR2 modules (`ngva_xcdr2`) with
+`@appendable`, `@nested`, `@key`, and XCDR2 DataRepresentation.
+Zero custom Decosis* IdlStruct types exist on the DDS wire.
 
-IMPORTANT: Never add `from __future__ import annotations` in this module
-(breaks cyclonedds IdlStruct type resolution).
+IMPORTANT: Never add `from __future__ import annotations` in this module.
 """
 
 import socket
-import time
-import uuid as _uuid_mod
-from dataclasses import dataclass, field
-from typing import List
+from typing import List, Optional
 
-ALARM_STATE_UNACKNOWLEDGED = "L_Actual_Alarm_StateType_Unacknowledged"
-ALARM_STATE_CLEARED = "L_Actual_Alarm_StateType_Cleared"
-ALARM_CATEGORY_CAUTION = "L_AlarmCategoryType_Caution"
-ALARM_CATEGORY_WARNING = "L_AlarmCategoryType_Warning"
+import ngva_xcdr2_common as nx
 
-# CycloneDDS forbids ':' in Topic names; use NGVA-safe double-underscore mapping
-# while keeping exact IDL typenames (P_Vehicle_Configuration_PSM::C_*).
-TOPIC_ACTUAL_RESOURCE = "P_Vehicle_Configuration_PSM__C_Actual_Resource"
-TOPIC_REGISTRY_SERVICE = "P_Vehicle_Configuration_PSM__C_Registry_Service"
-TOPIC_REQUEST_RESOURCE_ID = "P_Vehicle_Configuration_PSM__C_Registry_Service_requestResourceId"
-TOPIC_RESOURCE_ID_MAPPING = "P_Vehicle_Configuration_PSM__C_Registry_Service_resourceIdMapping"
-TOPIC_SUPPLY_RESOURCE_ID = "P_Vehicle_Configuration_PSM__C_Actual_Resource_supplyResourceId"
-TOPIC_RESET_STATIC_RESOURCE = "P_Vehicle_Configuration_PSM__C_Actual_Resource_resetStaticResource"
-TOPIC_REPORT_ID_CONFLICT = "P_Vehicle_Configuration_PSM__C_Actual_Configured_Vehicle_reportIdConflict"
+ALARM_STATE_UNACKNOWLEDGED = nx.ALARM_STATE_UNACKNOWLEDGED
+ALARM_STATE_CLEARED = nx.ALARM_STATE_CLEARED
+ALARM_CATEGORY_CAUTION = nx.ALARM_CATEGORY_CAUTION
+ALARM_CATEGORY_WARNING = nx.ALARM_CATEGORY_WARNING
 
-TOPIC_DECOSIS_STATUS = "NGVA/Decosis/NodeStatus"
-TOPIC_DECOSIS_ALARM = "NGVA/Decosis/Alarm"
+TOPIC_ACTUAL_RESOURCE = nx.TOPIC_ACTUAL_RESOURCE
+TOPIC_REGISTRY_SERVICE = nx.TOPIC_REGISTRY_SERVICE
+TOPIC_REQUEST_RESOURCE_ID = nx.TOPIC_REQUEST_RESOURCE_ID
+TOPIC_RESOURCE_ID_MAPPING = nx.TOPIC_RESOURCE_ID_MAPPING
+TOPIC_SUPPLY_RESOURCE_ID = nx.TOPIC_SUPPLY_RESOURCE_ID
+TOPIC_RESET_STATIC_RESOURCE = nx.TOPIC_RESET_STATIC_RESOURCE
+TOPIC_REPORT_ID_CONFLICT = nx.TOPIC_REPORT_ID_CONFLICT
+TOPIC_ACTUAL_ALARM = nx.TOPIC_ACTUAL_ALARM
+TOPIC_ALARM_CONDITION_SPEC = nx.TOPIC_ALARM_CONDITION_SPEC
 
+HAS_CYCLONEDDS = nx.HAS_CYCLONEDDS
+T_IdentifierType = nx.ldm.T_IdentifierType
+T_DateTimeType = nx.ldm.T_DateTimeType
+T_uuidType = nx.vc_psm.T_uuidType
+T_Actual_Resource_StateType = nx.vc_psm.T_Actual_Resource_StateType
+C_Actual_Resource = nx.vc_psm.C_Actual_Resource
+C_Registry_Service = nx.vc_psm.C_Registry_Service
+C_Registry_Service_requestResourceId = nx.vc_psm.C_Registry_Service_requestResourceId
+C_Registry_Service_resourceIdMapping = nx.vc_psm.C_Registry_Service_resourceIdMapping
+C_Actual_Resource_supplyResourceId = nx.vc_psm.C_Actual_Resource_supplyResourceId
+C_Actual_Resource_resetStaticResource = nx.vc_psm.C_Actual_Resource_resetStaticResource
+C_Actual_Configured_Vehicle_reportIdConflict = nx.vc_psm.C_Actual_Configured_Vehicle_reportIdConflict
+C_Actual_Alarm = nx.alarms_psm.C_Actual_Alarm
+C_Alarm_Condition_Specification = nx.alarms_psm.C_Alarm_Condition_Specification
 
-def _int64_signed(val: int) -> int:
-    val &= (1 << 64) - 1
-    if val >= (1 << 63):
-        val -= 1 << 64
-    return val
-
-
-def uuid_hex_to_pair(uuid_hex: str) -> tuple:
-    raw = _uuid_mod.UUID(hex=uuid_hex).bytes
-    msb = _int64_signed(int.from_bytes(raw[:8], "big", signed=False))
-    lsb = _int64_signed(int.from_bytes(raw[8:], "big", signed=False))
-    return msb, lsb
-
-
-def pair_to_uuid_hex(msb: int, lsb: int) -> str:
-    raw = (msb & ((1 << 64) - 1)).to_bytes(8, "big") + (lsb & ((1 << 64) - 1)).to_bytes(8, "big")
-    return _uuid_mod.UUID(bytes=raw).hex
-
-
-def _make_types():
-    try:
-        from cyclonedds.idl import IdlStruct
-        import P_LDM_Common as ldm
-        import P_Vehicle_Configuration_PSM as vc
-
-        @dataclass
-        class DecosisNodeStatus(IdlStruct, typename="P_LDM_Common.DecosisNodeStatus"):
-            node_id: str
-            status: str
-            timestamp_ns: int
-            video_source_connected: bool
-            cid_connected: bool
-            qos_throttled: bool
-            throughput_mb_s: float
-            frames_count: int
-            fps: float
-            detail: str
-
-        @dataclass
-        class DecosisAlarm(IdlStruct, typename="P_Alarms_PSM.DecosisAlarm"):
-            alarm_id: str
-            source_node: str
-            category: str
-            state: str
-            message: str
-            timestamp_ns: int
-
-        return (
-            ldm.T_IdentifierType,
-            ldm.T_DateTimeType,
-            vc.T_uuidType,
-            vc.T_Actual_Resource_StateType,
-            vc.C_Actual_Resource,
-            vc.C_Registry_Service,
-            vc.C_Registry_Service_requestResourceId,
-            vc.C_Registry_Service_resourceIdMapping,
-            vc.C_Actual_Resource_supplyResourceId,
-            vc.C_Actual_Resource_resetStaticResource,
-            vc.C_Actual_Configured_Vehicle_reportIdConflict,
-            DecosisNodeStatus,
-            DecosisAlarm,
-            True,
-        )
-    except Exception:
-        @dataclass
-        class T_IdentifierType:
-            A_resourceId: int = 0
-            A_instanceId: int = 0
-
-        @dataclass
-        class T_DateTimeType:
-            A_second: int = 0
-            A_nanoseconds: int = 0
-
-        @dataclass
-        class T_uuidType:
-            A_MSB: int = 0
-            A_LSB: int = 0
-
-        class T_Actual_Resource_StateType:
-            L_Actual_Resource_StateType_Resource_Initialising = 0
-            L_Actual_Resource_StateType_Waiting_for_Dependant_Resources = 1
-            L_Actual_Resource_StateType_Running = 2
-            L_Actual_Resource_StateType_Off = 3
-
-        @dataclass
-        class C_Actual_Resource:
-            A_sourceID: T_IdentifierType
-            A_timeOfDataGeneration: T_DateTimeType
-            A_isRegistered: bool
-            A_serialNumber: str
-            A_uuid: T_uuidType
-            A_state: int
-            A_specification_sourceID: T_IdentifierType = field(default_factory=T_IdentifierType)
-            A_requiredByConfiguration_sourceID: T_IdentifierType = field(default_factory=T_IdentifierType)
-            A_notRequiredByConfiguration_sourceID: T_IdentifierType = field(default_factory=T_IdentifierType)
-            A_vehicleRegistry_sourceID: T_IdentifierType = field(default_factory=T_IdentifierType)
-            A_reliantResource_sourceID: List[T_IdentifierType] = field(default_factory=list)
-            A_dependantResource_sourceID: List[T_IdentifierType] = field(default_factory=list)
-            A_compositeResource_sourceID: T_IdentifierType = field(default_factory=T_IdentifierType)
-
-        @dataclass
-        class C_Registry_Service:
-            A_sourceID: T_IdentifierType
-            A_timeOfDataGeneration: T_DateTimeType
-            A_configuredVehicle_sourceID: T_IdentifierType
-            A_registeredResource_sourceID: List[T_IdentifierType] = field(default_factory=list)
-
-        @dataclass
-        class C_Registry_Service_requestResourceId:
-            A_recipientID: T_IdentifierType
-            A_sourceID: T_IdentifierType
-            A_referenceNum: int
-            A_timeOfDataGeneration: T_DateTimeType
-            A_uuid: T_uuidType
-
-        @dataclass
-        class C_Registry_Service_resourceIdMapping:
-            A_recipientID: T_IdentifierType
-            A_sourceID: T_IdentifierType
-            A_referenceNum: int
-            A_timeOfDataGeneration: T_DateTimeType
-            A_uuid: T_uuidType
-            A_descriptor: str
-
-        @dataclass
-        class C_Actual_Resource_supplyResourceId:
-            A_recipientID: T_IdentifierType
-            A_sourceID: T_IdentifierType
-            A_referenceNum: int
-            A_timeOfDataGeneration: T_DateTimeType
-            A_uuid: T_uuidType
-            A_resourceId: T_IdentifierType
-            A_descriptor: str
-
-        @dataclass
-        class C_Actual_Resource_resetStaticResource:
-            A_recipientID: T_IdentifierType
-            A_sourceID: T_IdentifierType
-            A_referenceNum: int
-            A_timeOfDataGeneration: T_DateTimeType
-            A_resource: T_IdentifierType
-
-        @dataclass
-        class C_Actual_Configured_Vehicle_reportIdConflict:
-            A_recipientID: T_IdentifierType
-            A_sourceID: T_IdentifierType
-            A_referenceNum: int
-            A_timeOfDataGeneration: T_DateTimeType
-            A_descriptor1: str
-            A_descriptor2: str
-            A_conflictId: T_IdentifierType
-
-        @dataclass
-        class DecosisNodeStatus:
-            node_id: str
-            status: str
-            timestamp_ns: int
-            video_source_connected: bool
-            cid_connected: bool
-            qos_throttled: bool
-            throughput_mb_s: float
-            frames_count: int
-            fps: float
-            detail: str
-
-        @dataclass
-        class DecosisAlarm:
-            alarm_id: str
-            source_node: str
-            category: str
-            state: str
-            message: str
-            timestamp_ns: int
-
-        return (
-            T_IdentifierType,
-            T_DateTimeType,
-            T_uuidType,
-            T_Actual_Resource_StateType,
-            C_Actual_Resource,
-            C_Registry_Service,
-            C_Registry_Service_requestResourceId,
-            C_Registry_Service_resourceIdMapping,
-            C_Actual_Resource_supplyResourceId,
-            C_Actual_Resource_resetStaticResource,
-            C_Actual_Configured_Vehicle_reportIdConflict,
-            DecosisNodeStatus,
-            DecosisAlarm,
-            False,
-        )
-
-
-(
-    T_IdentifierType,
-    T_DateTimeType,
-    T_uuidType,
-    T_Actual_Resource_StateType,
-    C_Actual_Resource,
-    C_Registry_Service,
-    C_Registry_Service_requestResourceId,
-    C_Registry_Service_resourceIdMapping,
-    C_Actual_Resource_supplyResourceId,
-    C_Actual_Resource_resetStaticResource,
-    C_Actual_Configured_Vehicle_reportIdConflict,
-    DecosisNodeStatus,
-    DecosisAlarm,
-    HAS_CYCLONEDDS,
-) = _make_types()
-
-
-def now_datetime() -> T_DateTimeType:
-    ns = time.time_ns()
-    return T_DateTimeType(A_second=ns // 1_000_000_000, A_nanoseconds=ns % 1_000_000_000)
-
-
-def make_uuid_struct(uuid_hex: str) -> T_uuidType:
-    msb, lsb = uuid_hex_to_pair(uuid_hex)
-    return T_uuidType(A_MSB=msb, A_LSB=lsb)
+now_datetime = nx.now_datetime
+make_uuid_struct = nx.make_uuid_struct
+uuid_hex_to_pair = nx.uuid_hex_to_pair
+pair_to_uuid_hex = nx.pair_to_uuid_hex
+ldm_str = nx.ldm_str
 
 
 class NgvaRegistryBus:
-    """CycloneDDS bus for the Decosis_Registry daemon (or in-memory mock for unit tests)."""
+    """CycloneDDS XCDR2 bus for Decosis_Registry (or in-memory mock for unit tests)."""
 
     def __init__(self, domain_id: int = 0, use_dds: bool = True) -> None:
         self.domain_id = domain_id
@@ -264,14 +59,18 @@ class NgvaRegistryBus:
         self.mock_supplied: List[C_Actual_Resource_supplyResourceId] = []
         self.mock_conflicts: List[C_Actual_Configured_Vehicle_reportIdConflict] = []
         self.mock_registry_state: List[C_Registry_Service] = []
-        self.mock_statuses: List[DecosisNodeStatus] = []
-        self.mock_alarms: List[DecosisAlarm] = []
+        self.mock_actual_resources_out: List[C_Actual_Resource] = []
+        self.mock_alarm_specs: List[C_Alarm_Condition_Specification] = []
+        self.mock_alarms_raw: List[C_Actual_Alarm] = []
+        self.mock_alarms: List[nx.AlarmView] = []
+        self.mock_statuses: List[nx.NodeStatusView] = []
         self.mock_resets_out: List[C_Actual_Resource_resetStaticResource] = []
 
         self._mock_actual_in: List[C_Actual_Resource] = []
         self._mock_req_in: List[C_Registry_Service_requestResourceId] = []
         self._mock_map_in: List[C_Registry_Service_resourceIdMapping] = []
         self._mock_reset_in: List[C_Actual_Resource_resetStaticResource] = []
+        self._last_self_resource: Optional[C_Actual_Resource] = None
 
         if self.use_dds:
             from cyclonedds.domain import DomainParticipant
@@ -280,7 +79,8 @@ class NgvaRegistryBus:
             from cyclonedds.sub import DataReader
             from cyclonedds.topic import Topic
 
-            reader_qos = Qos(Policy.History.KeepLast(32))
+            state_qos = nx.make_xcdr2_state_qos()
+            event_qos = nx.make_xcdr2_event_qos()
             participant_qos = Qos(
                 Policy.Userdata(f"node=Decosis_Registry;host={socket.gethostname()}".encode("utf-8"))
             )
@@ -293,45 +93,46 @@ class NgvaRegistryBus:
             t_sup = Topic(self._participant, TOPIC_SUPPLY_RESOURCE_ID, C_Actual_Resource_supplyResourceId)
             t_rst = Topic(self._participant, TOPIC_RESET_STATIC_RESOURCE, C_Actual_Resource_resetStaticResource)
             t_cnf = Topic(self._participant, TOPIC_REPORT_ID_CONFLICT, C_Actual_Configured_Vehicle_reportIdConflict)
-            t_status = Topic(self._participant, TOPIC_DECOSIS_STATUS, DecosisNodeStatus)
-            t_alarm = Topic(self._participant, TOPIC_DECOSIS_ALARM, DecosisAlarm)
+            t_alarm_spec = Topic(self._participant, TOPIC_ALARM_CONDITION_SPEC, C_Alarm_Condition_Specification)
+            t_alarm = Topic(self._participant, TOPIC_ACTUAL_ALARM, C_Actual_Alarm)
 
-            self._actual_reader = DataReader(self._participant, t_actual, qos=reader_qos)
-            self._req_reader = DataReader(self._participant, t_req, qos=reader_qos)
-            self._map_reader = DataReader(self._participant, t_map, qos=reader_qos)
-            self._reset_reader = DataReader(self._participant, t_rst, qos=reader_qos)
+            self._actual_reader = DataReader(self._participant, t_actual, qos=state_qos)
+            self._req_reader = DataReader(self._participant, t_req, qos=event_qos)
+            self._map_reader = DataReader(self._participant, t_map, qos=event_qos)
+            self._reset_reader = DataReader(self._participant, t_rst, qos=event_qos)
 
-            self._reg_writer = DataWriter(self._participant, t_reg)
-            self._sup_writer = DataWriter(self._participant, t_sup)
-            self._rst_writer = DataWriter(self._participant, t_rst)
-            self._cnf_writer = DataWriter(self._participant, t_cnf)
-            self._status_writer = DataWriter(self._participant, t_status)
-            self._alarm_writer = DataWriter(self._participant, t_alarm)
+            self._actual_writer = DataWriter(self._participant, t_actual, qos=state_qos)
+            self._reg_writer = DataWriter(self._participant, t_reg, qos=state_qos)
+            self._sup_writer = DataWriter(self._participant, t_sup, qos=event_qos)
+            self._rst_writer = DataWriter(self._participant, t_rst, qos=event_qos)
+            self._cnf_writer = DataWriter(self._participant, t_cnf, qos=event_qos)
+            self._alarm_spec_writer = DataWriter(self._participant, t_alarm_spec, qos=state_qos)
+            self._alarm_writer = DataWriter(self._participant, t_alarm, qos=state_qos)
 
     def poll_actual_resources(self) -> List[C_Actual_Resource]:
         if self.use_dds:
-            return [s for s in self._actual_reader.take(N=64) if isinstance(s, C_Actual_Resource)]
+            return nx.take_valid(self._actual_reader, C_Actual_Resource)
         out = list(self._mock_actual_in)
         self._mock_actual_in.clear()
         return out
 
     def poll_requests(self) -> List[C_Registry_Service_requestResourceId]:
         if self.use_dds:
-            return [s for s in self._req_reader.take(N=64) if isinstance(s, C_Registry_Service_requestResourceId)]
+            return nx.take_valid(self._req_reader, C_Registry_Service_requestResourceId)
         out = list(self._mock_req_in)
         self._mock_req_in.clear()
         return out
 
     def poll_mappings(self) -> List[C_Registry_Service_resourceIdMapping]:
         if self.use_dds:
-            return [s for s in self._map_reader.take(N=64) if isinstance(s, C_Registry_Service_resourceIdMapping)]
+            return nx.take_valid(self._map_reader, C_Registry_Service_resourceIdMapping)
         out = list(self._mock_map_in)
         self._mock_map_in.clear()
         return out
 
     def poll_resets(self) -> List[C_Actual_Resource_resetStaticResource]:
         if self.use_dds:
-            return [s for s in self._reset_reader.take(N=64) if isinstance(s, C_Actual_Resource_resetStaticResource)]
+            return nx.take_valid(self._reset_reader, C_Actual_Resource_resetStaticResource)
         out = list(self._mock_reset_in)
         self._mock_reset_in.clear()
         return out
@@ -360,17 +161,79 @@ class NgvaRegistryBus:
         else:
             self.mock_registry_state.append(msg)
 
-    def publish_status(self, msg: DecosisNodeStatus) -> None:
+    def publish_self_resource(
+        self,
+        resource_id: int,
+        registered_count: int,
+        detail: str,
+        status: str = "ONLINE",
+    ) -> nx.NodeStatusView:
+        res_msg = nx.build_actual_resource(
+            node_name="Decosis_Registry",
+            status=status,
+            resource_id=resource_id,
+            is_registered=True,
+        )
+        self._last_self_resource = res_msg
         if self.use_dds:
-            self._status_writer.write(msg)
+            self._actual_writer.write(res_msg)
         else:
-            self.mock_statuses.append(msg)
+            self.mock_actual_resources_out.append(res_msg)
 
-    def publish_alarm(self, msg: DecosisAlarm) -> None:
+        view = nx.NodeStatusView(
+            node_id="Decosis_Registry",
+            resource_id=resource_id,
+            status=status,
+            timestamp_ns=nx.datetime_to_ns(res_msg.A_timeOfDataGeneration),
+            frames_count=registered_count,
+            fps=1.0,
+            detail=detail,
+        )
+        if not self.use_dds:
+            self.mock_statuses.append(view)
+        return view
+
+    def publish_ngva_alarm(
+        self,
+        alarm_id: str,
+        category: str,
+        state: str,
+        message: str,
+        resource_id: int = 1001,
+    ) -> nx.AlarmView:
+        spec, alarm = nx.build_alarm_pair(
+            alarm_id=alarm_id,
+            source_node="Decosis_Registry",
+            category=category,
+            state=state,
+            message=message,
+            resource_id=resource_id,
+            subsystem="PCRS_Registry",
+        )
         if self.use_dds:
-            self._alarm_writer.write(msg)
+            self._alarm_spec_writer.write(spec)
+            self._alarm_writer.write(alarm)
         else:
-            self.mock_alarms.append(msg)
+            self.mock_alarm_specs.append(spec)
+            self.mock_alarms_raw.append(alarm)
+
+        view = nx.AlarmView(
+            alarm_id=alarm_id,
+            source_node="Decosis_Registry",
+            resource_id=resource_id,
+            instance_id=int(alarm.A_sourceID.A_instanceId),
+            category=category,
+            state=state,
+            message=message,
+            timestamp_ns=nx.datetime_to_ns(alarm.A_timeOfDataGeneration),
+        )
+        if not self.use_dds:
+            self.mock_alarms.append(view)
+        return view
+
+    def dispose_self(self) -> None:
+        if self.use_dds and self._last_self_resource is not None:
+            self._actual_writer.dispose(self._last_self_resource)
 
     # Mock injection helpers for unit tests
     def inject_actual_resource(self, msg: C_Actual_Resource) -> None:

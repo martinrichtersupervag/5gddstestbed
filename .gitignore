@@ -17,5 +17,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 
-# Oddelena platforma Vrstvy 2 (vlastni repozitar)
+# Oddelena platforma Vrstvy 2 a externi zdrojovy repozitar IDL_FILES.git
 SCTEST217/
+/idl/

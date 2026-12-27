@@ -36,8 +36,9 @@ class T_Composite_Resource_StateType(idl.IdlEnum, typename="P_Vehicle_Configurat
     L_Composite_Resource_StateType_terminationstate_0 = auto()
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_SoftwareVersionType(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.T_SoftwareVersionType"):
     A_moduleName: 'P_LDM_Common.T_ShortString'
     A_moduleVersionNumber: 'P_LDM_Common.T_ShortString'
@@ -51,18 +52,20 @@ class T_OperatingModeType(idl.IdlEnum, typename="P_Vehicle_Configuration_PSM.T_O
     L_OperatingModeType_RemoteControl = auto()
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_uuidType(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.T_uuidType"):
     A_MSB: 'P_LDM_Common.T_Int64'
     A_LSB: 'P_LDM_Common.T_Int64'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_System(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_System"):
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_systemName: 'P_LDM_Common.T_ShortString'
     A_state: 'P_Vehicle_Configuration_PSM.T_System_StateType'
@@ -71,33 +74,39 @@ class C_System(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_System"):
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Actual_Configured_Vehicle_setEquipmentPowerLevel(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Actual_Configured_Vehicle_setEquipmentPowerLevel"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_level: 'P_LDM_Common.T_Int16'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Actual_Configured_Vehicle_setOperatingMode(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Actual_Configured_Vehicle_setOperatingMode"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_mode: 'P_Vehicle_Configuration_PSM.T_OperatingModeType'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Actual_Configured_Vehicle_reportIdConflict(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Actual_Configured_Vehicle_reportIdConflict"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_descriptor1: 'P_LDM_Common.T_LongString'
@@ -106,21 +115,24 @@ class C_Actual_Configured_Vehicle_reportIdConflict(idl.IdlStruct, typename="P_Ve
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Actual_Configured_Vehicle_setBattleOverride(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Actual_Configured_Vehicle_setBattleOverride"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_battleOverride: 'P_LDM_Common.T_Boolean'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Actual_Configured_Vehicle(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Actual_Configured_Vehicle"):
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_vehicleId: 'P_LDM_Common.T_IdentifierType'
     A_battleOverride: 'P_LDM_Common.T_Boolean'
@@ -135,11 +147,13 @@ class C_Actual_Configured_Vehicle(idl.IdlStruct, typename="P_Vehicle_Configurati
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Actual_Resource_supplyResourceId(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Actual_Resource_supplyResourceId"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_uuid: 'P_Vehicle_Configuration_PSM.T_uuidType'
@@ -148,33 +162,39 @@ class C_Actual_Resource_supplyResourceId(idl.IdlStruct, typename="P_Vehicle_Conf
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Actual_Resource_resetStaticResource(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Actual_Resource_resetStaticResource"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_resource: 'P_LDM_Common.T_IdentifierType'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Actual_Resource_deleteDynamicResource(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Actual_Resource_deleteDynamicResource"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_resource: 'P_LDM_Common.T_IdentifierType'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Actual_Resource_createDynamicResource(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Actual_Resource_createDynamicResource"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_uuid: 'P_Vehicle_Configuration_PSM.T_uuidType'
@@ -182,20 +202,23 @@ class C_Actual_Resource_createDynamicResource(idl.IdlStruct, typename="P_Vehicle
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Actual_Resource_identifyResourceDependants(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Actual_Resource_identifyResourceDependants"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Actual_Resource(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Actual_Resource"):
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_isRegistered: 'P_LDM_Common.T_Boolean'
     A_serialNumber: 'P_LDM_Common.T_ShortString'
@@ -211,10 +234,11 @@ class C_Actual_Resource(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_A
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Configured_Vehicle_Specification(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Configured_Vehicle_Specification"):
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_vehicleTypeName: 'P_LDM_Common.T_ShortString'
     A_battleOverrideSupported: 'P_LDM_Common.T_Boolean'
@@ -225,10 +249,11 @@ class C_Configured_Vehicle_Specification(idl.IdlStruct, typename="P_Vehicle_Conf
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Resource_Specification(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Resource_Specification"):
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_resourceTypeName: 'P_LDM_Common.T_ShortString'
     A_descriptor: 'P_LDM_Common.T_LongString'
@@ -250,22 +275,26 @@ class C_Resource_Specification(idl.IdlStruct, typename="P_Vehicle_Configuration_
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Registry_Service_requestResourceId(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Registry_Service_requestResourceId"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_uuid: 'P_Vehicle_Configuration_PSM.T_uuidType'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Registry_Service_resourceIdMapping(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Registry_Service_resourceIdMapping"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_uuid: 'P_Vehicle_Configuration_PSM.T_uuidType'
@@ -273,20 +302,22 @@ class C_Registry_Service_resourceIdMapping(idl.IdlStruct, typename="P_Vehicle_Co
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Registry_Service(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Registry_Service"):
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_configuredVehicle_sourceID: 'P_LDM_Common.T_IdentifierType'
     A_registeredResource_sourceID: types.sequence['P_LDM_Common.T_IdentifierType']
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Installed_Software_Version(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Installed_Software_Version"):
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_softwareModule: 'P_Vehicle_Configuration_PSM.T_SoftwareVersionType'
     A_checksum: 'P_LDM_Common.T_LongString'
@@ -294,32 +325,37 @@ class C_Installed_Software_Version(idl.IdlStruct, typename="P_Vehicle_Configurat
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Composite_Resource_removeFromCompositeResource(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Composite_Resource_removeFromCompositeResource"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_removeResource: 'P_LDM_Common.T_IdentifierType'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Composite_Resource_addToCompositeResource(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Composite_Resource_addToCompositeResource"):
     A_recipientID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_recipientID")
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_referenceNum: 'P_LDM_Common.T_Int32'
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_addResource: 'P_LDM_Common.T_IdentifierType'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
 class C_Composite_Resource(idl.IdlStruct, typename="P_Vehicle_Configuration_PSM.C_Composite_Resource"):
     A_sourceID: 'P_LDM_Common.T_IdentifierType'
+    annotate.key("A_sourceID")
     A_timeOfDataGeneration: 'P_LDM_Common.T_DateTimeType'
     A_CompositeResourceName: 'P_LDM_Common.T_ShortString'
     A_resourceDescription: 'P_LDM_Common.T_MediumString'

@@ -1,4 +1,3 @@
-import os
 import sys
 import unittest
 from pathlib import Path
@@ -21,7 +20,7 @@ class TestDdsDiscoveryExporter(unittest.TestCase):
         self.assertEqual(host, "dds-node")
         self.assertEqual(exp.parse_user_data(None), ("", ""))
 
-    def test_extract_qos_summary_from_mock_policies(self) -> None:
+    def test_extract_qos_summary_with_xcdr2_representation(self) -> None:
         class FakePolicy:
             def __init__(self, r: str) -> None:
                 self._r = r
@@ -33,11 +32,13 @@ class TestDdsDiscoveryExporter(unittest.TestCase):
             FakePolicy("Policy.Reliability.Reliable(max_blocking_time=100000000)"),
             FakePolicy("Policy.Durability.TransientLocal"),
             FakePolicy("Policy.History.KeepLast(depth=32)"),
+            FakePolicy("Policy.DataRepresentation(use_cdrv0_representation=False, use_xcdrv2_representation=True)"),
         ]
         summary = exp.extract_qos_summary(qos)
         self.assertEqual(summary["reliability"], "Reliable")
         self.assertEqual(summary["durability"], "TransientLocal")
         self.assertEqual(summary["history"], "KeepLast(32)")
+        self.assertEqual(summary["representation"], "XCDR2")
 
     def test_discovery_enrichment_and_self_filtering(self) -> None:
         self.state.self_participant_key = "self-guid"
@@ -50,9 +51,9 @@ class TestDdsDiscoveryExporter(unittest.TestCase):
             role="sub",
             key="self-r1",
             participant_key="self-guid",
-            topic="NGVA/Decosis/NodeStatus",
-            type_name="P_LDM_Common::DecosisNodeStatus",
-            qos_summary={"reliability": "BestEffort", "durability": "Volatile", "history": "KeepLast(32)"},
+            topic="P_Vehicle_Configuration_PSM__C_Actual_Resource",
+            type_name="P_Vehicle_Configuration_PSM::C_Actual_Resource",
+            qos_summary={"reliability": "Reliable", "durability": "TransientLocal", "history": "KeepLast(32)"},
             instance_handle=10,
         )
         # Gateway writer + HUMS reader
@@ -60,32 +61,48 @@ class TestDdsDiscoveryExporter(unittest.TestCase):
             role="pub",
             key="gw-w1",
             participant_key="gw-guid",
-            topic="NGVA/Decosis/NodeStatus",
-            type_name="P_LDM_Common::DecosisNodeStatus",
-            qos_summary={"reliability": "Reliable", "durability": "Volatile", "history": "KeepLast(1)"},
+            topic="P_Vehicle_Configuration_PSM__C_Actual_Resource",
+            type_name="P_Vehicle_Configuration_PSM::C_Actual_Resource",
+            qos_summary={
+                "reliability": "Reliable",
+                "durability": "TransientLocal",
+                "history": "KeepLast(32)",
+                "representation": "XCDR2",
+            },
             instance_handle=11,
         )
         self.state.upsert_endpoint(
             role="sub",
             key="hums-r1",
             participant_key="hums-guid",
-            topic="NGVA/Decosis/NodeStatus",
-            type_name="P_LDM_Common::DecosisNodeStatus",
-            qos_summary={"reliability": "BestEffort", "durability": "Volatile", "history": "KeepLast(32)"},
+            topic="P_Vehicle_Configuration_PSM__C_Actual_Resource",
+            type_name="P_Vehicle_Configuration_PSM::C_Actual_Resource",
+            qos_summary={
+                "reliability": "Reliable",
+                "durability": "TransientLocal",
+                "history": "KeepLast(32)",
+                "representation": "XCDR2",
+            },
             instance_handle=12,
         )
 
-        self.state.record_message("NGVA/Decosis/NodeStatus", "Decosis_gateway", ts=1700000000.0)
-        self.state.record_message("NGVA/Decosis/NodeStatus", "Decosis_gateway", ts=1700000001.0)
+        self.state.record_message("P_Vehicle_Configuration_PSM__C_Actual_Resource", "Decosis_gateway", ts=1700000000.0)
+        self.state.record_message("P_Vehicle_Configuration_PSM__C_Actual_Resource", "Decosis_gateway", ts=1700000001.0)
 
         prom = self.state.format_prometheus_metrics()
         self.assertIn("dds_discovery_participants 2", prom)
         self.assertIn("dds_discovery_writers 1", prom)
         self.assertIn("dds_discovery_readers 1", prom)
         self.assertNotIn("dds-discovery-exporter", prom)
-        self.assertIn('role="pub",host="dds-node",node="Decosis_gateway",topic="NGVA/Decosis/NodeStatus"', prom)
+        self.assertIn(
+            'role="pub",host="dds-node",node="Decosis_gateway",topic="P_Vehicle_Configuration_PSM__C_Actual_Resource"',
+            prom,
+        )
         self.assertIn('channel="5QI_82_URLLC"', prom)
-        self.assertIn('dds_topic_messages_total{topic="NGVA/Decosis/NodeStatus",host="dds-node",node="Decosis_gateway"} 2', prom)
+        self.assertIn(
+            'dds_topic_messages_total{topic="P_Vehicle_Configuration_PSM__C_Actual_Resource",host="dds-node",node="Decosis_gateway"} 2',
+            prom,
+        )
         self.assertIn("dds_qos_mismatch_count 0", prom)
 
         # Removing by handle cleans up endpoint
@@ -93,26 +110,31 @@ class TestDdsDiscoveryExporter(unittest.TestCase):
         prom2 = self.state.format_prometheus_metrics()
         self.assertIn("dds_discovery_writers 0", prom2)
 
-    def test_qos_mismatch_detection(self) -> None:
+    def test_qos_and_representation_mismatch_detection(self) -> None:
         endpoints = [
             {
                 "role": "pub",
                 "node": "Decosis_gateway",
-                "topic": "NGVA/Decosis/Alarm",
+                "topic": "P_Alarms_PSM__C_Actual_Alarm",
                 "reliability": "BestEffort",
                 "durability": "Volatile",
+                "representation": "XCDR1",
             },
             {
                 "role": "sub",
                 "node": "Decosis_HUMS",
-                "topic": "NGVA/Decosis/Alarm",
+                "topic": "P_Alarms_PSM__C_Actual_Alarm",
                 "reliability": "Reliable",
                 "durability": "TransientLocal",
+                "representation": "XCDR2",
             },
         ]
         mismatches = exp.detect_qos_mismatches(endpoints)
         reasons = {m["reason"] for m in mismatches}
-        self.assertEqual(reasons, {"reliability_incompatible", "durability_incompatible"})
+        self.assertEqual(
+            reasons,
+            {"reliability_incompatible", "durability_incompatible", "representation_incompatible"},
+        )
 
 
 if __name__ == "__main__":

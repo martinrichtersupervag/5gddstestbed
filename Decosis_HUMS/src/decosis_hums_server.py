@@ -357,7 +357,15 @@ def make_handler(store: HumsStateStore, bus: NgvaHumsBus):
 
 
 def run_hums(host: str, port: int, use_dds: bool = True) -> None:
-    bus = NgvaHumsBus(use_dds=use_dds)
+    from ngva_registry_client import RegistryClient
+
+    reg_client = RegistryClient(
+        node_name="Decosis_HUMS",
+        serial_number="DECOSIS-HUMS-01",
+        descriptor="NGVA_HUMS_Monitoring_01",
+    )
+    hums_rid = reg_client.resource_id or 1101
+    bus = NgvaHumsBus(use_dds=use_dds, hums_rid=hums_rid)
     store = HumsStateStore(dds_enabled=bus.use_dds)
     running = True
 
@@ -369,6 +377,7 @@ def run_hums(host: str, port: int, use_dds: bool = True) -> None:
     signal.signal(signal.SIGTERM, _stop)
 
     def _dds_loop():
+        last_hb = 0.0
         while running:
             for st in bus.poll_statuses():
                 store.update_node_status(st)
@@ -376,16 +385,23 @@ def run_hums(host: str, port: int, use_dds: bool = True) -> None:
                 store.update_alarm(al)
             for tr in bus.poll_tracks():
                 store.add_track(tr)
+            now = time.monotonic()
+            if (now - last_hb) >= 1.0:
+                bus.publish_self_heartbeat(uuid_hex=reg_client.identity.uuid_hex)
+                last_hb = now
             time.sleep(0.2)
 
     threading.Thread(target=_dds_loop, daemon=True).start()
 
     server = ThreadingHTTPServer((host, port), make_handler(store, bus))
     server.timeout = 1.0
-    print(f"[Decosis_HUMS] Web server listening on http://{host}:{port} (DDS={bus.use_dds})", flush=True)
-    while running:
-        server.handle_request()
-    server.server_close()
+    print(f"[Decosis_HUMS] Web server listening on http://{host}:{port} (XCDR2 DDS={bus.use_dds})", flush=True)
+    try:
+        while running:
+            server.handle_request()
+    finally:
+        bus.dispose_self()
+        server.server_close()
 
 
 def main() -> None:

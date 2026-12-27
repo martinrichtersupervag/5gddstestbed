@@ -1,0 +1,345 @@
+#ifndef NGVA_XCDR2_VEHICLE_CONFIGURATION_PSM_IDL
+#define NGVA_XCDR2_VEHICLE_CONFIGURATION_PSM_IDL
+
+// OMG IDL 4.2 / DDS-XTypes 1.3 XCDR2 schema generated from NGVA 1.0 (Vehicle_Configuration_PSM.idl)
+// Extensibility: @appendable | Nested value types: @nested | Keys: @key
+
+#include "LDM_Common.idl"
+
+// Supports the configuration and startup of the vehicle.
+// 
+// Responsibilities of this domain are:
+// provide Resource Id to all resources on the vehicle;
+// identify any Resource Id conflicts that may arise;
+// ensure correct start up of all resources by monitoring resource dependencies.
+// 
+module P_Vehicle_Configuration_PSM
+{
+   @appendable
+   enum T_System_StateType
+   {
+      L_System_StateType_Disabled,
+      L_System_StateType_Enabled
+   };
+
+   @appendable
+   enum T_Actual_Resource_StateType
+   {
+      L_Actual_Resource_StateType_Resource_Initialising,
+      L_Actual_Resource_StateType_Waiting_for_Dependant_Resources,
+      L_Actual_Resource_StateType_Running,
+      L_Actual_Resource_StateType_Off
+   };
+
+   @appendable
+   enum T_Composite_Resource_StateType
+   {
+      L_Composite_Resource_StateType_Resource_Initialising,
+      L_Composite_Resource_StateType_Waiting_for_Dependant_Resources,
+      L_Composite_Resource_StateType_Running,
+      L_Composite_Resource_StateType_terminationstate_0
+   };
+
+   // Identifies the software installed.
+   @appendable
+   @nested
+   struct T_SoftwareVersionType
+   {
+      P_LDM_Common::T_ShortString A_moduleName;
+      P_LDM_Common::T_ShortString A_moduleVersionNumber;
+   };
+
+   // Defines the vehicle operating modes 
+   @appendable
+   enum T_OperatingModeType
+   {
+      L_OperatingModeType_Off,
+      L_OperatingModeType_Operational,
+      L_OperatingModeType_Standby,
+      L_OperatingModeType_Maintenance,
+      L_OperatingModeType_Training,
+      L_OperatingModeType_RemoteControl
+   };
+
+   // Stores a 128-bit UUID as 2 64-bit integers (low and high).
+   @appendable
+   @nested
+   struct T_uuidType
+   {
+      P_LDM_Common::T_Int64 A_MSB;
+      P_LDM_Common::T_Int64 A_LSB;
+   };
+
+   // The system being operated e.g Warrior, Challenger etc.
+   @appendable
+   struct C_System
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_systemName;
+      T_System_StateType A_state;
+      sequence <P_LDM_Common::T_IdentifierType> A_configuredVehicleSpecification_sourceID;
+      P_LDM_Common::T_IdentifierType A_currentConfiguredVehicle_sourceID;
+   };
+
+   @appendable
+   struct C_Actual_Configured_Vehicle_setEquipmentPowerLevel
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Int16 A_level;
+   };
+
+   // Sets the operating mode of the vehicle.
+   @appendable
+   struct C_Actual_Configured_Vehicle_setOperatingMode
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_OperatingModeType A_mode;
+   };
+
+   // Reports that at least 2 Descriptors have been assigned the same ResourceID.
+   @appendable
+   struct C_Actual_Configured_Vehicle_reportIdConflict
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_LongString A_descriptor1;
+      P_LDM_Common::T_LongString A_descriptor2;
+      P_LDM_Common::T_IdentifierType A_conflictId;
+   };
+
+   // Sets the value of the battleOverride attribute.
+   @appendable
+   struct C_Actual_Configured_Vehicle_setBattleOverride
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_battleOverride;
+   };
+
+   // The specific vehicle configuration. All vehicles of the same variant may not be configured with identical resources.
+   // 
+   @appendable
+   struct C_Actual_Configured_Vehicle
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_vehicleId;
+      P_LDM_Common::T_Boolean A_battleOverride;
+      P_LDM_Common::T_Int16 A_equipmentPowerLevel;
+      T_OperatingModeType A_operatingMode;
+      P_LDM_Common::T_IdentifierType A_configuredVehicleSpecification_sourceID;
+      P_LDM_Common::T_IdentifierType A_vehicleSystem_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_requiredResource_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_missingSpecification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_surplusResource_sourceID;
+      P_LDM_Common::T_IdentifierType A_vehicleRegistry_sourceID;
+   };
+
+   // Provides a single ResourceID from the Registry to the Resource. The ResourceID  is also associated with a Descriptor and a UUID.
+   @appendable
+   struct C_Actual_Resource_supplyResourceId
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_uuidType A_uuid;
+      P_LDM_Common::T_IdentifierType A_resourceId;
+      P_LDM_Common::T_LongString A_descriptor;
+   };
+
+   // Instructs the specified Resource to delete its locally stored Descriptor and ResourceID.
+   @appendable
+   struct C_Actual_Resource_resetStaticResource
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_resource;
+   };
+
+   // Deletes an instance of a Dynamic resource. This is usually carried out when the resource is no longer required.
+   @appendable
+   struct C_Actual_Resource_deleteDynamicResource
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_resource;
+   };
+
+   // Creates an instance of a Dynamic resource. 
+   @appendable
+   struct C_Actual_Resource_createDynamicResource
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_uuidType A_uuid;
+      P_LDM_Common::T_LongString A_descriptor;
+   };
+
+   // Identifies all the dependant resources for a particular resource. This ensures that a resource will not be started before all its dependants have been started.
+   @appendable
+   struct C_Actual_Resource_identifyResourceDependants
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+   };
+
+   // A resource used by a platform.
+   @appendable
+   struct C_Actual_Resource
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_isRegistered;
+      P_LDM_Common::T_ShortString A_serialNumber;
+      T_uuidType A_uuid;
+      T_Actual_Resource_StateType A_state;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+      P_LDM_Common::T_IdentifierType A_requiredByConfiguration_sourceID;
+      P_LDM_Common::T_IdentifierType A_notRequiredByConfiguration_sourceID;
+      P_LDM_Common::T_IdentifierType A_vehicleRegistry_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_reliantResource_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_dependantResource_sourceID;
+      P_LDM_Common::T_IdentifierType A_compositeResource_sourceID;
+   };
+
+   // The specification of the particular configuration for this vehicle. All vehicles of the same variant may not have identical specification of resources.
+   @appendable
+   struct C_Configured_Vehicle_Specification
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_vehicleTypeName;
+      P_LDM_Common::T_Boolean A_battleOverrideSupported;
+      P_LDM_Common::T_Int16 A_availableEquipmentPowerLevels;
+      P_LDM_Common::T_IdentifierType A_vehicleSystem_sourceID;
+      P_LDM_Common::T_IdentifierType A_configuredVehicle_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_resourceSpecification_sourceID;
+   };
+
+   // The specification of the static parameters of a particular resource.
+   @appendable
+   struct C_Resource_Specification
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_resourceTypeName;
+      P_LDM_Common::T_LongString A_descriptor;
+      P_LDM_Common::T_Boolean A_isOffCapable;
+      P_LDM_Common::T_Boolean A_isOnCapable;
+      P_LDM_Common::T_Boolean A_isStandbyCapable;
+      P_LDM_Common::T_Boolean A_isMaintenanceCapable;
+      P_LDM_Common::T_Boolean A_isTrainingCapable;
+      P_LDM_Common::T_Boolean A_isRemoteControlCapable;
+      P_LDM_Common::T_MediumString A_description;
+      P_LDM_Common::T_ShortString A_manufacturer;
+      P_LDM_Common::T_ShortString A_productName;
+      P_LDM_Common::T_Int16 A_issueNumber;
+      P_LDM_Common::T_ShortString A_natoStockNumber;
+      P_LDM_Common::T_IdentifierType A_specifiedResource_sourceID;
+      P_LDM_Common::T_IdentifierType A_missingFromConfiguration_sourceID;
+      P_LDM_Common::T_IdentifierType A_configuredVehicleSpecification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_includedSoftware_sourceID;
+   };
+
+   // Requests the ResourceID Registry to report the ResourceID and Descriptor associated with a particular UUID.
+   @appendable
+   struct C_Registry_Service_requestResourceId
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_uuidType A_uuid;
+   };
+
+   // Requests the ResourceID Registry to associate a UUID with a particular ResourceID/Descriptor.
+   @appendable
+   struct C_Registry_Service_resourceIdMapping
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_uuidType A_uuid;
+      P_LDM_Common::T_LongString A_descriptor;
+   };
+
+   // This is a  service provided on a vehicle that manages the relationship between Resources, ResourceIDs and Descriptors.
+   @appendable
+   struct C_Registry_Service
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_configuredVehicle_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_registeredResource_sourceID;
+   };
+
+   // Identifies the all installed software, including specific software versions, on a Resource.
+   @appendable
+   struct C_Installed_Software_Version
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_SoftwareVersionType A_softwareModule;
+      P_LDM_Common::T_LongString A_checksum;
+      P_LDM_Common::T_IdentifierType A_specification_sourceID;
+   };
+
+   // Where a composite resource has been created this represents removing either a singular resource or a composite resource from the composite.
+   @appendable
+   struct C_Composite_Resource_removeFromCompositeResource
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_removeResource;
+   };
+
+   // Where a composite resource has been created this represents adding either a singular resource or another composite resource to the composite.
+   @appendable
+   struct C_Composite_Resource_addToCompositeResource
+   {
+      @key P_LDM_Common::T_IdentifierType A_recipientID;
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_Int32 A_referenceNum;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_IdentifierType A_addResource;
+   };
+
+   // A composite resource (i.e a number of resources acting as a singular resource). An example of a composite resource could be the main armament and the laser range finder both assigned to the Gunner.
+   // 
+   @appendable
+   struct C_Composite_Resource
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_ShortString A_CompositeResourceName;
+      P_LDM_Common::T_MediumString A_resourceDescription;
+      T_Composite_Resource_StateType A_state;
+      sequence <P_LDM_Common::T_IdentifierType> A_componentResource_sourceID;
+      P_LDM_Common::T_IdentifierType A_Actual_Resource_sourceID;
+   };
+};
+
+#endif // NGVA_XCDR2_VEHICLE_CONFIGURATION_PSM_IDL

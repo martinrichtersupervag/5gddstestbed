@@ -939,6 +939,7 @@
           [Service]
           Type=simple
           Environment=CYCLONEDDS_URI=file:///etc/cyclonedds.xml
+          Environment=PYTHONPATH=/opt/decosis/Decosis_HUMS/src
           ExecStart=/usr/bin/python3 -u /usr/local/bin/dds_discovery_exporter.py --port 9106 --meta /opt/decosis/topics_meta.json
           Restart=always
           RestartSec=3

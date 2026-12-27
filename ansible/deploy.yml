@@ -155,30 +155,38 @@
       when: "'ros2_nodes' in group_names"
       changed_when: false
 
-    - name: "Nasazeni pasivniho dds_qos_auditor.py a dds_discovery_exporter.py na monitor-node"
+    - name: "Nasazeni pasivniho dds_qos_auditor.py, dds_discovery_exporter.py a topics_meta.json na monitor-node"
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../{{ item.src }}"
         dest: "{{ item.dest }}"
-        mode: "0755"
+        mode: "{{ item.mode }}"
       loop:
-        - { src: "scripts/dds_qos_auditor.py", dest: "/usr/local/bin/dds_qos_auditor.py" }
-        - { src: "files/dds_discovery_exporter.py", dest: "/usr/local/bin/dds_discovery_exporter.py" }
+        - { src: "scripts/dds_qos_auditor.py", dest: "/usr/local/bin/dds_qos_auditor.py", mode: "0755" }
+        - { src: "files/dds_discovery_exporter.py", dest: "/usr/local/bin/dds_discovery_exporter.py", mode: "0755" }
+        - { src: "files/topics_meta.json", dest: "/opt/decosis/topics_meta.json", mode: "0644" }
       when: "'monitoring_nodes' in group_names"
 
     - name: "Konfigurace topics_meta.json a systemd sluzby dds-discovery-exporter (:9106) na monitor-node"
       ansible.builtin.shell: |
         set -e
         mkdir -p /opt/decosis
-        cat > /opt/decosis/topics_meta.json <<'EOF'
-        {
-          "hosts": {
+        python3 - <<'PY'
+        import json
+        p = "/opt/decosis/topics_meta.json"
+        try:
+            data = json.load(open(p, encoding="utf-8"))
+        except Exception:
+            data = {}
+        data["hosts"] = {
             "{{ dds_ip }}": "{{ hostvars[groups['dds_nodes'][0]].inventory_hostname }}",
             "{{ ros2_ip }}": "{{ hostvars[groups['ros2_nodes'][0]].inventory_hostname }}",
             "{{ gw_ip }}": "{{ hostvars[groups['gateway_nodes'][0]].inventory_hostname }}",
-            "{{ mon_ip }}": "{{ hostvars[groups['monitoring_nodes'][0]].inventory_hostname }}"
-          }
+            "{{ mon_ip }}": "{{ hostvars[groups['monitoring_nodes'][0]].inventory_hostname }}",
+            "{{ reg_ip }}": "registry-node",
         }
-        EOF
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+        PY
         rm -f /tmp/discovery_exporter.log
         cat > /etc/systemd/system/dds-discovery-exporter.service <<'EOF'
         [Unit]
@@ -188,6 +196,7 @@
         [Service]
         Type=simple
         Environment="CYCLONEDDS_URI=file:///etc/cyclonedds.xml"
+        Environment="PYTHONPATH=/opt/decosis/Decosis_HUMS/src"
         Environment="DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }}"
         ExecStart=/usr/bin/python3 -u /usr/local/bin/dds_discovery_exporter.py --port 9106 --meta /opt/decosis/topics_meta.json --domain-id {{ dds_domain_id | default(0) | int }}
         StandardOutput=append:/tmp/discovery_exporter.log

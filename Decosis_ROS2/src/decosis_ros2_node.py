@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""Decosis_ROS2 streamer node.
+"""Decosis_ROS2 external 5G video + KLV streamer node.
 
-Sends 3 test 400x400 JPEG images (cervena.jpg, modra.jpg, zelena.jpg) at 1 Hz
-with KLV metadata (3 random coordinates per image) over the 5G network
-to Decosis_gateway. Also optionally publishes NGVA NodeStatus heartbeat.
+Sends 3 synthetic 400x400 JPEG images (cervena.jpg, modra.jpg, zelena.jpg) at 1 Hz
+with KLV metadata (3 random WGS84 coordinates per frame) over the 5G network
+(TCP port 5000, DSCP 46 / 5QI 82) to Decosis_gateway.
+
+Architectural boundary (NGVA / Issue #2):
+- Decosis_ROS2 operates strictly in the external 5G/drone segment (non-NGVA).
+- It has NO direct NGVA DDS participant or topics; on the internal NGVA DDS bus,
+  Decosis_gateway proxies this source as Resource ID 3001 (P_Video_PSM::C_Actual_Video_Source
+  and P_Vehicle_Configuration_PSM::C_Actual_Resource).
 """
 
 import argparse
@@ -11,7 +17,6 @@ import os
 import signal
 import socket
 import struct
-import sys
 import time
 from pathlib import Path
 from typing import Optional
@@ -30,102 +35,6 @@ def build_wire_packet(frame_id: int, klv_bytes: bytes, jpeg_bytes: bytes) -> byt
     return header + klv_bytes + jpeg_bytes
 
 
-class OptionalNgvaHeartbeat:
-    """Publishes Decosis_ROS2 NodeStatus and listens for BLOCK/UNBLOCK commands on NGVA DDS."""
-
-    def __init__(self, enabled: bool = True) -> None:
-        self.writer = None
-        self.qos_reader = None
-        self._cls = None
-        if not enabled:
-            return
-        try:
-            from dataclasses import dataclass
-            from cyclonedds.domain import DomainParticipant
-            from cyclonedds.topic import Topic
-            from cyclonedds.pub import DataWriter
-            from cyclonedds.sub import DataReader
-            from cyclonedds.qos import Qos, Policy
-            from cyclonedds.idl import IdlStruct
-
-            @dataclass
-            class DecosisNodeStatus(IdlStruct, typename="P_LDM_Common.DecosisNodeStatus"):
-                node_id: str
-                status: str
-                timestamp_ns: int
-                video_source_connected: bool
-                cid_connected: bool
-                qos_throttled: bool
-                throughput_mb_s: float
-                frames_count: int
-                fps: float
-                detail: str
-
-            @dataclass
-            class DecosisQoSCommand(IdlStruct, typename="P_Video_PSM.DecosisQoSCommand"):
-                command_id: int
-                target_node: str
-                action: str
-                max_fps: float
-                timestamp_ns: int
-
-            import socket
-            participant_qos = Qos(
-                Policy.Userdata(f"node=Decosis_ROS2;host={socket.gethostname()}".encode("utf-8"))
-            )
-            self._participant = DomainParticipant(qos=participant_qos)
-            self._topic = Topic(self._participant, "NGVA/Decosis/NodeStatus", DecosisNodeStatus)
-            self._qos_topic = Topic(self._participant, "NGVA/Decosis/QoSCommand", DecosisQoSCommand)
-            self.writer = DataWriter(self._participant, self._topic)
-            self.qos_reader = DataReader(self._participant, self._qos_topic, qos=Qos(Policy.History.KeepLast(32)))
-            self._cls = DecosisNodeStatus
-        except Exception as exc:
-            print(f"[Decosis_ROS2] NGVA DDS heartbeat disabled ({exc})", flush=True)
-
-    def poll_block_state(self, currently_blocked: bool) -> bool:
-        if not self.qos_reader:
-            return currently_blocked
-        blocked = currently_blocked
-        for cmd in self.qos_reader.take(N=64):
-            if not hasattr(cmd, "target_node"):
-                continue
-            if cmd.target_node == "Decosis_ROS2":
-                act = cmd.action.upper()
-                if act == "BLOCK":
-                    blocked = True
-                    print("[Decosis_ROS2] Node BLOCKED via NGVA command", flush=True)
-                elif act == "UNBLOCK":
-                    blocked = False
-                    print("[Decosis_ROS2] Node UNBLOCKED via NGVA command", flush=True)
-        return blocked
-
-    def publish(self, frames_sent: int, throughput_mb_s: float, fps: float, connected: bool, blocked: bool = False) -> None:
-        if not self.writer or not self._cls:
-            return
-        if blocked:
-            status = "BLOCKED"
-            detail = "Zablokováno z HUMS (přenos pozastaven)"
-        elif connected:
-            status = "ONLINE"
-            detail = "Streaming 400x400 JPEG + KLV over 5G"
-        else:
-            status = "DEGRADED"
-            detail = "Reconnecting to Decosis_gateway"
-        msg = self._cls(
-            node_id="Decosis_ROS2",
-            status=status,
-            timestamp_ns=time.time_ns(),
-            video_source_connected=not blocked,
-            cid_connected=False,
-            qos_throttled=False,
-            throughput_mb_s=0.0 if blocked else round(throughput_mb_s, 8),
-            frames_count=frames_sent,
-            fps=0.0 if blocked else round(fps, 2),
-            detail=detail,
-        )
-        self.writer.write(msg)
-
-
 def run_streamer(
     gateway_host: str,
     gateway_port: int,
@@ -133,11 +42,11 @@ def run_streamer(
     fps: float = 1.0,
     dscp: int = 46,
     max_frames: int = 0,
-    enable_dds: bool = True,
+    enable_dds: bool = False,  # Kept for backwards CLI/test signature compatibility (external segment has no NGVA DDS)
 ) -> int:
+    _ = enable_dds
     images_map = ensure_test_images(assets_dir, width=400, height=400)
     image_bytes = {name: path.read_bytes() for name, path in images_map.items()}
-    heartbeat = OptionalNgvaHeartbeat(enabled=enable_dds)
 
     running = True
 
@@ -150,28 +59,16 @@ def run_streamer(
 
     sock: Optional[socket.socket] = None
     frame_id = 0
-    blocked = False
     interval = 1.0 / max(fps, 0.05)
 
     print(
-        f"[Decosis_ROS2] Starting 5G streamer -> {gateway_host}:{gateway_port} "
-        f"at {fps:.2f} Hz (DSCP={dscp})",
+        f"[Decosis_ROS2] Starting external 5G streamer -> {gateway_host}:{gateway_port} "
+        f"at {fps:.2f} Hz (DSCP={dscp}, external non-NGVA segment)",
         flush=True,
     )
 
     while running:
         loop_start = time.monotonic()
-        blocked = heartbeat.poll_block_state(blocked)
-        if blocked:
-            if sock is not None:
-                try:
-                    sock.close()
-                except OSError:
-                    pass
-                sock = None
-            heartbeat.publish(frame_id, 0.0, 0.0, connected=False, blocked=True)
-            time.sleep(interval)
-            continue
 
         if sock is None:
             try:
@@ -187,7 +84,6 @@ def run_streamer(
                 print(f"[Decosis_ROS2] Connected to Decosis_gateway {gateway_host}:{gateway_port}", flush=True)
             except OSError as exc:
                 print(f"[Decosis_ROS2] Waiting for gateway {gateway_host}:{gateway_port} ({exc})", flush=True)
-                heartbeat.publish(frame_id, 0.0, 0.0, connected=False)
                 time.sleep(interval)
                 continue
 
@@ -199,8 +95,6 @@ def run_streamer(
 
         try:
             sock.sendall(packet)
-            mb_s = (len(packet) * fps) / (1024.0 * 1024.0)
-            heartbeat.publish(frame_id, mb_s, fps, connected=True)
             c0 = klv_meta.coordinates[0]
             print(
                 f"[Decosis_ROS2] Sent frame #{frame_id} ({img_name}, {len(jpeg)} B, "
@@ -214,7 +108,6 @@ def run_streamer(
             except OSError:
                 pass
             sock = None
-            heartbeat.publish(frame_id, 0.0, 0.0, connected=False)
 
         if max_frames > 0 and frame_id >= max_frames:
             break
@@ -239,7 +132,7 @@ def main() -> None:
     parser.add_argument("--fps", type=float, default=float(os.getenv("DECOSIS_FPS", "1.0")))
     parser.add_argument("--dscp", type=int, default=int(os.getenv("DECOSIS_DSCP", "46")))
     parser.add_argument("--max-frames", type=int, default=0)
-    parser.add_argument("--no-dds", action="store_true")
+    parser.add_argument("--no-dds", action="store_true", help="Backwards-compatible flag (NGVA DDS is proxied by gateway)")
     parser.add_argument(
         "--assets-dir",
         default=str(Path(__file__).resolve().parent.parent / "assets"),
@@ -252,7 +145,6 @@ def main() -> None:
         fps=args.fps,
         dscp=args.dscp,
         max_frames=args.max_frames,
-        enable_dds=not args.no_dds,
     )
 
 

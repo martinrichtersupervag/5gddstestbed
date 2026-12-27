@@ -25,8 +25,9 @@ class T_RAGType(idl.IdlEnum, typename="P_LDM_Common.T_RAGType", default="L_RAGTy
 T_Int32 = types.typedef['P_LDM_Common.T_Int32', types.int32]
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_Position2DType(idl.IdlStruct, typename="P_LDM_Common.T_Position2DType"):
     A_xPosition: 'P_LDM_Common.T_Int32'
     A_yPosition: 'P_LDM_Common.T_Int32'
@@ -42,8 +43,9 @@ T_Boolean = types.typedef['P_LDM_Common.T_Boolean', bool]
 T_Int64 = types.typedef['P_LDM_Common.T_Int64', types.int64]
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_Size2DType(idl.IdlStruct, typename="P_LDM_Common.T_Size2DType"):
     A_xSize: 'P_LDM_Common.T_Int32'
     A_ySize: 'P_LDM_Common.T_Int32'
@@ -55,16 +57,18 @@ T_MediumString = types.typedef['P_LDM_Common.T_MediumString', types.sequence['P_
 T_ShortString = types.typedef['P_LDM_Common.T_ShortString', types.sequence['P_LDM_Common.T_Char', 20]]
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_IdentifierType(idl.IdlStruct, typename="P_LDM_Common.T_IdentifierType"):
     A_resourceId: 'P_LDM_Common.T_Int32'
     A_instanceId: 'P_LDM_Common.T_Int32'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_DurationType(idl.IdlStruct, typename="P_LDM_Common.T_DurationType"):
     A_seconds: 'P_LDM_Common.T_Int32'
     A_nanoseconds: 'P_LDM_Common.T_Int32'
@@ -72,8 +76,9 @@ class T_DurationType(idl.IdlStruct, typename="P_LDM_Common.T_DurationType"):
 T_HeartbeatType = types.typedef['P_LDM_Common.T_HeartbeatType', 'P_LDM_Common.T_DurationType']
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_DateTimeType(idl.IdlStruct, typename="P_LDM_Common.T_DateTimeType"):
     A_second: 'P_LDM_Common.T_Int64'
     A_nanoseconds: 'P_LDM_Common.T_Int32'
@@ -82,8 +87,9 @@ T_TorqueInNewtonMetresType = types.typedef['P_LDM_Common.T_TorqueInNewtonMetresT
 T_LinearAccelerationInMetresPerSecPerSecType = types.typedef['P_LDM_Common.T_LinearAccelerationInMetresPerSecPerSecType', 'P_LDM_Common.T_Double']
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_LinearAcceleration3DType(idl.IdlStruct, typename="P_LDM_Common.T_LinearAcceleration3DType"):
     A_xAcceleration: 'P_LDM_Common.T_LinearAccelerationInMetresPerSecPerSecType'
     A_yAcceleration: 'P_LDM_Common.T_LinearAccelerationInMetresPerSecPerSecType'
@@ -91,8 +97,9 @@ class T_LinearAcceleration3DType(idl.IdlStruct, typename="P_LDM_Common.T_LinearA
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_AttitudeType(idl.IdlStruct, typename="P_LDM_Common.T_AttitudeType"):
     A_pitch: 'P_LDM_Common.T_AngleInRadiansType'
     A_roll: 'P_LDM_Common.T_AngleInRadiansType'
@@ -102,8 +109,9 @@ T_DistanceInMetresType = types.typedef['P_LDM_Common.T_DistanceInMetresType', 'P
 T_SpeedInMetresPerSecType = types.typedef['P_LDM_Common.T_SpeedInMetresPerSecType', 'P_LDM_Common.T_Double']
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_PointPolar3DType(idl.IdlStruct, typename="P_LDM_Common.T_PointPolar3DType"):
     A_angle: 'P_LDM_Common.T_AngleInRadiansType'
     A_elevation: 'P_LDM_Common.T_AngleInRadiansType'
@@ -111,8 +119,9 @@ class T_PointPolar3DType(idl.IdlStruct, typename="P_LDM_Common.T_PointPolar3DTyp
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_CoordinatePolar3DType(idl.IdlStruct, typename="P_LDM_Common.T_CoordinatePolar3DType"):
     A_angle: 'P_LDM_Common.T_AngleInRadiansType'
     A_elevation: 'P_LDM_Common.T_AngleInRadiansType'
@@ -120,8 +129,9 @@ class T_CoordinatePolar3DType(idl.IdlStruct, typename="P_LDM_Common.T_Coordinate
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_CoordinatePolar2DType(idl.IdlStruct, typename="P_LDM_Common.T_CoordinatePolar2DType"):
     A_angle: 'P_LDM_Common.T_AngleInRadiansType'
     A_range: 'P_LDM_Common.T_DistanceInMetresType'
@@ -129,8 +139,9 @@ class T_CoordinatePolar2DType(idl.IdlStruct, typename="P_LDM_Common.T_Coordinate
 T_AngularAccelerationInRadiansPerSecPerSecType = types.typedef['P_LDM_Common.T_AngularAccelerationInRadiansPerSecPerSecType', 'P_LDM_Common.T_Double']
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_AngularAcceleration3DType(idl.IdlStruct, typename="P_LDM_Common.T_AngularAcceleration3DType"):
     A_pitch: 'P_LDM_Common.T_AngularAccelerationInRadiansPerSecPerSecType'
     A_roll: 'P_LDM_Common.T_AngularAccelerationInRadiansPerSecPerSecType'
@@ -139,8 +150,9 @@ class T_AngularAcceleration3DType(idl.IdlStruct, typename="P_LDM_Common.T_Angula
 T_AngularVelocityinRadiansPerSecType = types.typedef['P_LDM_Common.T_AngularVelocityinRadiansPerSecType', 'P_LDM_Common.T_Double']
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_AngularVelocity3DType(idl.IdlStruct, typename="P_LDM_Common.T_AngularVelocity3DType"):
     A_pitch: 'P_LDM_Common.T_AngularVelocityinRadiansPerSecType'
     A_roll: 'P_LDM_Common.T_AngularVelocityinRadiansPerSecType'
@@ -148,8 +160,9 @@ class T_AngularVelocity3DType(idl.IdlStruct, typename="P_LDM_Common.T_AngularVel
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_LinearVelocity3DType(idl.IdlStruct, typename="P_LDM_Common.T_LinearVelocity3DType"):
     A_heading: 'P_LDM_Common.T_AngleInRadiansType'
     A_speed: 'P_LDM_Common.T_SpeedInMetresPerSecType'
@@ -159,8 +172,9 @@ T_LatitudeType = types.typedef['P_LDM_Common.T_LatitudeType', 'P_LDM_Common.T_An
 T_AltitudeType = types.typedef['P_LDM_Common.T_AltitudeType', 'P_LDM_Common.T_DistanceInMetresType']
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_RotationalOffsetType(idl.IdlStruct, typename="P_LDM_Common.T_RotationalOffsetType"):
     A_pitchOffset: 'P_LDM_Common.T_AngleInRadiansType'
     A_rollOffset: 'P_LDM_Common.T_AngleInRadiansType'
@@ -169,16 +183,18 @@ class T_RotationalOffsetType(idl.IdlStruct, typename="P_LDM_Common.T_RotationalO
 T_LongitudeType = types.typedef['P_LDM_Common.T_LongitudeType', 'P_LDM_Common.T_AngleInRadiansType']
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_Coordinate2DType(idl.IdlStruct, typename="P_LDM_Common.T_Coordinate2DType"):
     A_latitude: 'P_LDM_Common.T_LatitudeType'
     A_longitude: 'P_LDM_Common.T_LongitudeType'
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_LinearSpeed3DType(idl.IdlStruct, typename="P_LDM_Common.T_LinearSpeed3DType"):
     A_xSpeed: 'P_LDM_Common.T_SpeedInMetresPerSecType'
     A_ySpeed: 'P_LDM_Common.T_SpeedInMetresPerSecType'
@@ -186,8 +202,9 @@ class T_LinearSpeed3DType(idl.IdlStruct, typename="P_LDM_Common.T_LinearSpeed3DT
 
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_LinearOffsetType(idl.IdlStruct, typename="P_LDM_Common.T_LinearOffsetType"):
     A_xOffset: 'P_LDM_Common.T_DistanceInMetresType'
     A_yOffset: 'P_LDM_Common.T_DistanceInMetresType'
@@ -199,8 +216,9 @@ T_VoltageInVoltsType = types.typedef['P_LDM_Common.T_VoltageInVoltsType', 'P_LDM
 T_TemperatureInDegreesKelvinType = types.typedef['P_LDM_Common.T_TemperatureInDegreesKelvinType', 'P_LDM_Common.T_Double']
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_LinearVelocity2DType(idl.IdlStruct, typename="P_LDM_Common.T_LinearVelocity2DType"):
     A_heading: 'P_LDM_Common.T_AngleInRadiansType'
     A_speed: 'P_LDM_Common.T_SpeedInMetresPerSecType'
@@ -213,8 +231,9 @@ T_FrequencyInHertzType = types.typedef['P_LDM_Common.T_FrequencyInHertzType', 'P
 T_FlowRateInCubicMetresPerSecType = types.typedef['P_LDM_Common.T_FlowRateInCubicMetresPerSecType', 'P_LDM_Common.T_Double']
 
 @dataclass
-@annotate.final
+@annotate.appendable
 @annotate.autoid("sequential")
+@annotate.nested
 class T_Coordinate3DType(idl.IdlStruct, typename="P_LDM_Common.T_Coordinate3DType"):
     A_altitude: 'P_LDM_Common.T_AltitudeType'
     A_latitude: 'P_LDM_Common.T_LatitudeType'

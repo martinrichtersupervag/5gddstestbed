@@ -1,4 +1,4 @@
-"""Unit tests for Decosis_HUMS (state store, alerts, HTTP endpoints, QoS controls)."""
+"""Unit tests for Decosis_HUMS (NGVA XCDR2 state store, alerts, disposal, HTTP endpoints, Video_PSM controls)."""
 
 import json
 import sys
@@ -12,10 +12,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from decosis_hums_server import make_handler
 from ngva_hums_dds import (
-    DecosisAlarm,
-    DecosisNodeStatus,
+    AlarmView,
     NgvaHumsBus,
-    Stanag4676TrackReport,
+    NodeStatusView,
+    TrackObservationView,
 )
 from state_store import HumsStateStore
 
@@ -26,19 +26,38 @@ class TestDecosisHums(unittest.TestCase):
         bus = NgvaHumsBus(use_dds=False)
 
         store.update_node_status(
-            DecosisNodeStatus("Decosis_ROS2", "ONLINE", 1, True, False, False, 0.003, 12, 1.0, "ok")
+            NodeStatusView("Decosis_ROS2", 3001, "ONLINE", 1, True, False, False, 0.003, 12, 1.0, "ok")
         )
         store.update_node_status(
-            DecosisNodeStatus("Decosis_gateway", "ONLINE", 1, True, True, False, 0.003, 12, 1.0, "ok")
+            NodeStatusView("Decosis_gateway", 2001, "ONLINE", 1, True, True, False, 0.003, 12, 1.0, "ok")
         )
         store.update_node_status(
-            DecosisNodeStatus("Decosis_CID", "ONLINE", 1, True, True, False, 0.0031, 12, 1.0, "ok")
+            NodeStatusView("Decosis_CID", 2101, "ONLINE", 1, True, True, False, 0.0031, 12, 1.0, "ok")
         )
         store.add_track(
-            Stanag4676TrackReport(1, 12, "tank", 0.94, 49.19, 16.60, 250.0, "[]", 1)
+            TrackObservationView(
+                track_id=1,
+                frame_id=12,
+                object_type="tank",
+                confidence=0.94,
+                lat=49.19,
+                lon=16.60,
+                alt=250.0,
+                coordinates=[{"lat": 49.19, "lon": 16.60, "alt": 250.0}],
+                timestamp_ns=1,
+            )
         )
         store.update_alarm(
-            DecosisAlarm("CID_NO_VIDEO_SOURCE", "Decosis_CID", "Warning", "Unacknowledged", "no connection with Decosis video source", 1)
+            AlarmView(
+                alarm_id="CID_NO_VIDEO_SOURCE",
+                source_node="Decosis_CID",
+                resource_id=2101,
+                instance_id=1,
+                category="L_AlarmCategoryType_Warning",
+                state="L_Actual_Alarm_StateType_Unacknowledged",
+                message="no connection with Decosis video source",
+                timestamp_ns=1,
+            )
         )
 
         srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(store, bus))
@@ -64,20 +83,31 @@ class TestDecosisHums(unittest.TestCase):
             resp = json.loads(urllib.request.urlopen(req).read().decode("utf-8"))
             self.assertEqual(resp["action"], "THROTTLE")
             self.assertEqual(bus.mock_sent_qos[0].action, "THROTTLE")
+            self.assertEqual(bus.mock_rate_cmds_out[0].A_frameRate, 0.25)
 
             req2 = urllib.request.Request(f"http://127.0.0.1:{port}/api/qos/resume", method="POST")
             resp2 = json.loads(urllib.request.urlopen(req2).read().decode("utf-8"))
             self.assertEqual(resp2["action"], "RESUME")
-            self.assertEqual(bus.mock_sent_qos[1].action, "RESUME")
+            self.assertEqual(bus.mock_rate_cmds_out[1].A_frameRate, 1.0)
 
             req3 = urllib.request.Request(f"http://127.0.0.1:{port}/api/node/Decosis_CID/block", method="POST")
             resp3 = json.loads(urllib.request.urlopen(req3).read().decode("utf-8"))
             self.assertEqual(resp3["action"], "BLOCK")
-            self.assertEqual(bus.mock_sent_qos[2].target_node, "Decosis_CID")
+            self.assertEqual(bus.mock_cancel_cmds_out[0].A_recipientID.A_resourceId, 2101)
 
             req4 = urllib.request.Request(f"http://127.0.0.1:{port}/api/node/Decosis_CID/unblock", method="POST")
             resp4 = json.loads(urllib.request.urlopen(req4).read().decode("utf-8"))
             self.assertEqual(resp4["action"], "UNBLOCK")
+            self.assertEqual(bus.mock_request_cmds_out[0].A_recipientID.A_resourceId, 2101)
+
+            # XCDR2 dispose immediately marks node OFFLINE
+            store.update_node_status(
+                NodeStatusView("Decosis_CID", 2101, "OFFLINE", 2, detail="Disposed", disposed=True)
+            )
+            status_after_dispose = json.loads(
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status").read().decode("utf-8")
+            )
+            self.assertEqual(status_after_dispose["nodes"]["Decosis_CID"]["status"], "OFFLINE")
         finally:
             srv.shutdown()
             srv.server_close()

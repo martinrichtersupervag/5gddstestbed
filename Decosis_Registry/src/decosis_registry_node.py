@@ -2,13 +2,14 @@
 """Decosis_Registry - standalone NGVA Registry Service (PCRS) daemon.
 
 Implements AEP-4754 Volume III (NGVA_INF_094), Volume V (NGVA_DM_030/031/033),
-and Vehicle_Configuration_PSM:
+Vehicle_Configuration_1.0 (`P_Vehicle_Configuration_PSM`), and Alarms_1.0 (`P_Alarms_PSM`)
+over XCDR2 (`@appendable`, `@key`):
 - Allocates unique, persistent 4-digit Resource IDs (never 0).
 - Tracks UUID <-> Resource ID/Descriptor mappings in SQLite.
 - Handles requestResourceId, resourceIdMapping, supplyResourceId,
   resetStaticResource, reportIdConflict.
+- Publishes pure NGVA `C_Registry_Service`, `C_Actual_Resource`, and `C_Actual_Alarm`.
 - Exposes Prometheus /metrics (default port 9107) and JSON /status.
-- Publishes NGVA/Decosis/NodeStatus and NGVA/Decosis/Alarm for HUMS.
 """
 
 import argparse
@@ -28,10 +29,9 @@ from ngva_vehicle_config_dds import (
     C_Actual_Resource_resetStaticResource,
     C_Actual_Resource_supplyResourceId,
     C_Registry_Service,
-    DecosisAlarm,
-    DecosisNodeStatus,
     NgvaRegistryBus,
     T_IdentifierType,
+    ldm_str,
     make_uuid_struct,
     now_datetime,
     pair_to_uuid_hex,
@@ -62,9 +62,7 @@ class DecosisRegistryCore:
             else store.config.get("pending_serial_timeout_s", 2.0)
         )
         self._ref_seq = 0
-        # uuid_hex -> (serial_number, last_seen_monotonic)
         self._known_serials: Dict[str, str] = {}
-        # uuid_hex -> (request_received_monotonic, source_id, reference_num)
         self._pending_requests: Dict[str, Tuple[float, T_IdentifierType, int]] = {}
         self._conflict_alarm_active = False
         self._lock = threading.Lock()
@@ -89,7 +87,7 @@ class DecosisRegistryCore:
             A_timeOfDataGeneration=now_datetime(),
             A_uuid=make_uuid_struct(rec.uuid_hex),
             A_resourceId=T_IdentifierType(A_resourceId=rec.resource_id, A_instanceId=1),
-            A_descriptor=rec.descriptor,
+            A_descriptor=rec.descriptor[:500],
         )
         self.bus.publish_supply(msg)
 
@@ -105,20 +103,17 @@ class DecosisRegistryCore:
             A_sourceID=self._self_id(),
             A_referenceNum=self._next_ref(),
             A_timeOfDataGeneration=now_datetime(),
-            A_descriptor1=descriptor1,
-            A_descriptor2=descriptor2,
+            A_descriptor1=descriptor1[:500],
+            A_descriptor2=descriptor2[:500],
             A_conflictId=T_IdentifierType(A_resourceId=int(conflict_id), A_instanceId=0),
         )
         self.bus.publish_conflict(msg)
-        self.bus.publish_alarm(
-            DecosisAlarm(
-                alarm_id=f"registry-conflict-{conflict_id}",
-                source_node="Decosis_Registry",
-                category=ALARM_CATEGORY_CAUTION,
-                state=ALARM_STATE_UNACKNOWLEDGED,
-                message=f"Resource ID conflict ({conflict_id}): {descriptor1} vs {descriptor2}",
-                timestamp_ns=time.time_ns(),
-            )
+        self.bus.publish_ngva_alarm(
+            alarm_id=f"registry-conflict-{conflict_id}",
+            category=ALARM_CATEGORY_CAUTION,
+            state=ALARM_STATE_UNACKNOWLEDGED,
+            message=f"Resource ID conflict ({conflict_id}): {descriptor1} vs {descriptor2}",
+            resource_id=self.registry_resource_id,
         )
         self._conflict_alarm_active = True
 
@@ -127,10 +122,12 @@ class DecosisRegistryCore:
         with self._lock:
             # 1. C_Actual_Resource updates (serialNumber -> UUID correlation)
             for ar in self.bus.poll_actual_resources():
+                if int(ar.A_sourceID.A_resourceId) == self.registry_resource_id:
+                    continue
                 uid = pair_to_uuid_hex(ar.A_uuid.A_MSB, ar.A_uuid.A_LSB)
-                if ar.A_serialNumber:
-                    self._known_serials[uid] = ar.A_serialNumber
-                # If a request is waiting for serial correlation, fulfill it now
+                serial_str = ldm_str(ar.A_serialNumber).strip()
+                if serial_str:
+                    self._known_serials[uid] = serial_str
                 if uid in self._pending_requests:
                     _, src_id, ref_num = self._pending_requests.pop(uid)
                     rec = self.store.allocate_for_uuid(
@@ -150,7 +147,6 @@ class DecosisRegistryCore:
                     )
                     self._emit_supply(rec, req.A_sourceID, req.A_referenceNum)
                 else:
-                    # Wait briefly (up to pending_serial_timeout_s) for C_Actual_Resource serialNumber
                     self._pending_requests[uid] = (t, req.A_sourceID, req.A_referenceNum)
 
             # 3. Flush timed-out pending requests into surplus range (9000-9999)
@@ -172,10 +168,11 @@ class DecosisRegistryCore:
                 uid = pair_to_uuid_hex(mp.A_uuid.A_MSB, mp.A_uuid.A_LSB)
                 rid = int(mp.A_sourceID.A_resourceId)
                 serial = self._known_serials.get(uid, "")
-                rec, conflict = self.store.register_mapping(
+                desc = ldm_str(mp.A_descriptor)
+                _rec, conflict = self.store.register_mapping(
                     uuid_hex=uid,
                     resource_id=rid,
-                    descriptor=mp.A_descriptor,
+                    descriptor=desc,
                     serial_number=serial,
                 )
                 if conflict is not None:
@@ -192,7 +189,7 @@ class DecosisRegistryCore:
                 if rid > 0:
                     self.store.reset_resource(rid)
 
-    def tick_publish(self) -> DecosisNodeStatus:
+    def tick_publish(self):
         with self._lock:
             active = self.store.list_active()
             reg_msg = C_Registry_Service(
@@ -207,25 +204,16 @@ class DecosisRegistryCore:
 
             missing = self.store.missing_resources()
             surplus = self.store.surplus_records()
-            status_str = "ONLINE"
             detail = (
                 f"ID={self.registry_resource_id}, reg={len(active)}, "
                 f"missing={len(missing)}, surplus={len(surplus)}"
             )
-            st = DecosisNodeStatus(
-                node_id="Decosis_Registry",
-                status=status_str,
-                timestamp_ns=time.time_ns(),
-                video_source_connected=False,
-                cid_connected=False,
-                qos_throttled=False,
-                throughput_mb_s=0.0,
-                frames_count=len(active),
-                fps=1.0,
+            return self.bus.publish_self_resource(
+                resource_id=self.registry_resource_id,
+                registered_count=len(active),
                 detail=detail,
+                status="ONLINE",
             )
-            self.bus.publish_status(st)
-            return st
 
     def issue_reset(self, resource_id: int) -> None:
         rid = int(resource_id)
@@ -241,15 +229,12 @@ class DecosisRegistryCore:
         )
 
     def clear_conflict_alarm(self, conflict_id: int) -> None:
-        self.bus.publish_alarm(
-            DecosisAlarm(
-                alarm_id=f"registry-conflict-{conflict_id}",
-                source_node="Decosis_Registry",
-                category=ALARM_CATEGORY_CAUTION,
-                state=ALARM_STATE_CLEARED,
-                message=f"Resource ID conflict ({conflict_id}) cleared",
-                timestamp_ns=time.time_ns(),
-            )
+        self.bus.publish_ngva_alarm(
+            alarm_id=f"registry-conflict-{conflict_id}",
+            category=ALARM_CATEGORY_CAUTION,
+            state=ALARM_STATE_CLEARED,
+            message=f"Resource ID conflict ({conflict_id}) cleared",
+            resource_id=self.registry_resource_id,
         )
         self._conflict_alarm_active = False
 
@@ -327,22 +312,24 @@ def run_registry(
     signal.signal(signal.SIGTERM, _stop)
 
     print(
-        f"[Decosis_Registry] PCRS daemon ID={core.registry_resource_id} db={db_path} "
+        f"[Decosis_Registry] PCRS XCDR2 daemon ID={core.registry_resource_id} db={db_path} "
         f"http={metrics_host}:{metrics_port} domain={domain_id} dds={bus.use_dds}",
         flush=True,
     )
 
     last_pub = 0.0
-    while running:
-        core.poll_once()
-        now = time.monotonic()
-        if (now - last_pub) >= 1.0:
-            core.tick_publish()
-            last_pub = now
-        time.sleep(0.1)
-
-    server.shutdown()
-    store.close()
+    try:
+        while running:
+            core.poll_once()
+            now = time.monotonic()
+            if (now - last_pub) >= 1.0:
+                core.tick_publish()
+                last_pub = now
+            time.sleep(0.1)
+    finally:
+        bus.dispose_self()
+        server.shutdown()
+        store.close()
 
 
 def main() -> None:

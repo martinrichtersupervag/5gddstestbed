@@ -11,15 +11,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from decosis_hmi_server import make_handler  # noqa: E402
 from hmi_state_store import HmiStateStore  # noqa: E402
-from ngva_hmi_dds import DecosisNodeStatus, NgvaHmiBus, Stanag4676TrackReport  # noqa: E402
+from ngva_hmi_dds import NgvaHmiBus, NodeStatusView, TrackObservationView  # noqa: E402
 
 
 class TestDecosisHmi(unittest.TestCase):
     def test_state_store_tracks_and_cid_timeout(self):
         store = HmiStateStore(cid_timeout_s=5.0, dds_enabled=False)
         store.update_node_status(
-            DecosisNodeStatus(
+            NodeStatusView(
                 node_id="Decosis_CID",
+                resource_id=2101,
                 status="ONLINE",
                 timestamp_ns=time.time_ns(),
                 video_source_connected=True,
@@ -34,7 +35,7 @@ class TestDecosisHmi(unittest.TestCase):
         )
 
         store.add_track(
-            Stanag4676TrackReport(
+            TrackObservationView(
                 track_id=1,
                 frame_id=10,
                 object_type="tank",
@@ -42,13 +43,13 @@ class TestDecosisHmi(unittest.TestCase):
                 lat=49.1951,
                 lon=16.6068,
                 alt=240.0,
-                coordinates_json="[[49.1951, 16.6068, 240.0]]",
+                coordinates=[{"lat": 49.1951, "lon": 16.6068, "alt": 240.0}],
                 timestamp_ns=time.time_ns(),
             ),
             now=101.0,
         )
         store.add_track(
-            Stanag4676TrackReport(
+            TrackObservationView(
                 track_id=2,
                 frame_id=11,
                 object_type="clovek",
@@ -56,7 +57,7 @@ class TestDecosisHmi(unittest.TestCase):
                 lat=49.1960,
                 lon=16.6075,
                 alt=238.0,
-                coordinates_json="[[49.1960, 16.6075, 238.0]]",
+                coordinates=[{"lat": 49.1960, "lon": 16.6075, "alt": 238.0}],
                 timestamp_ns=time.time_ns(),
             ),
             now=102.0,
@@ -85,17 +86,21 @@ class TestDecosisHmi(unittest.TestCase):
         self.assertEqual(cleared["total_tracks"], 0)
         self.assertEqual(cleared["tracks"], [])
 
-    def test_mock_dds_bus_heartbeat(self):
+    def test_mock_dds_bus_heartbeat_emits_ngva_hmi_presentation_topics(self):
         bus = NgvaHmiBus(use_dds=False)
         msg = bus.publish_status(status="ONLINE", cid_connected=True, tracks_count=5, fps=1.0)
         self.assertEqual(msg.node_id, "Decosis_HMI")
         self.assertEqual(len(bus.mock_published_statuses), 1)
         self.assertTrue(bus.mock_published_statuses[0].cid_connected)
+        self.assertEqual(len(bus.mock_resources_out), 1)
+        self.assertEqual(len(bus.mock_hmi_apps_out), 1)
+        self.assertEqual(len(bus.mock_status_bars_out), 1)
+        self.assertEqual(bus.mock_hmi_apps_out[0].A_sourceID.A_resourceId, 1201)
 
     def test_http_endpoints(self):
         store = HmiStateStore(dds_enabled=False)
         store.add_track(
-            Stanag4676TrackReport(
+            TrackObservationView(
                 track_id=7,
                 frame_id=3,
                 object_type="autobus",
@@ -103,7 +108,7 @@ class TestDecosisHmi(unittest.TestCase):
                 lat=50.0755,
                 lon=14.4378,
                 alt=210.0,
-                coordinates_json="[]",
+                coordinates=[],
                 timestamp_ns=time.time_ns(),
             )
         )

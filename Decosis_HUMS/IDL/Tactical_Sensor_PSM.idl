@@ -1,0 +1,104 @@
+#ifndef NGVA_XCDR2_TACTICAL_SENSOR_PSM_IDL
+#define NGVA_XCDR2_TACTICAL_SENSOR_PSM_IDL
+
+// OMG IDL 4.2 / DDS-XTypes 1.3 XCDR2 schema generated from NGVA 1.0 (Tactical_Sensor_PSM.idl)
+// Extensibility: @appendable | Nested value types: @nested | Keys: @key
+
+#include "LDM_Common.idl"
+
+// This package defines the base structure for data and commands applicable to all kinds of sensors.
+module P_Tactical_Sensor_PSM
+{
+   @appendable
+   enum T_TacticalSensorState
+   {
+      L_TacticalSensorState_BLANKING,
+      L_TacticalSensorState_ENABLED,
+      L_TacticalSensorState_OFF
+   };
+
+   // Identifies the detected size of a detection. This may not apply to all detection types. 
+   // Already identified sensors that can output this information (either fully or partially) are radars and motion detection inside a video stream.
+   @appendable
+   @nested
+   struct T_BoundingBox
+   {
+      P_LDM_Common::T_AngleInRadiansType A_bearingSize;
+      P_LDM_Common::T_AngleInRadiansType A_elevationSize;
+      P_LDM_Common::T_DistanceInMetresType A_rangeSize;
+   };
+
+   // Accuracy of the location of a detection. This may be determined by the native precision of the sensor / detector, and the operational conditions.
+   // Each component of the precision is given as a number p, which indicates that the actual coordinate component belongs to the interval [c-p, c+p], where c is the value of the coordinate component. 
+   @appendable
+   @nested
+   struct T_DetectionAccuracy
+   {
+      P_LDM_Common::T_AngleInRadiansType A_bearingAccuracy;
+      P_LDM_Common::T_AngleInRadiansType A_elevationAccuracy;
+      P_LDM_Common::T_DistanceInMetresType A_rangeAccuracy;
+   };
+
+   // The status of a generic tactical sensor. 
+   @appendable
+   struct C_Tactical_Sensor
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Double A_falseAlarmProbability;
+      P_LDM_Common::T_Double A_detectionProbability;
+      T_TacticalSensorState A_currentState;
+      P_LDM_Common::T_IdentifierType A_sensorSpecification_sourceID;
+      sequence <P_LDM_Common::T_IdentifierType> A_detections_sourceID;
+   };
+
+   // The static capabilities of a generic tactical detector and the characteristics of the detections it can issue
+   // 
+   @appendable
+   struct C_Tactical_Sensor_Specification
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_Boolean A_rangeSupported;
+      P_LDM_Common::T_Boolean A_detectionSizeSupported;
+      P_LDM_Common::T_Boolean A_accuracySupported;
+      P_LDM_Common::T_Boolean A_setDetectorStateSupported;
+      P_LDM_Common::T_Boolean A_detectionThreatLevelSupported;
+      P_LDM_Common::T_Int16 A_maxNumberOfDetectionLocations;
+      sequence <P_LDM_Common::T_IdentifierType> A_specifiedSensors_sourceID;
+   };
+
+   // This describes the location information for a detection. 
+   // There are three main information related to a detection location :
+   //  - detection coordinates
+   //  - precision of the coordinates if available
+   //  - size of the detected object if available
+   // 
+   // The set of available information depends on the originating sensor and detection condition. 
+   // For example, a Laser Warning System will return information about detection precision and detection orientation (coordinates without range), and an Acoustic Gunshot Detection System will return full coordinates if it can detect muzzle and mach waves. 
+   @appendable
+   struct C_Detection_Location
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      T_BoundingBox A_detectionSize;
+      P_LDM_Common::T_CoordinatePolar3DType A_relativeLocation;
+      T_DetectionAccuracy A_relativeLocationAccuracy;
+      P_LDM_Common::T_Boolean A_rangeAvailable;
+      P_LDM_Common::T_IdentifierType A_detection_sourceID;
+   };
+
+   // The single data source for all detections, whatever the kind of sensor that issued them.
+   @appendable
+   struct C_Detection
+   {
+      @key P_LDM_Common::T_IdentifierType A_sourceID;
+      P_LDM_Common::T_DateTimeType A_timeOfDataGeneration;
+      P_LDM_Common::T_PercentageType A_confidence;
+      P_LDM_Common::T_Boolean A_threatIndicator;
+      sequence <P_LDM_Common::T_IdentifierType> A_detectionLocations_sourceID;
+      P_LDM_Common::T_IdentifierType A_sensor_sourceID;
+   };
+};
+
+#endif // NGVA_XCDR2_TACTICAL_SENSOR_PSM_IDL

@@ -66,12 +66,13 @@ def run_mock_audit(output_path: Path, run_id: str, duration_s: float) -> int:
             "PUBLICATION_DISCOVERED",
             {
                 "key": "010f0001-pub-1",
-                "topic_name": "NGVA/Decosis/NodeStatus",
-                "type_name": "DecosisNodeStatus",
+                "topic_name": "P_Vehicle_Configuration_PSM__C_Actual_Resource",
+                "type_name": "P_Vehicle_Configuration_PSM::C_Actual_Resource",
                 "qos": {
                     "Reliability": {"kind": "RELIABLE"},
                     "Durability": {"kind": "TRANSIENT_LOCAL"},
                     "History": {"kind": "KeepLast", "depth": "32"},
+                    "DataRepresentation": {"use_xcdrv2_representation": "True"},
                 },
             },
         ),
@@ -79,12 +80,13 @@ def run_mock_audit(output_path: Path, run_id: str, duration_s: float) -> int:
             "SUBSCRIPTION_DISCOVERED",
             {
                 "key": "010f0001-sub-1",
-                "topic_name": "NGVA/Decosis/NodeStatus",
-                "type_name": "DecosisNodeStatus",
+                "topic_name": "P_Vehicle_Configuration_PSM__C_Actual_Resource",
+                "type_name": "P_Vehicle_Configuration_PSM::C_Actual_Resource",
                 "qos": {
                     "Reliability": {"kind": "RELIABLE"},
                     "Durability": {"kind": "TRANSIENT_LOCAL"},
                     "History": {"kind": "KeepLast", "depth": "32"},
+                    "DataRepresentation": {"use_xcdrv2_representation": "True"},
                 },
             },
         ),

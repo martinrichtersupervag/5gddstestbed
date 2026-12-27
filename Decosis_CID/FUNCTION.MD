@@ -1,7 +1,8 @@
 # FUNCTION – Decosis_CID
 
-**Decosis_CID** (běží na `monitor-node`, CT `204`, `192.168.20.14`)
+**Decosis_CID** (běží na `monitor-node`, CT `204`, `192.168.20.14`, Resource ID `2101`)
 
 - **Soubory:** `decosis_cid_node.py`, `plevid_receiver.py`, `detector.py`, `ngva_stanag_dds.py`
-- **Činnost:** Přijímá PLEVID/GVSP stream + KLV, přes abstraktní rozhraní `ObjectDetector` (připravené pro budoucí AI) publikuje STANAG 4676 detekce (`tank`, `autobus`, `clovek`), publikuje NGVA stav + QoS pro HUMS a hlídá `Decosis_gateway` (při ztrátě zdroje hlásí NGVA Alert `"no connection with Decosis video source"`).
-- **Unit testy:** `test_decosis_cid.py` (2/2 OK).
+- **Činnost:** Přijímá PLEVID/GVSP stream + KLV (UDP `5100`), přes abstraktní rozhraní `ObjectDetector` detekuje cíle (`tank`, `autobus`, `clovek`) a publikuje čisté NGVA 1.0 XCDR2 topicy z modulů `Video_Tracking_1.0` (`C_Video_Tracker`, `C_Video_Tracked_Object`, `C_Track_Data_VideoFrame`), `Tactical_Sensor_1.0` (`C_Detection`, `C_Detection_Location`) a `Navigation_Reference_1.0` (`C_Position` s `T_Coordinate3DType` v WGS84 radiánech a metrech).
+- Publikuje `C_Actual_Resource`, `C_Actual_Video_Sink`, `C_Statistics` a hlídá `Decosis_gateway` (`C_Actual_Alarm` `"no connection with Decosis video source"`).
+- **Unit testy:** `test_decosis_cid.py`.

@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-import json
 import threading
 import time
 from collections import deque
 from typing import Dict, List, Optional
 
-from ngva_hmi_dds import DecosisNodeStatus, Stanag4676TrackReport
+from ngva_hmi_dds import NodeStatusView, TrackObservationView
 
 MAX_HISTORY = 100
 
 
 class HmiStateStore:
-    """Stores STANAG 4676 detections, class counts, and Decosis_CID link state."""
+    """Stores NGVA VideoTracking / TacticalSensor detections, class counts, and Decosis_CID link state."""
 
     def __init__(self, cid_timeout_s: float = 6.0, dds_enabled: bool = True) -> None:
         self.cid_timeout_s = cid_timeout_s
@@ -28,11 +27,23 @@ class HmiStateStore:
         self._last_track_mono: Optional[float] = None
         self._cid_status: Optional[dict] = None
 
-    def update_node_status(self, msg: DecosisNodeStatus, now: Optional[float] = None) -> None:
+    def update_node_status(self, msg: NodeStatusView, now: Optional[float] = None) -> None:
         if msg.node_id != "Decosis_CID":
             return
         t = now if now is not None else time.monotonic()
         with self._lock:
+            if getattr(msg, "disposed", False):
+                self._cid_status = {
+                    "node_id": "Decosis_CID",
+                    "status": "OFFLINE",
+                    "last_seen_mono": 0.0,
+                    "last_seen_wall": time.strftime("%H:%M:%S"),
+                    "video_source_connected": False,
+                    "fps": 0.0,
+                    "frames_count": 0,
+                    "detail": msg.detail or "Disposed",
+                }
+                return
             self._cid_status = {
                 "node_id": msg.node_id,
                 "status": msg.status,
@@ -44,13 +55,10 @@ class HmiStateStore:
                 "detail": msg.detail,
             }
 
-    def add_track(self, msg: Stanag4676TrackReport, now: Optional[float] = None) -> None:
+    def add_track(self, msg: TrackObservationView, now: Optional[float] = None) -> None:
         t = now if now is not None else time.monotonic()
         wall = time.strftime("%H:%M:%S")
-        try:
-            coords = json.loads(msg.coordinates_json) if msg.coordinates_json else []
-        except Exception:
-            coords = []
+        coords = list(msg.coordinates) if msg.coordinates else [{"lat": msg.lat, "lon": msg.lon, "alt": msg.alt}]
 
         entry = {
             "track_id": int(msg.track_id),
@@ -87,7 +95,7 @@ class HmiStateStore:
             self._last_track_mono = None
 
     def _cid_connected(self, now: float) -> tuple[bool, str]:
-        if self._cid_status is None:
+        if self._cid_status is None or self._cid_status["last_seen_mono"] <= 0.0:
             return False, "OFFLINE"
         if (now - self._cid_status["last_seen_mono"]) > self.cid_timeout_s:
             return False, "OFFLINE"
@@ -108,7 +116,6 @@ class HmiStateStore:
             else:
                 tracks = [dict(tr) for tr in self._tracks]
 
-            # Latest unique tracks (e.g., last 24) for tactical map markers
             map_tracks = [
                 {
                     "track_id": tr["track_id"],
@@ -156,7 +163,7 @@ class HmiStateStore:
             "# HELP decosis_hmi_cid_connected Stav spojeni s Decosis_CID (1=ONLINE, 0=OFFLINE)",
             "# TYPE decosis_hmi_cid_connected gauge",
             f"decosis_hmi_cid_connected {cid_up}",
-            "# HELP decosis_hmi_tracks_total Celkovy pocet prijatych STANAG 4676 detekci",
+            "# HELP decosis_hmi_tracks_total Celkovy pocet prijatych STANAG 4676 / NGVA detekci",
             "# TYPE decosis_hmi_tracks_total counter",
             f"decosis_hmi_tracks_total {snap['total_tracks']}",
             "# HELP decosis_hmi_tracks_rate_hz Aktualni frekvence detekci v Hz",

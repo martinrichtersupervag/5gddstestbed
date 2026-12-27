@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 """
-5G DDS Testbed - Standalone DDS Discovery & Topic Rate Exporter.
+5G DDS Testbed - Standalone DDS Discovery & Topic Rate Exporter (NGVA 1.0 XCDR2).
 
 Runs on monitor-node (CT 204, 192.168.20.14:9106) as dds-discovery-exporter.service.
 Capabilities:
   1. Dynamic CycloneDDS discovery via BuiltinTopicDcpsParticipant,
      BuiltinTopicDcpsPublication, and BuiltinTopicDcpsSubscription.
-  2. Extracts live QoS policies (Reliability, Durability, History) per endpoint
-     and detects Writer/Reader QoS mismatches.
-  3. Enriches discovered topics with human-readable metadata from topics_meta.json
-     (channel, expected_rate_hz, description).
-  4. Passive DDS Tap subscribes to known Decosis IdlStruct topics and increments
-     Prometheus Counters (dds_topic_messages_total) so Grafana computes real-time
-     actual Rate (Hz) via rate(dds_topic_messages_total[1m]).
+  2. Extracts live QoS policies (Reliability, Durability, History, DataRepresentation)
+     per endpoint and detects Writer/Reader QoS mismatches.
+  3. Enriches discovered topics with human-readable metadata from topics_meta.json.
+  4. Passive DDS Tap subscribes to shared `ngva_xcdr2` NGVA 1.0 XCDR2 topics (zero duplicate
+     hand-written IdlStructs!) and increments Prometheus Counters (`dds_topic_messages_total`).
 
 Note: Never use `from __future__ import annotations` in this file (CycloneDDS IdlStruct rule).
 """
@@ -21,79 +19,35 @@ import argparse
 import http.server
 import json
 import os
+from pathlib import Path
 import re
 import socket
 import socketserver
+import sys
 import threading
 import time
-from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
-try:
-    from cyclonedds.idl import IdlStruct
-    HAS_CYCLONEDDS = True
-except ImportError:
-    HAS_CYCLONEDDS = False
+for _candidate in (
+    Path(__file__).resolve().parent.parent / "Decosis_HUMS" / "src",
+    Path("/opt/decosis/Decosis_HUMS/src"),
+    Path("/opt/decosis/5gtestbed/Decosis_HUMS/src"),
+):
+    if (_candidate / "ngva_xcdr2_common.py").is_file() and str(_candidate) not in sys.path:
+        sys.path.insert(0, str(_candidate))
 
-    class IdlStruct:  # type: ignore
-        def __init_subclass__(cls, **kwargs: Any) -> None:
-            super().__init_subclass__()
+try:
+    import ngva_xcdr2_common as nx
+
+    HAS_CYCLONEDDS = bool(nx.HAS_CYCLONEDDS)
+except Exception:
+    nx = None  # type: ignore
+    HAS_CYCLONEDDS = False
 
 
 DEFAULT_PORT = 9106
 DEFAULT_META_PATH = "/opt/decosis/topics_meta.json"
 SELF_SERVICE_NAME = "dds-discovery-exporter"
-
-
-# ---------------------------------------------------------------------------
-# Decosis IdlStruct definitions for the passive rate tap
-# ---------------------------------------------------------------------------
-
-@dataclass
-class DecosisNodeStatus(IdlStruct, typename="P_LDM_Common.DecosisNodeStatus"):
-    node_id: str
-    status: str
-    timestamp_ns: int
-    video_source_connected: bool
-    cid_connected: bool
-    qos_throttled: bool
-    throughput_mb_s: float
-    frames_count: int
-    fps: float
-    detail: str
-
-
-@dataclass
-class DecosisAlarm(IdlStruct, typename="P_Alarms_PSM.DecosisAlarm"):
-    alarm_id: int
-    source_node: str
-    severity: str
-    message: str
-    active: bool
-    timestamp_ns: int
-
-
-@dataclass
-class DecosisQoSCommand(IdlStruct, typename="P_Video_PSM.DecosisQoSCommand"):
-    command_id: int
-    target_node: str
-    action: str
-    max_fps: float
-    timestamp_ns: int
-
-
-@dataclass
-class Stanag4676TrackReport(IdlStruct, typename="P_STANAG4676.Stanag4676TrackReport"):
-    track_id: int
-    source_node: str
-    classification: str
-    confidence: float
-    x_norm: float
-    y_norm: float
-    bbox_w: float
-    bbox_h: float
-    frame_number: int
-    timestamp_ns: int
 
 
 # ---------------------------------------------------------------------------
@@ -114,6 +68,7 @@ def load_topics_meta(path: str) -> Dict[str, Any]:
             "192.168.20.12": "ros2-node",
             "192.168.20.13": "gateway-node",
             "192.168.20.14": "monitor-node",
+            "192.168.20.15": "registry-node",
         },
         "service_to_host": {
             "Decosis_gateway": "dds-node",
@@ -121,6 +76,7 @@ def load_topics_meta(path: str) -> Dict[str, Any]:
             "Decosis_CID": "monitor-node",
             "Decosis_HUMS": "monitor-node",
             "Decosis_HMI": "monitor-node",
+            "Decosis_Registry": "registry-node",
             SELF_SERVICE_NAME: "monitor-node",
         },
         "topics": {},
@@ -159,17 +115,18 @@ def parse_user_data(raw: Any) -> Tuple[str, str]:
 
 
 def extract_qos_summary(qos: Any) -> Dict[str, str]:
-    """Extract readable Reliability, Durability, and History from a CycloneDDS Qos object or dict."""
+    """Extract readable Reliability, Durability, History, and DataRepresentation from Qos."""
     result = {
         "reliability": "BestEffort",
         "durability": "Volatile",
         "history": "KeepLast(1)",
+        "representation": "Default",
     }
     if qos is None:
         return result
 
     if isinstance(qos, dict):
-        for k in ("reliability", "durability", "history"):
+        for k in ("reliability", "durability", "history", "representation"):
             if k in qos and qos[k]:
                 result[k] = str(qos[k])
         return result
@@ -199,6 +156,11 @@ def extract_qos_summary(qos: Any) -> Dict[str, str]:
             m = re.search(r"depth\s*=\s*(\d+)", s) or re.search(r"\((\d+)\)", s)
             depth = m.group(1) if m else "1"
             result["history"] = f"KeepLast({depth})"
+        elif "DataRepresentation" in s:
+            if "use_xcdrv2_representation=True" in s:
+                result["representation"] = "XCDR2"
+            elif "use_cdrv0_representation=True" in s:
+                result["representation"] = "XCDR1"
     return result
 
 
@@ -240,7 +202,6 @@ def detect_qos_mismatches(endpoints: List[Dict[str, Any]]) -> List[Dict[str, str
     for topic, roles in by_topic.items():
         for pub in roles["pub"]:
             for sub in roles["sub"]:
-                # DDS RxO rule: BestEffort writer cannot satisfy Reliable reader
                 if pub.get("reliability") == "BestEffort" and sub.get("reliability") == "Reliable":
                     key = (topic, "reliability_incompatible")
                     if key not in seen:
@@ -250,7 +211,6 @@ def detect_qos_mismatches(endpoints: List[Dict[str, Any]]) -> List[Dict[str, str
                             "reason": "reliability_incompatible",
                             "detail": f"pub={pub.get('node')}(BestEffort) vs sub={sub.get('node')}(Reliable)",
                         })
-                # DDS RxO rule: offered Durability must be >= requested Durability
                 pub_d = durability_rank.get(pub.get("durability", "Volatile"), 0)
                 sub_d = durability_rank.get(sub.get("durability", "Volatile"), 0)
                 if pub_d < sub_d:
@@ -261,6 +221,17 @@ def detect_qos_mismatches(endpoints: List[Dict[str, Any]]) -> List[Dict[str, str
                             "topic": topic,
                             "reason": "durability_incompatible",
                             "detail": f"pub={pub.get('node')}({pub.get('durability')}) vs sub={sub.get('node')}({sub.get('durability')})",
+                        })
+                pub_r = pub.get("representation", "Default")
+                sub_r = sub.get("representation", "Default")
+                if pub_r in ("XCDR1", "XCDR2") and sub_r in ("XCDR1", "XCDR2") and pub_r != sub_r:
+                    key = (topic, "representation_incompatible")
+                    if key not in seen:
+                        seen.add(key)
+                        mismatches.append({
+                            "topic": topic,
+                            "reason": "representation_incompatible",
+                            "detail": f"pub={pub.get('node')}({pub_r}) vs sub={sub.get('node')}({sub_r})",
                         })
     return mismatches
 
@@ -277,17 +248,12 @@ class DiscoveryState:
         self.meta = meta
         self.self_participant_key: Optional[str] = None
 
-        # key (GUID str) -> dict
         self.participants: Dict[str, Dict[str, str]] = {}
         self.writers: Dict[str, Dict[str, Any]] = {}
         self.readers: Dict[str, Dict[str, Any]] = {}
-
-        # instance_handle -> (kind, key) for clean removal on Dispose/InvalidSample
         self._handle_index: Dict[int, Tuple[str, str]] = {}
 
         self.discovery_events_total: int = 0
-
-        # (topic, host, node) -> counter / last_ts
         self.message_counts: Dict[Tuple[str, str, str], int] = {}
         self.last_message_ts: Dict[Tuple[str, str, str], float] = {}
 
@@ -337,7 +303,6 @@ class DiscoveryState:
                 self._handle_index[instance_handle] = ("participant", key)
             if is_new:
                 self.discovery_events_total += 1
-            # Backfill node/host onto any endpoints that arrived before participant sample
             for store in (self.writers, self.readers):
                 for ep in store.values():
                     if ep.get("participant_key") == key:
@@ -381,6 +346,7 @@ class DiscoveryState:
                 "reliability": qos_summary.get("reliability", "BestEffort"),
                 "durability": qos_summary.get("durability", "Volatile"),
                 "history": qos_summary.get("history", "KeepLast(1)"),
+                "representation": qos_summary.get("representation", "Default"),
             }
             if instance_handle is not None:
                 self._handle_index[instance_handle] = (role, key)
@@ -414,7 +380,6 @@ class DiscoveryState:
         with self._lock:
             lines: List[str] = []
 
-            # Filter out self participant from visible counts/lists
             visible_participants = [
                 p for k, p in self.participants.items()
                 if k != self.self_participant_key and p.get("node") != SELF_SERVICE_NAME
@@ -428,7 +393,6 @@ class DiscoveryState:
                 if r.get("participant_key") != self.self_participant_key and r.get("node") != SELF_SERVICE_NAME
             ]
 
-            # 1. Discovery summary gauges & counter
             lines.append("# HELP dds_discovery_participants Active DDS DomainParticipants discovered on the bus")
             lines.append("# TYPE dds_discovery_participants gauge")
             lines.append(f"dds_discovery_participants {len(visible_participants)}")
@@ -445,7 +409,6 @@ class DiscoveryState:
             lines.append("# TYPE dds_discovery_events_total counter")
             lines.append(f"dds_discovery_events_total {self.discovery_events_total}")
 
-            # 2. Participants info
             lines.append("# HELP dds_participant_info Discovered DDS DomainParticipants")
             lines.append("# TYPE dds_participant_info gauge")
             for p in visible_participants:
@@ -455,7 +418,6 @@ class DiscoveryState:
                     f'host="{escape_prom_label(p["host"])}"}} 1'
                 )
 
-            # 3. Endpoints info (Publishers & Subscribers with QoS + metadata)
             lines.append("# HELP dds_endpoint_info Discovered DDS Publishers (role=pub) and Subscribers (role=sub) with QoS")
             lines.append("# TYPE dds_endpoint_info gauge")
             dedup_endpoints = set()
@@ -482,7 +444,6 @@ class DiscoveryState:
                     f'description="{escape_prom_label(ep["description"])}"}} 1'
                 )
 
-            # 4. QoS mismatch detection
             mismatches = detect_qos_mismatches(all_endpoints)
             lines.append("# HELP dds_qos_mismatch_count Number of incompatible Writer/Reader QoS pairs detected")
             lines.append("# TYPE dds_qos_mismatch_count gauge")
@@ -498,7 +459,6 @@ class DiscoveryState:
                         f'detail="{escape_prom_label(m["detail"])}"}} 1'
                     )
 
-            # 5. Expected rate gauge (numeric, for PromQL comparison with actual rate)
             lines.append("# HELP dds_topic_expected_rate_hz Expected publish rate (Hz) from topics_meta.json")
             lines.append("# TYPE dds_topic_expected_rate_hz gauge")
             seen_topics = set()
@@ -511,7 +471,6 @@ class DiscoveryState:
                         f'channel="{escape_prom_label(ep["channel"])}"}} {ep["expected_rate_hz"]:.3f}'
                     )
 
-            # 6. Passive Tap message counters (for dynamic actual Rate via rate(...[1m]))
             lines.append("# HELP dds_topic_messages_total Total DDS samples observed by the passive tap")
             lines.append("# TYPE dds_topic_messages_total counter")
             for (topic, host, node), count in sorted(self.message_counts.items()):
@@ -535,7 +494,7 @@ class DiscoveryState:
 
 
 # ---------------------------------------------------------------------------
-# CycloneDDS Runtime Collector (Discovery + Passive Tap)
+# CycloneDDS Runtime Collector (Discovery + Pure NGVA 1.0 XCDR2 Passive Tap)
 # ---------------------------------------------------------------------------
 
 def _is_alive_sample(sample: Any) -> bool:
@@ -560,7 +519,7 @@ def _sample_handle(sample: Any) -> Optional[int]:
 
 
 class CycloneDdsCollector:
-    """Background loop polling CycloneDDS built-in discovery and passive topic taps."""
+    """Background loop polling CycloneDDS built-in discovery and NGVA XCDR2 passive topic taps."""
 
     def __init__(self, state: DiscoveryState, domain_id: int = 0) -> None:
         self.state = state
@@ -569,8 +528,8 @@ class CycloneDdsCollector:
         self._thread: Optional[threading.Thread] = None
 
     def start(self) -> None:
-        if not HAS_CYCLONEDDS:
-            print("[dds-discovery] CycloneDDS not installed; running in passive/empty mode.", flush=True)
+        if not HAS_CYCLONEDDS or nx is None:
+            print("[dds-discovery] CycloneDDS / ngva_xcdr2 not available; running in passive/empty mode.", flush=True)
             return
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
@@ -603,23 +562,32 @@ class CycloneDdsCollector:
         dr_pub = BuiltinDataReader(participant, BuiltinTopicDcpsPublication)
         dr_sub = BuiltinDataReader(participant, BuiltinTopicDcpsSubscription)
 
-        # Passive rate tap readers (AGENTS.md invariant: KeepLast(32), take(N=64), filter InvalidSample)
-        tap_qos = Qos(Policy.History.KeepLast(32))
-        t_status = Topic(participant, "NGVA/Decosis/NodeStatus", DecosisNodeStatus)
-        t_alarm = Topic(participant, "NGVA/Decosis/Alarm", DecosisAlarm)
-        t_qos = Topic(participant, "NGVA/Decosis/QoSCommand", DecosisQoSCommand)
-        t_track = Topic(participant, "STANAG4676/Decosis/TrackReport", Stanag4676TrackReport)
+        # Passive XCDR2 rate tap readers (AGENTS.md invariant: KeepLast(32), take(N=64), filter InvalidSample)
+        state_qos = nx.make_xcdr2_state_qos()
+        event_qos = nx.make_xcdr2_event_qos()
+        tap_specs = [
+            (nx.TOPIC_ACTUAL_RESOURCE, nx.vc_psm.C_Actual_Resource, state_qos),
+            (nx.TOPIC_REGISTRY_SERVICE, nx.vc_psm.C_Registry_Service, state_qos),
+            (nx.TOPIC_ACTUAL_ALARM, nx.alarms_psm.C_Actual_Alarm, state_qos),
+            (nx.TOPIC_ACTUAL_VIDEO_STREAM, nx.video_psm.C_Actual_Video_Stream, state_qos),
+            (nx.TOPIC_VIDEO_STATISTICS, nx.video_psm.C_Statistics, state_qos),
+            (nx.TOPIC_SET_FRAME_RATE, nx.video_psm.C_Actual_Video_Stream_setFrameRate, event_qos),
+            (nx.TOPIC_CANCEL_VIDEO_STREAM, nx.video_psm.C_Actual_Video_Stream_cancelVideoStream, event_qos),
+            (nx.TOPIC_REQUEST_VIDEO_STREAM, nx.video_psm.C_Actual_Video_Stream_requestVideoStream, event_qos),
+            (nx.TOPIC_VIDEO_TRACKED_OBJECT, nx.tracking_psm.C_Video_Tracked_Object, event_qos),
+            (nx.TOPIC_DETECTION, nx.sensor_psm.C_Detection, event_qos),
+            (nx.TOPIC_POSITION, nx.nav_psm.C_Position, event_qos),
+            (nx.TOPIC_HMI_APPLICATION, nx.hmi_psm.C_HMI_Application, state_qos),
+        ]
+        taps = [
+            (t_name, cls, DataReader(participant, Topic(participant, t_name, cls), qos=q))
+            for t_name, cls, q in tap_specs
+        ]
 
-        r_status = DataReader(participant, t_status, qos=tap_qos)
-        r_alarm = DataReader(participant, t_alarm, qos=tap_qos)
-        r_qos = DataReader(participant, t_qos, qos=tap_qos)
-        r_track = DataReader(participant, t_track, qos=tap_qos)
-
-        print(f"[dds-discovery] CycloneDDS collector active on domain {self.domain_id} (host={hostname})", flush=True)
+        print(f"[dds-discovery] NGVA XCDR2 collector active on domain {self.domain_id} (host={hostname})", flush=True)
 
         while not self._stop.is_set():
             try:
-                # 1. Poll Participants
                 for s in dr_part.take(N=64):
                     handle = _sample_handle(s)
                     if not hasattr(s, "key") or not _is_alive_sample(s):
@@ -632,7 +600,6 @@ class CycloneDdsCollector:
                         self.state.self_participant_key = str(s.key)
                     self.state.upsert_participant(str(s.key), node, host, instance_handle=handle)
 
-                # 2. Poll Publications (Writers)
                 for s in dr_pub.take(N=64):
                     handle = _sample_handle(s)
                     if not hasattr(s, "key") or not hasattr(s, "topic_name") or not _is_alive_sample(s):
@@ -649,7 +616,6 @@ class CycloneDdsCollector:
                         instance_handle=handle,
                     )
 
-                # 3. Poll Subscriptions (Readers)
                 for s in dr_sub.take(N=64):
                     handle = _sample_handle(s)
                     if not hasattr(s, "key") or not hasattr(s, "topic_name") or not _is_alive_sample(s):
@@ -666,23 +632,16 @@ class CycloneDdsCollector:
                         instance_handle=handle,
                     )
 
-                # 4. Poll Passive Rate Taps
                 now = time.time()
-                for s in r_status.take(N=64):
-                    if isinstance(s, DecosisNodeStatus):
-                        self.state.record_message("NGVA/Decosis/NodeStatus", s.node_id, ts=now)
-
-                for s in r_alarm.take(N=64):
-                    if isinstance(s, DecosisAlarm):
-                        self.state.record_message("NGVA/Decosis/Alarm", s.source_node, ts=now)
-
-                for s in r_qos.take(N=64):
-                    if isinstance(s, DecosisQoSCommand):
-                        self.state.record_message("NGVA/Decosis/QoSCommand", "Decosis_HUMS", ts=now)
-
-                for s in r_track.take(N=64):
-                    if isinstance(s, Stanag4676TrackReport):
-                        self.state.record_message("STANAG4676/Decosis/TrackReport", s.source_node, ts=now)
+                for t_name, cls, reader in taps:
+                    for s in nx.take_valid(reader, cls):
+                        src_id = getattr(s, "A_sourceID", None)
+                        rid = int(getattr(src_id, "A_resourceId", 0)) if src_id is not None else 0
+                        serial = getattr(s, "A_serialNumber", "")
+                        node = nx.resolve_node_name(rid, serial)
+                        # Proxy 3001 is published physically by Decosis_gateway on dds-node
+                        host_hint = "dds-node" if rid == nx.RID_ROS2_PROXY else ""
+                        self.state.record_message(t_name, node, host=host_hint, ts=now)
 
             except Exception as exc:
                 print(f"[dds-discovery] Poll error: {exc}", flush=True)

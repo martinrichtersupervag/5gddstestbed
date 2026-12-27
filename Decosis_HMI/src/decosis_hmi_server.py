@@ -80,7 +80,7 @@ HTML_PAGE = """<!DOCTYPE html>
   <div class="topbar">
     <div>
       <h1>Decosis HMI <span id="cidBadge" class="badge OFFLINE">CID OFFLINE</span></h1>
-      <div class="sub">Taktický displej obsluhy vozidla &bull; Zdroj: STANAG4676/Decosis/TrackReport &bull; Aktualizace: <span id="srvTime">-</span></div>
+      <div class="sub">Taktický displej obsluhy vozidla &bull; Zdroj: P_VideoTracking_PSM::C_Video_Tracked_Object (XCDR2) &bull; Aktualizace: <span id="srvTime">-</span></div>
     </div>
     <div>
       <a class="nav-link" id="humsLink" href="#" target="_blank" rel="noopener">Technický dohled (Decosis HUMS :8080)</a>
@@ -402,9 +402,10 @@ def main() -> None:
         reg_client.store.reset()
         print("[Decosis_HMI] Stored Resource ID and Descriptor reset.", flush=True)
         return
-    print(f"[Decosis_HMI] identity uuid={reg_client.identity.uuid_hex[:8]} rid={reg_client.resource_id}", flush=True)
+    hmi_rid = reg_client.resource_id or 1201
+    print(f"[Decosis_HMI] XCDR2 identity uuid={reg_client.identity.uuid_hex[:8]} rid={hmi_rid}", flush=True)
 
-    bus = NgvaHmiBus(domain_id=args.domain, use_dds=not args.no_dds)
+    bus = NgvaHmiBus(domain_id=args.domain, use_dds=not args.no_dds, hmi_rid=hmi_rid)
     store = HmiStateStore(dds_enabled=bus.use_dds)
     stop_event = threading.Event()
 
