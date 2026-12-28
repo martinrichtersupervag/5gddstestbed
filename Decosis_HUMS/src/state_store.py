@@ -272,6 +272,14 @@ class HumsStateStore:
             if "Decosis_Registry" in self._nodes:
                 nodes_out["Decosis_Registry"] = self._format_aux_node("Decosis_Registry", t)
 
+            total_nodes = len(nodes_out)
+            total_online = sum(1 for n in nodes_out.values() if n["status"] == "ONLINE")
+            nodes_out["Decosis_HUMS"]["detail"] = (
+                f"Web UI + NGVA XCDR2 monitor (DDS={'ON' if self.dds_enabled else 'MOCK'}, "
+                f"uptime {hrs:02d}:{mins:02d}:{secs:02d}, celkem: {total_online}/{total_nodes}, "
+                f"řízené: {online_peers}/{len(CONTROLLABLE_NODES)})"
+            )
+
             cid = nodes_out["Decosis_CID"]
             gw = nodes_out["Decosis_gateway"]
 
