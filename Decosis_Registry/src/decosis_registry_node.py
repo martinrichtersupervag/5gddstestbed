@@ -135,6 +135,25 @@ class DecosisRegistryCore:
                         serial_number=self._known_serials.get(uid, ""),
                     )
                     self._emit_supply(rec, src_id, ref_num)
+                elif (
+                    bool(ar.A_isRegistered)
+                    and int(ar.A_sourceID.A_resourceId) > 0
+                    and self.store.get_by_uuid(uid) is None
+                ):
+                    rid = int(ar.A_sourceID.A_resourceId)
+                    _rec, conflict = self.store.register_mapping(
+                        uuid_hex=uid,
+                        resource_id=rid,
+                        descriptor=serial_str or f"Resource_{rid}",
+                        serial_number=serial_str,
+                    )
+                    if conflict is not None:
+                        self._emit_conflict(
+                            conflict_id=conflict.conflict_id,
+                            descriptor1=conflict.descriptor1,
+                            descriptor2=conflict.descriptor2,
+                            recipient_id=ar.A_sourceID,
+                        )
 
             # 2. C_Registry_Service_requestResourceId
             for req in self.bus.poll_requests():
@@ -297,6 +316,15 @@ def run_registry(
     store = RegistryStore(db_path=db_path, config=cfg)
     bus = NgvaRegistryBus(domain_id=domain_id, use_dds=use_dds)
     core = DecosisRegistryCore(bus=bus, store=store)
+
+    # Self-register Decosis_Registry so /status and Prometheus reflect it immediately
+    import ngva_xcdr2_common as nx
+    store.register_mapping(
+        uuid_hex=nx.deterministic_node_uuid("Decosis_Registry"),
+        resource_id=core.registry_resource_id,
+        descriptor="NGVA_PCRS_Registry_Service_01",
+        serial_number="DECOSIS-REGISTRY-01",
+    )
 
     server = ThreadingHTTPServer((metrics_host, metrics_port), _make_handler(core))
     http_thread = threading.Thread(target=server.serve_forever, daemon=True)

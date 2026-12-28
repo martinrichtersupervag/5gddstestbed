@@ -188,6 +188,15 @@ class TestDecosisRegistry(unittest.TestCase):
         self.assertIn('registry_surplus_resources{node="Decosis_Registry"} 1', metrics)
         self.assertIn('registry_conflicts_total{node="Decosis_Registry"} 0', metrics)
 
+    def test_registered_actual_resource_auto_registers(self):
+        uid = "eeeeeeeeeeee4eee8eeeeeeeeeeeeeee"
+        self._inject_actual(uid, "DECOSIS-HUMS-01", rid=1101)
+        self.core.poll_once(now=1.0)
+        rec = self.store.get_by_uuid(uid)
+        self.assertIsNotNone(rec)
+        self.assertEqual(rec.resource_id, 1101)
+        self.assertNotIn("Decosis_HUMS", self.store.missing_resources())
+
     def test_client_persistence_state_machine_and_reset(self):
         state_dir = Path(self.tmpdir.name) / "gw_state"
         c1 = RegistryClient("Decosis_gateway", "DECOSIS-GATEWAY-01", "NGVA_PLEVID_Gateway_01", state_dir=state_dir)
