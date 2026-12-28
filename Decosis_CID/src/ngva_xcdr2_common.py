@@ -19,6 +19,7 @@ from pathlib import Path
 import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
+import unicodedata
 import uuid as _uuid_mod
 
 VERSION = "2.0.0"
@@ -573,16 +574,22 @@ def ldm_str(value: Any) -> str:
     return str(value)
 
 
+def _to_idl_ascii(text: str, limit: int) -> str:
+    raw = str(text or "")
+    norm = unicodedata.normalize("NFKD", raw).encode("ascii", "ignore").decode("ascii")
+    return norm[:limit]
+
+
 def to_short_str(text: str) -> str:
-    return str(text or "")[:20]
+    return _to_idl_ascii(text, 20)
 
 
 def to_medium_str(text: str) -> str:
-    return str(text or "")[:100]
+    return _to_idl_ascii(text, 100)
 
 
 def to_long_str(text: str) -> str:
-    return str(text or "")[:500]
+    return _to_idl_ascii(text, 500)
 
 
 def ident(resource_id: int, instance_id: int = 1) -> Any:

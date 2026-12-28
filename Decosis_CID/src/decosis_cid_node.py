@@ -151,7 +151,7 @@ class DecosisCidCore:
 
             if self.blocked:
                 status_str = "BLOCKED"
-                detail = "Zablokováno z HUMS (příjem pozastaven)"
+                detail = "Blocked from HUMS (receive paused)"
             else:
                 status_str = "ONLINE" if video_src_ok else "DEGRADED"
                 detail = (

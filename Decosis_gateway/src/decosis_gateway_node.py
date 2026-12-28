@@ -243,7 +243,7 @@ class DecosisGatewayCore:
 
             if self.proxy_blocked:
                 proxy_status = "BLOCKED"
-                proxy_detail = "Zablokováno z HUMS (5G ingress proxy 3001 pozastaven)"
+                proxy_detail = "Blocked from HUMS (5G ingress proxy 3001 paused)"
             elif src_alive:
                 proxy_status = "ONLINE"
                 proxy_detail = "Proxied 5G stream (400x400 JPEG + KLV -> NGVA C_Actual_Video_Source 3001)"
@@ -253,11 +253,11 @@ class DecosisGatewayCore:
 
             if self.blocked:
                 status_str = "BLOCKED"
-                detail = "Zablokováno z HUMS (přenos pozastaven)"
+                detail = "Blocked from HUMS (transfer paused)"
             elif src_ok and cid_ok:
                 status_str = "ONLINE"
                 detail = (
-                    f"QoS omezeno ({self.qos_max_fps:.2f} Hz)"
+                    f"QoS throttled ({self.qos_max_fps:.2f} Hz)"
                     if self.qos_throttled
                     else "Forwarding PLEVID/GigE Vision stream"
                 )
