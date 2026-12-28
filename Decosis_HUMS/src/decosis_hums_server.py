@@ -58,8 +58,15 @@ HTML_PAGE = """<!DOCTYPE html>
 </style>
 </head>
 <body>
-  <h1>Decosis HUMS <span id="overall" class="badge OK">...</span></h1>
-  <div class="sub">NGVA / PLEVID / STANAG 4676 monitorovací přehled &bull; Aktualizace: <span id="srvTime">-</span></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+    <div>
+      <h1>Decosis HUMS <span id="overall" class="badge OK">...</span></h1>
+      <div class="sub" style="margin-bottom:0;">NGVA / PLEVID / STANAG 4676 monitorovací přehled &bull; Aktualizace: <span id="srvTime">-</span></div>
+    </div>
+    <div>
+      <a id="hmiLink" href="#" target="_blank" rel="noopener" style="color:#000000;text-decoration:none;font-size:13px;font-weight:600;border:1.5px solid #64748b;padding:6px 12px;border-radius:8px;background:#f8fafc;">Taktická mapa CID (Decosis HMI :8090)</a>
+    </div>
+  </div>
 
   <div class="grid">
     <div class="card">
@@ -110,6 +117,13 @@ HTML_PAGE = """<!DOCTYPE html>
 let lastState = null;
 let alertsPaused = false;
 
+(function initHmiLink() {
+  const el = document.getElementById('hmiLink');
+  if (!el) return;
+  const m = window.location.pathname.match(/^(.*\/runs\/[^/]+\/proxy)\/[^/]+\/?/);
+  el.href = m ? `${m[1]}/decosis_hmi/` : `${window.location.protocol}//${window.location.hostname}:8090/`;
+})();
+
 function formatDuration(sec) {
   if (sec === null || sec === undefined) return 'žádný';
   const s = Math.max(0, Math.floor(sec));
@@ -154,7 +168,7 @@ function formatRate(mbPerSec) {
 async function toggleQos() {
   const throttled = lastState && lastState.video_transfer && lastState.video_transfer.qos_throttled;
   const action = throttled ? 'resume' : 'throttle';
-  await fetch('/api/qos/' + action, { method: 'POST' });
+  await fetch('api/qos/' + action, { method: 'POST' });
   refresh();
 }
 
@@ -162,13 +176,13 @@ async function toggleNodeBlock(nodeId) {
   const node = lastState && lastState.nodes && lastState.nodes[nodeId];
   const isBlocked = node && node.blocked;
   const action = isBlocked ? 'unblock' : 'block';
-  await fetch('/api/node/' + encodeURIComponent(nodeId) + '/' + action, { method: 'POST' });
+  await fetch('api/node/' + encodeURIComponent(nodeId) + '/' + action, { method: 'POST' });
   refresh();
 }
 
 async function refresh() {
   try {
-    const r = await fetch('/api/status');
+    const r = await fetch('api/status');
     const d = await r.json();
     lastState = d;
 

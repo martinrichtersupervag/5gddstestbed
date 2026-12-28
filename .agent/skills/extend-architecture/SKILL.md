@@ -11,9 +11,9 @@ description: >-
 Follow this checklist whenever adding new hardware, nodes, or AI/camera/5G capabilities so existing contracts and DDS isolation stay intact.
 
 ## 1. Adding a New NGVA Node
-1. Create a standalone repository (`Decosis_<Name>/`) with `README.md`, `FUNCTION.MD`, `IMPLEMENTATION_PLAN.md`, `AGENTS.md`, `src/`, `tests/`, and add `Decosis_<Name>/` to `5Gtestbed/.gitignore`.
+1. Create a module directory (`Decosis_<Name>/`) directly inside the `5Gtestbed` monorepo with `README.md`, `FUNCTION.MD`, `IMPLEMENTATION_PLAN.md`, `AGENTS.md`, `IDL/` (if it uses NGVA DDS), `src/`, and `tests/`.
 2. Add the node's IP to `/etc/cyclonedds.xml` `<Peers>` on all NGVA nodes (never enable `AllowMulticast=true`!).
-3. Publish periodic 1 Hz `NGVA/Decosis/NodeStatus` (`KeepLast(32)` + `InvalidSample` filtering) and handle `BLOCK`/`UNBLOCK` if controllable.
+3. Use pure NGVA 1.0 XCDR2 topics (e.g. `Vehicle_Configuration_PSM`, `Alarms_PSM`, `HMI_Presentation_PSM`) with `KeepLast(32)` + `InvalidSample` filtering, and register a static Resource ID in `Decosis_Registry` / `scripts/convert_ngva_idl_xcdr2.py`.
 4. Register the node in `Decosis_HUMS` (`state_store.py` + `FUNCTION.MD` hint) and add its status panel in `scripts/generate_dashboards.py`.
 
 ## 2. Distributing onto Raspberry Pi / Multiple Hosts

@@ -1,35 +1,27 @@
 # Decosis_HUMS
 
-Komponenta **Decosis_HUMS** (Health and Usage Monitoring System) je webový server a NGVA monitorovací uzel, který v reálném čase vyhodnocuje a zobrazuje provozní stav celého řetězce **Decosis** (`Decosis_ROS2`, `Decosis_gateway`, `Decosis_CID`).
-
-> Tento adresář je koncipován jako **samostatný podřízený repozitář** s vlastním životním cyklem (nezávislý na infrastrukturním repozitáři `5Gtestbed`).
+Komponenta **Decosis_HUMS** (Health and Usage Monitoring System, Resource ID `1101`) je přímou součástí monorepa `5Gtestbed` (`5gddstestbed.git`). Běží na `monitor-node` (`CT 204`, `192.168.20.14:8080`) jako webový server, Prometheus exporter (`/metrics`) a monitorovací uzel nad čistými **NGVA 1.0 XCDR2** topicy.
 
 ## Role v architektuře
 
 ```text
-[Decosis_ROS2] ──(5G)──▶ [Decosis_gateway] ──(PLEVID / Ethernet)──▶ [Decosis_CID]
-                                 │                                         │
-                                 └──────────(NGVA DDS: stav, QoS, Alerty)──┴──▶ [Decosis_HUMS]
-                                                                                     │
-                                                                                     ▼
-                                                                             [Web UI / HTTP]
+[Decosis_Registry / gateway / CID / HMI] ──(NGVA 1.0 XCDR2 DDS)──▶ [Decosis_HUMS (ID 1101)] ──▶ Web UI (:8080) & /metrics
 ```
 
 ### Klíčové funkce
-1. **NGVA DDS Subscriber (stav, QoS, Alerty):**
-   - Odebírá stavové zprávy z uzlů `Decosis_gateway` a `Decosis_CID` (a volitelně i `Decosis_ROS2` / `monitor-node`).
-   - Sleduje aktivní NGVA Alerty (`Alarms_1.0`), zejména:
-     - `"no connection with Decosis video source"` (hlášený z `Decosis_CID`),
-     - `"no connection Decosis CID"` (hlášený z `Decosis_gateway`).
-2. **Webový server se stavovou stránkou systému Decosis (`http://192.168.0.233:8080`):**
-   - **Přehled přenosu videa:** aktuální datový tok s automatickým přepínáním jednotek (**MB/s → kB/s → B/s**), **počet přijatých obrázků**, stabilní **FPS** (včetně `0.25 Hz`) a stav QoS (`PLNÝ` / `OMEZENO`).
-   - **Stav jednotlivých uzlů:** karty pro `Decosis_ROS2`, `Decosis_gateway`, `Decosis_CID` i vlastní stav **`Decosis_HUMS`** (`ONLINE` / `DEGRADED` / `BLOCKED` / `OFFLINE`), každá s nápovědou (hint/tooltip) načítanou z příslušného `FUNCTION.MD`.
-   - **Ovládací prvky (přepínací tlačítka):**
-     - jedno přepínací QoS tlačítko (`Omezit přenos (QoS 0.25 Hz)` ↔ `Ukončit omezení (Plný přenos)`),
-     - přepínací tlačítka `Zablokovat` / `Odblokovat` pro `Decosis_ROS2`, `Decosis_gateway` a `Decosis_CID`.
-   - **Panel NGVA Alerty:** zobrazuje posledních 5 alertů se scrollbarem pro historii až **100 záznamů** (včetně `[VYČIŠTĚNO]`), ukazatel **Doba od posledního Alertu** a přepínací tlačítko **Pozastavit výpis / Obnovit výpis**.
+1. **NGVA 1.0 XCDR2 odběr a korelace:**
+   - Odebírá `C_Actual_Resource` (včetně okamžité detekce XCDR2 `dispose`), `C_Registry_Service`, `C_Actual_Video_Stream`, `C_Statistics`, `C_Status_Information_Bar`, `C_Alarm_Condition_Specification` + `C_Actual_Alarm`, `C_Track_Data_VideoFrame`, `C_Video_Tracked_Object` a `C_Position`.
+   - Publikuje vlastní `C_Actual_Resource`, `C_Alarm_Category_Specification` a řídicí příkazy `P_Video_PSM::{C_Actual_Video_Stream_setFrameRate, cancelVideoStream, requestVideoStream}`.
+2. **Webová stavová stránka (`http://<proxmox-host>:8080`):**
+   - **Přehled přenosu videa:** automatické jednotky (`MB/s` → `kB/s` → `B/s`), počet přijatých snímků, stabilní FPS (8s okno) a stav QoS (`PLNÝ` / `OMEZENO`).
+   - **Karty zdraví uzlů:** stav všech uzlů včetně `Decosis_HUMS` a `Decosis_Registry` s nápovědou načítanou z `FUNCTION.MD`.
+   - **Ovládací prvky:** přepínací QoS tlačítko (`0.25 Hz` ↔ plný přenos) a `Zablokovat` / `Odblokovat` pro `Decosis_ROS2` (proxy `3001`), `Decosis_gateway` (`2001`) a `Decosis_CID` (`2101`).
+   - **Panel NGVA Alerty:** historie až 100 záznamů (včetně `[VYČIŠTĚNO]`), doba od posledního alertu a pozastavení/obnovení výpisu.
+   - **Tabulka posledních detekcí** z `Decosis_CID`.
+3. **API & Prometheus:** `GET /api/status`, `GET /metrics`, `POST /api/qos/{throttle,resume}`, `POST /api/node/{node}/{block,unblock}`.
 
-## Další dokumentace
+## Podklady a testy
 
-- [FUNCTION.MD](./FUNCTION.MD) – stručný přehled výsledné činnosti komponenty a souborů.
-- [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) – podrobný implementační plán webového serveru, NGVA odběru a metrik.
+- [IDL/](./IDL/) – XCDR2 schémata (`LDM_Common`, `Vehicle_Configuration_PSM`, `Alarms_PSM`, `Video_PSM`, `VideoTracking_PSM`, `Tactical_Sensor_PSM`, `Navigation_Reference_PSM`, `HMI_Presentation_PSM`). Vygenerované Python balíčky jsou v `src/P_*/` (+ `src/ngva_xcdr2_common.py`).
+- [FUNCTION.MD](./FUNCTION.MD) | [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)
+- **Unit testy:** `python -m unittest discover -s Decosis_HUMS/tests -v`

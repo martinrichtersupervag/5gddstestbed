@@ -1,5 +1,5 @@
 # Standardni kontrakt testbed projektu pro SCTEST217 Orchestrator (Vrstva 3 - Monorepo)
-schema_version: "1.0"
+schema_version: "1.1"
 project_id: "5gtestbed"
 title: "5G DDS Testbed – Decosis Monorepo (NGVA / STANAG 4676)"
 description: "Jednotné monorepo testovací stolice a všech 6 Decosis modulů (Decosis_gateway, Decosis_ROS2, Decosis_CID, Decosis_HUMS, Decosis_HMI, Decosis_Registry) s výměnným síťovým profilem (5G / WiFi / MANET / Ethernet) a DDS_ISOLATION_GUARD."
@@ -90,3 +90,103 @@ parameters:
     label: "Přeskočit těžký Gazebo/ROS2 build (rychlý compliance běh)"
     type: "bool"
     default: false
+
+web_endpoints:
+  - id: "decosis_hmi"
+    label: "Decosis HMI (:8090)"
+    description: "Taktická webová stránka s interaktivní SVG GPS/KLV mapou detekcí z CID, počty tříd, filtrováním a historií až 100 detekcí."
+    category: "ui"
+    icon: "🗺️"
+    role: "monitoring_nodes"
+    port: 8090
+    path: "/"
+    health_path: "/health"
+    interactive: true
+    prometheus_scrape: true
+    prometheus_job: "decosis_hmi"
+    metrics_path: "/metrics"
+
+  - id: "decosis_hums"
+    label: "Decosis HUMS (:8080)"
+    description: "Přehled zdraví uzlů, automatické jednotky, přepínání QoS, blokování/odblokování (včetně proxy 3001), historie 100 alarmů a tabulka detekcí."
+    category: "control"
+    icon: "🩺"
+    role: "monitoring_nodes"
+    port: 8080
+    path: "/"
+    health_path: "/api/status"
+    interactive: true
+    prometheus_scrape: true
+    prometheus_job: "decosis_hums"
+    metrics_path: "/metrics"
+
+  - id: "decosis_registry"
+    label: "Decosis Registry (:9107)"
+    description: "NGVA AEP-4754 Registry Service (PCRS) – JSON přehled přidělených Resource ID (/status) a Prometheus metriky (/metrics)."
+    category: "telemetry"
+    icon: "📇"
+    role: "registry_nodes"
+    fallback_role: "monitoring_nodes"
+    port: 9107
+    path: "/status"
+    health_path: "/status"
+    extra_paths:
+      - { label: "JSON /status", path: "/status" }
+      - { label: "Prometheus /metrics", path: "/metrics" }
+    interactive: false
+    prometheus_scrape: true
+    prometheus_job: "decosis_registry"
+    metrics_path: "/metrics"
+
+  - id: "evaluator"
+    label: "Evaluator (:9101)"
+    description: "Živé telemetrické metriky přijímače na ros2-node (latence, přijaté a ztracené vzorky)."
+    category: "telemetry"
+    icon: "⏱️"
+    role: "ros2_nodes"
+    port: 9101
+    path: "/metrics"
+    health_path: "/health"
+    extra_paths:
+      - { label: "Prometheus /metrics", path: "/metrics" }
+      - { label: "JSON /status", path: "/status" }
+    interactive: false
+    prometheus_scrape: true
+    prometheus_job: "testbed_evaluator"
+    metrics_path: "/metrics"
+
+  - id: "dds_isolation_guard"
+    label: "dds-isolation-guard (:9105)"
+    description: "Hostitelský firewall vmbr2x (strict/maintenance) a kontrola nulového úniku RTPS na vmbr0."
+    category: "telemetry"
+    icon: "🛡️"
+    target: "slot_gateway"
+    port: 9105
+    path: "/metrics"
+    health_path: "/metrics"
+    interactive: false
+
+  - id: "dds_discovery_exporter"
+    label: "dds-discovery-exporter (:9106)"
+    description: "Objevení DDS participanti, DataWriters/DataReaders, QoS neshody a NGVA XCDR2 tapy."
+    category: "telemetry"
+    icon: "🔍"
+    role: "monitoring_nodes"
+    port: 9106
+    path: "/metrics"
+    health_path: "/health"
+    interactive: false
+
+  - id: "grafana"
+    label: "Grafana (:3000)"
+    description: "Centrální dashboard Digital Shadow běhu (SCTEST217) předfiltrovaný na aktuální run_id."
+    category: "platform"
+    icon: "📊"
+    target: "platform_grafana"
+
+  - id: "prometheus"
+    label: "Prometheus (:9090)"
+    description: "Centrální PromQL dotazovač a přehled scrape targetů (SCTEST217) předfiltrovaný na aktuální run_id."
+    category: "platform"
+    icon: "🔥"
+    target: "platform_prometheus"

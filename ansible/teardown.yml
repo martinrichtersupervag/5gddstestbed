@@ -43,7 +43,10 @@
     - name: "Zastaveni testovacich procesu (LXC zustavaji bezet)"
       ansible.builtin.shell: |
         for ID in {{ s_ct_base | int + 1 }} {{ s_ct_base | int + 2 }} {{ s_ct_base | int + 4 }}; do
-          pct exec $ID -- pkill -f "sctest_dds|dds_qos_auditor" 2>/dev/null || true
+          pct exec $ID -- bash -c '
+            systemctl stop decosis-cid decosis-hums decosis-hmi decosis-registry decosis-ros2 decosis-gateway sctest-dds-rx dds-qos-auditor 2>/dev/null || true
+            pkill -f "sctest_dds|dds_qos_auditor|decosis_" 2>/dev/null || true
+          ' 2>/dev/null || true
         done
       when: s_policy == 'stop_services'
       changed_when: false

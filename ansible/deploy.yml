@@ -111,6 +111,8 @@
                           <Peer address="{{ mon_ip }}"/>
                           <Peer address="{{ reg_ip }}"/>
                       </Peers>
+                      <ParticipantIndex>auto</ParticipantIndex>
+                      <MaxAutoParticipantIndex>16</MaxAutoParticipantIndex>
                   </Discovery>
               </Domain>
           </CycloneDDS>

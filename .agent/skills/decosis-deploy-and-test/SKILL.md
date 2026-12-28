@@ -25,8 +25,10 @@ description: >-
    python -m unittest discover -s Decosis_HUMS\tests -v
    python -m unittest discover -s Decosis_HMI\tests -v
    python -m unittest discover -s Decosis_Registry\tests -v
+   python -m unittest discover -s tests -v
    ```
-2. **Preserve CycloneDDS invariants:**
+2. **Preserve CycloneDDS & XCDR2 invariants:**
+   - Per-node XCDR2 layout: `Decosis_*/IDL/*.idl` → `Decosis_*/src/P_*` + `ngva_xcdr2_common.py` (regenerated via `python scripts/convert_ngva_idl_xcdr2.py`).
    - No `from __future__ import annotations` in modules defining `IdlStruct`.
    - Use `Qos(Policy.History.KeepLast(32))`, `take(N=64)`, and filter `InvalidSample`.
    - Keep 8s sliding window (`deque`) for FPS/rate in `Decosis_gateway` and `Decosis_CID`.

@@ -153,7 +153,11 @@ HTML_PAGE = """<!DOCTYPE html>
 let currentFilter = '';
 let paused = false;
 
-document.getElementById('humsLink').href = `${window.location.protocol}//${window.location.hostname}:8080/`;
+(function initHumsLink() {
+  const el = document.getElementById('humsLink');
+  const m = window.location.pathname.match(/^(.*\/runs\/[^/]+\/proxy)\/[^/]+\/?/);
+  el.href = m ? `${m[1]}/decosis_hums/` : `${window.location.protocol}//${window.location.hostname}:8080/`;
+})();
 
 function esc(s) {
   return String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -187,7 +191,7 @@ function togglePause() {
 }
 
 async function clearTracks() {
-  await fetch('/api/tracks/clear', { method: 'POST' });
+  await fetch('api/tracks/clear', { method: 'POST' });
   refresh();
 }
 
@@ -257,7 +261,7 @@ async function refresh() {
   if (paused) return;
   try {
     const q = currentFilter ? `?type=${encodeURIComponent(currentFilter)}` : '';
-    const r = await fetch(`/api/status${q}`);
+    const r = await fetch(`api/status${q}`);
     const d = await r.json();
 
     document.getElementById('srvTime').textContent = d.server_time || '-';

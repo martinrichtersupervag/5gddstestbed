@@ -55,21 +55,49 @@
       args:
         executable: /bin/bash
       changed_when: false
-    - name: "Spusteni Decosis_CID a Decosis_HUMS jako systemd-run jednotek na monitor-node"
+    - name: "Spusteni Decosis_Registry (:9107), Decosis_CID, Decosis_HUMS (:8080) a Decosis_HMI (:8090) na monitor-node"
       ansible.builtin.shell: |
-        systemctl stop decosis-cid.service decosis-hums.service 2>/dev/null || true
-        systemctl reset-failed decosis-cid.service decosis-hums.service 2>/dev/null || true
+        systemctl stop decosis-registry.service decosis-cid.service decosis-hums.service decosis-hmi.service 2>/dev/null || true
+        systemctl reset-failed decosis-registry.service decosis-cid.service decosis-hums.service decosis-hmi.service 2>/dev/null || true
+        DOM_ID="{{ dds_domain_id | default(0) | int }}"
+        if [ -f /opt/decosis/Decosis_Registry/src/decosis_registry_node.py ]; then
+          mkdir -p /var/lib/decosis_registry
+          systemd-run --unit=decosis-registry \
+            --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml \
+            --setenv=DDS_DOMAIN_ID="$DOM_ID" \
+            --setenv=NGVA_DOMAIN_ID="$DOM_ID" \
+            --setenv=REGISTRY_DB_PATH=/var/lib/decosis_registry/registry.db \
+            --setenv=REGISTRY_CONFIG_PATH=/opt/decosis/Decosis_Registry/config/vehicle_configuration.json \
+            --setenv=REGISTRY_METRICS_PORT=9107 \
+            /usr/bin/python3 -u /opt/decosis/Decosis_Registry/src/decosis_registry_node.py
+        fi
         if [ -f /opt/decosis/Decosis_CID/src/decosis_cid_node.py ]; then
-          systemd-run --unit=decosis-cid --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml --setenv=DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }} /usr/bin/python3 -u /opt/decosis/Decosis_CID/src/decosis_cid_node.py
+          systemd-run --unit=decosis-cid \
+            --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml \
+            --setenv=DDS_DOMAIN_ID="$DOM_ID" \
+            --setenv=NGVA_DOMAIN_ID="$DOM_ID" \
+            /usr/bin/python3 -u /opt/decosis/Decosis_CID/src/decosis_cid_node.py
         fi
         if [ -f /opt/decosis/Decosis_HUMS/src/decosis_hums_server.py ]; then
-          systemd-run --unit=decosis-hums --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml --setenv=DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }} /usr/bin/python3 -u /opt/decosis/Decosis_HUMS/src/decosis_hums_server.py
+          systemd-run --unit=decosis-hums \
+            --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml \
+            --setenv=DDS_DOMAIN_ID="$DOM_ID" \
+            --setenv=NGVA_DOMAIN_ID="$DOM_ID" \
+            --setenv=DECOSIS_HUMS_PORT=8080 \
+            /usr/bin/python3 -u /opt/decosis/Decosis_HUMS/src/decosis_hums_server.py
+        fi
+        if [ -f /opt/decosis/Decosis_HMI/src/decosis_hmi_server.py ]; then
+          systemd-run --unit=decosis-hmi \
+            --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml \
+            --setenv=DDS_DOMAIN_ID="$DOM_ID" \
+            --setenv=NGVA_DOMAIN_ID="$DOM_ID" \
+            /usr/bin/python3 -u /opt/decosis/Decosis_HMI/src/decosis_hmi_server.py --port 8090 --domain "$DOM_ID"
         fi
       args:
         executable: /bin/bash
       changed_when: false
 
-    - name: "Pockani na inicializaci pasivniho DDS auditoru, CID a HUMS"
+    - name: "Pockani na inicializaci pasivniho DDS auditoru, Registry, CID, HUMS a HMI"
       ansible.builtin.pause:
         seconds: 3
 
@@ -78,13 +106,14 @@
   become: true
   gather_facts: false
   tasks:
-    - name: "Nasazeni a spusteni telemetrickeho prijimace"
+    - name: "Nasazeni a spusteni telemetrickeho prijimace + Evaluator HTTP (:9101)"
       ansible.builtin.copy:
         dest: /tmp/sctest_dds_rx.py
         mode: "0755"
         content: |
-          import json, socket, time
+          import json, socket, threading, time
           from dataclasses import dataclass
+          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
           from cyclonedds.domain import DomainParticipant
           from cyclonedds.topic import Topic
           from cyclonedds.sub import DataReader
@@ -97,6 +126,67 @@
               timestamp_ns: int
               seq_num: int
               node_id: str
+
+          stats_lock = threading.Lock()
+          stats = {"received": 0, "lost": 0, "last_seq": 0, "last_lat_ms": 0.0, "sum_lat_ms": 0.0, "max_lat_ms": 0.0}
+
+          class ReusableHTTPServer(ThreadingHTTPServer):
+              allow_reuse_address = True
+
+          class EvalHandler(BaseHTTPRequestHandler):
+              def log_message(self, fmt, *args):
+                  return
+              def do_GET(self):
+                  with stats_lock:
+                      snap = dict(stats)
+                  avg_ms = (snap["sum_lat_ms"] / snap["received"]) if snap["received"] else 0.0
+                  if self.path.startswith("/health"):
+                      body = json.dumps({"status": "ok", "received": snap["received"]}).encode("utf-8")
+                      ctype = "application/json; charset=utf-8"
+                  elif self.path.startswith("/status"):
+                      body = json.dumps({
+                          "status": "ONLINE",
+                          "run_id": "{{ run_id | default('manual') }}",
+                          "received_samples": snap["received"],
+                          "lost_samples": snap["lost"],
+                          "last_seq": snap["last_seq"],
+                          "last_latency_ms": round(snap["last_lat_ms"], 3),
+                          "avg_latency_ms": round(avg_ms, 3),
+                          "max_latency_ms": round(snap["max_lat_ms"], 3),
+                      }, indent=2).encode("utf-8")
+                      ctype = "application/json; charset=utf-8"
+                  else:
+                      lines = [
+                          "# HELP testbed_evaluator_received_samples_total Total DDS telemetry samples received",
+                          "# TYPE testbed_evaluator_received_samples_total counter",
+                          f"testbed_evaluator_received_samples_total {snap['received']}",
+                          "# HELP testbed_evaluator_lost_samples_total Total detected sequence gaps",
+                          "# TYPE testbed_evaluator_lost_samples_total counter",
+                          f"testbed_evaluator_lost_samples_total {snap['lost']}",
+                          "# HELP testbed_evaluator_last_latency_ms Latest end-to-end sample latency in ms",
+                          "# TYPE testbed_evaluator_last_latency_ms gauge",
+                          f"testbed_evaluator_last_latency_ms {snap['last_lat_ms']:.3f}",
+                          "# HELP testbed_evaluator_avg_latency_ms Running average latency in ms",
+                          "# TYPE testbed_evaluator_avg_latency_ms gauge",
+                          f"testbed_evaluator_avg_latency_ms {avg_ms:.3f}",
+                          "# HELP testbed_evaluator_max_latency_ms Maximum observed latency in ms",
+                          "# TYPE testbed_evaluator_max_latency_ms gauge",
+                          f"testbed_evaluator_max_latency_ms {snap['max_lat_ms']:.3f}",
+                      ]
+                      body = ("\n".join(lines) + "\n").encode("utf-8")
+                      ctype = "text/plain; version=0.0.4; charset=utf-8"
+                  self.send_response(200)
+                  self.send_header("Content-Type", ctype)
+                  self.send_header("Content-Length", str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+
+          http_srv = None
+          try:
+              http_srv = ReusableHTTPServer(("0.0.0.0", 9101), EvalHandler)
+              threading.Thread(target=http_srv.serve_forever, daemon=True).start()
+          except Exception as exc:
+              print(f"WARN: Evaluator HTTP :9101 unavailable: {exc}", flush=True)
 
           rel_cfg = "{{ qos_reliability | default('RELIABLE') | upper }}"
           dur_cfg = "{{ qos_durability | default('TRANSIENT_LOCAL') | upper }}"
@@ -113,16 +203,32 @@
               for s in r.take(N=64):
                   if isinstance(s, Telemetry):
                       lat_ms = (time.time_ns() - s.timestamp_ns) / 1_000_000.0
+                      with stats_lock:
+                          if stats["last_seq"] > 0 and s.seq_num > stats["last_seq"] + 1:
+                              stats["lost"] += (s.seq_num - stats["last_seq"] - 1)
+                          stats["received"] += 1
+                          stats["last_seq"] = max(stats["last_seq"], s.seq_num)
+                          stats["last_lat_ms"] = lat_ms
+                          stats["sum_lat_ms"] += lat_ms
+                          if lat_ms > stats["max_lat_ms"]:
+                              stats["max_lat_ms"] = lat_ms
                       out.write(json.dumps({"seq_num": s.seq_num, "latency_ms": round(lat_ms, 3), "node_id": s.node_id}) + "\n")
                       out.flush()
               time.sleep(0.01)
           out.close()
+          if http_srv is not None:
+              http_srv.shutdown()
     - name: "Start Decosis_ROS2 jako systemd-run jednotky (ros2-node)"
       ansible.builtin.shell: |
         systemctl stop decosis-ros2.service 2>/dev/null || true
         systemctl reset-failed decosis-ros2.service 2>/dev/null || true
+        GW_HOST="{{ hostvars[groups['dds_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.' ~ (20 + (slot_id | default(0) | int)))) ~ '.11') }}"
         if [ -f /opt/decosis/Decosis_ROS2/src/decosis_ros2_node.py ]; then
-          systemd-run --unit=decosis-ros2 --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml --setenv=DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }} /usr/bin/python3 -u /opt/decosis/Decosis_ROS2/src/decosis_ros2_node.py
+          systemd-run --unit=decosis-ros2 \
+            --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml \
+            --setenv=DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }} \
+            --setenv=DECOSIS_GATEWAY_HOST="$GW_HOST" \
+            /usr/bin/python3 -u /opt/decosis/Decosis_ROS2/src/decosis_ros2_node.py
         fi
       args:
         executable: /bin/bash
@@ -210,8 +316,15 @@
       ansible.builtin.shell: |
         systemctl stop decosis-gateway.service 2>/dev/null || true
         systemctl reset-failed decosis-gateway.service 2>/dev/null || true
+        CID_HOST="{{ hostvars[groups['monitoring_nodes'][0]].node_ip | default((subnet_prefix | default('192.168.' ~ (20 + (slot_id | default(0) | int)))) ~ '.14') }}"
+        DOM_ID="{{ dds_domain_id | default(0) | int }}"
         if [ -f /opt/decosis/Decosis_gateway/src/decosis_gateway_node.py ]; then
-          systemd-run --unit=decosis-gateway --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml --setenv=DDS_DOMAIN_ID={{ dds_domain_id | default(0) | int }} /usr/bin/python3 -u /opt/decosis/Decosis_gateway/src/decosis_gateway_node.py
+          systemd-run --unit=decosis-gateway \
+            --setenv=CYCLONEDDS_URI=file:///etc/cyclonedds.xml \
+            --setenv=DDS_DOMAIN_ID="$DOM_ID" \
+            --setenv=NGVA_DOMAIN_ID="$DOM_ID" \
+            --setenv=DECOSIS_CID_HOST="$CID_HOST" \
+            /usr/bin/python3 -u /opt/decosis/Decosis_gateway/src/decosis_gateway_node.py
         fi
       args:
         executable: /bin/bash
