@@ -47,11 +47,11 @@
       ansible.builtin.shell: |
         EXT_IF="$(ip route show default | awk '/default/ {print $5; exit}')"
         EXT_IF="${EXT_IF:-vmbr0}"
-        iptables -t nat -C POSTROUTING -s {{ s_prefix }}.0/24 -o "$EXT_IF" -j MASQUERADE 2>/dev/null || \
-          iptables -t nat -A POSTROUTING -s {{ s_prefix }}.0/24 -o "$EXT_IF" -j MASQUERADE
-        iptables -C FORWARD -i {{ s_bridge }} -j ACCEPT 2>/dev/null || iptables -A FORWARD -i {{ s_bridge }} -j ACCEPT
-        iptables -C FORWARD -o {{ s_bridge }} -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
-          iptables -A FORWARD -o {{ s_bridge }} -m state --state RELATED,ESTABLISHED -j ACCEPT
+        iptables -w 30 -t nat -C POSTROUTING -s {{ s_prefix }}.0/24 -o "$EXT_IF" -j MASQUERADE 2>/dev/null || \
+          iptables -w 30 -t nat -A POSTROUTING -s {{ s_prefix }}.0/24 -o "$EXT_IF" -j MASQUERADE
+        iptables -w 30 -C FORWARD -i {{ s_bridge }} -j ACCEPT 2>/dev/null || iptables -w 30 -A FORWARD -i {{ s_bridge }} -j ACCEPT
+        iptables -w 30 -C FORWARD -o {{ s_bridge }} -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || \
+          iptables -w 30 -A FORWARD -o {{ s_bridge }} -m state --state RELATED,ESTABLISHED -j ACCEPT
         if [ -x /usr/local/sbin/dds_isolation_firewall.sh ]; then
           /usr/local/sbin/dds_isolation_firewall.sh maintenance {{ s_bridge }}
         fi
@@ -111,14 +111,47 @@
       ansible.builtin.shell: |
         set -e
         for ID in {{ s_ct_dds }} {{ s_ct_ros2 }} {{ s_ct_gw }} {{ s_ct_mon }}; do
-          pct exec $ID -- bash -c "
+          pct exec "$ID" -- bash -c '
+            CT_ID="$1"
             mkdir -p -m 0700 /root/.ssh
+            mkdir -p -m 0755 /run/sshd
             rm -f /run/nologin
+
+            # Pockat na nabehnuti systemd uvnitr CT (vyhne se race condition hned po pct start)
+            for _ in $(seq 1 15); do
+              if systemctl list-units >/dev/null 2>&1; then
+                break
+              fi
+              sleep 1
+            done
+
+            # Doplnit chybejici SSH host klice
+            if ! ls /etc/ssh/ssh_host_*_key >/dev/null 2>&1; then
+              ssh-keygen -A >/dev/null 2>&1 || true
+            fi
+
             # Na Ubuntu 22.04 LXC muze ssh.socket blokovat port 22 pro ssh.service (race condition -> Address already in use)
             systemctl disable --now ssh.socket >/dev/null 2>&1 || true
-            systemctl reset-failed ssh.service >/dev/null 2>&1 || true
-            systemctl enable --now ssh.service >/dev/null 2>&1 || systemctl restart ssh.service 2>&1 || echo \"WARN: ssh service start/restart selhal na CT $ID\" >&2
-          "
+            systemctl enable ssh.service >/dev/null 2>&1 || true
+
+            SSH_OK=0
+            for _ in $(seq 1 5); do
+              systemctl reset-failed ssh.service >/dev/null 2>&1 || true
+              if systemctl restart ssh.service >/dev/null 2>&1 && systemctl is-active --quiet ssh.service; then
+                SSH_OK=1
+                break
+              fi
+              sleep 2
+            done
+
+            if [ "$SSH_OK" -ne 1 ]; then
+              echo "WARN: ssh.service nenabehl na CT ${CT_ID} ani po 5 pokusech" >&2
+              echo "--- sshd -t ---" >&2
+              sshd -t 2>&1 >&2 || true
+              echo "--- journalctl -u ssh.service -n 20 ---" >&2
+              journalctl -u ssh.service -n 20 --no-pager 2>&1 >&2 || true
+            fi
+          ' _ "$ID"
         done
         ERR_LOG="$(mktemp)"
         trap 'rm -f "$ERR_LOG"' EXIT

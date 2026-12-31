@@ -9,6 +9,11 @@
 # ==============================================================================
 set -e
 
+# Wait up to 30 s for /run/xtables.lock to avoid rc=4 races with Proxmox / concurrent runs
+iptables() {
+  command iptables -w 30 "$@"
+}
+
 # Per-bridge chain and mode file (vmbr20 keeps legacy DDS_ISOLATION_GUARD for 100% compatibility)
 MODE="${1:-}"
 BRIDGE_NAME="${2:-${DDS_BRIDGE:-vmbr20}}"
