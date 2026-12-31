@@ -44,6 +44,7 @@ NODE_IDL_REQUIREMENTS: Dict[str, List[str]] = {
         "VideoTracking_PSM.idl",
         "Tactical_Sensor_PSM.idl",
         "Navigation_Reference_PSM.idl",
+        "Routes_PSM.idl",
         "Alarms_PSM.idl",
     ],
     "Decosis_HMI": [
@@ -53,6 +54,7 @@ NODE_IDL_REQUIREMENTS: Dict[str, List[str]] = {
         "Video_PSM.idl",
         "VideoTracking_PSM.idl",
         "Navigation_Reference_PSM.idl",
+        "Routes_PSM.idl",
     ],
     "Decosis_HUMS": [
         "LDM_Common.idl",
@@ -62,6 +64,7 @@ NODE_IDL_REQUIREMENTS: Dict[str, List[str]] = {
         "VideoTracking_PSM.idl",
         "Tactical_Sensor_PSM.idl",
         "Navigation_Reference_PSM.idl",
+        "Routes_PSM.idl",
         "HMI_Presentation_PSM.idl",
     ],
 }

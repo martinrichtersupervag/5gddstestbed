@@ -43,22 +43,22 @@ DEFAULT_FUNCTION_HINTS: Dict[str, str] = {
     ),
     "Decosis_CID": (
         "Decosis_CID (běží na monitor-node, CT 204, 192.168.20.14, Resource ID 2101)\n"
-        "Video_Tracking_1.0 + Tactical_Sensor_1.0 + Navigation_Reference_1.0 (XCDR2)\n"
+        "Video_Tracking_1.0 + Tactical_Sensor_1.0 + Navigation_Reference_1.0 + Routes_1.0 (XCDR2)\n"
         "Přijímá PLEVID/GVSP stream + KLV, přes ObjectDetector publikuje C_Video_Tracked_Object, "
-        "C_Track_Data_VideoFrame, C_Detection, C_Detection_Location a WGS84 C_Position "
-        "a hlídá Decosis_gateway přes C_Actual_Resource / C_Actual_Alarm."
+        "C_Track_Data_VideoFrame, C_Detection, C_Detection_Location, WGS84 C_Position a AEDP-12 "
+        "klasifikaci C_Point_Of_Interest_Or_Feature (APP-6D ObjectClass + STANAG 1241 ID1241)."
     ),
     "Decosis_HUMS": (
         "Decosis_HUMS (běží na monitor-node, CT 204, 192.168.20.14:8080, Resource ID 1101)\n"
-        "Alarms_1.0 + Vehicle_Configuration_1.0 + Video_1.0 (XCDR2)\n"
+        "Alarms_1.0 + Vehicle_Configuration_1.0 + Video_1.0 + Routes_1.0 (XCDR2)\n"
         "Webový server se živou stavovou stránkou, NGVA C_Actual_Alarm historií, "
-        "přehledem C_Video_Tracked_Object detekcí a řízením C_Actual_Video_Stream."
+        "přehledem STANAG 4676 (AEDP-12) detekcí a řízením C_Actual_Video_Stream."
     ),
     "Decosis_HMI": (
         "Decosis_HMI (běží na monitor-node, CT 204, 192.168.20.14:8090, Resource ID 1201)\n"
-        "HMI_Presentation_1.0 + Video_Tracking_1.0 (XCDR2)\n"
-        "Taktické webové HMI obsluhy vozidla. Odebírá C_Video_Tracked_Object a C_Position z Decosis_CID "
-        "a publikuje C_Actual_Resource, C_HMI_Application a C_Status_Information_Bar."
+        "HMI_Presentation_1.0 + Video_Tracking_1.0 + Routes_1.0 (XCDR2)\n"
+        "Taktické webové HMI obsluhy vozidla. Odebírá C_Video_Tracked_Object, C_Position a "
+        "C_Point_Of_Interest_Or_Feature (AEDP-12 APP-6D + ID1241), exportuje /api/tracks/stanag4676.xml."
     ),
 }
 
@@ -178,6 +178,14 @@ class HumsStateStore:
             "alt": round(float(msg.alt), 1),
             "coordinates": coords,
             "time": time.strftime("%H:%M:%S"),
+            "app6_table": msg.app6_table,
+            "app6_table_code": msg.app6_table_code,
+            "app6_code": msg.app6_code,
+            "app6_label": msg.app6_label,
+            "sidc": msg.sidc,
+            "identity": msg.identity,
+            "environment": msg.environment,
+            "threat": bool(msg.threat),
         }
         with self._lock:
             self._recent_tracks.insert(0, entry)

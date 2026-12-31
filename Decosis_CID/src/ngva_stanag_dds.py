@@ -1,9 +1,10 @@
-"""NGVA 1.0 Video_Tracking_1.0, Tactical_Sensor_1.0 & Navigation_Reference_1.0 XCDR2 DDS bus for Decosis_CID.
+"""NGVA 1.0 Video_Tracking_1.0, Tactical_Sensor_1.0, Navigation_Reference_1.0 & Routes_1.0 XCDR2 DDS bus for Decosis_CID.
 
 Uses ONLY official idlc-generated NGVA 1.0 XCDR2 structures (`ngva_xcdr2`):
 - P_VideoTracking_PSM::{C_Video_Tracker, C_Video_Tracked_Object, C_Track_Data_VideoFrame}
 - P_Tactical_Sensor_PSM::{C_Detection, C_Detection_Location}
 - P_Navigation_Reference_PSM::C_Position (WGS84 3D coordinates via P_LDM_Common::T_Coordinate3DType)
+- P_Routes_PSM::C_Point_Of_Interest_Or_Feature (STANAG 4676 / AEDP-12 APP-6D ObjectClass + STANAG 1241 ID1241)
 - P_Video_PSM::{C_Actual_Video_Sink, C_Actual_Video_Stream, C_Statistics, C_Actual_Video_Stream_cancelVideoStream, C_Actual_Video_Stream_requestVideoStream}
 - P_Vehicle_Configuration_PSM::C_Actual_Resource
 - P_Alarms_PSM::{C_Alarm_Condition_Specification, C_Actual_Alarm}
@@ -26,6 +27,8 @@ NodeStatusView = nx.NodeStatusView
 AlarmView = nx.AlarmView
 TrackObservationView = nx.TrackObservationView
 VideoCommandView = nx.VideoCommandView
+Stanag4676ObjectClass = nx.Stanag4676ObjectClass
+Stanag4676Id1241 = nx.Stanag4676Id1241
 
 
 class NgvaCidBus:
@@ -44,6 +47,7 @@ class NgvaCidBus:
         self.mock_detections_out: List[nx.sensor_psm.C_Detection] = []
         self.mock_detection_locations_out: List[nx.sensor_psm.C_Detection_Location] = []
         self.mock_positions_out: List[nx.nav_psm.C_Position] = []
+        self.mock_pois_out: List[nx.routes_psm.C_Point_Of_Interest_Or_Feature] = []
         self.mock_alarms_raw_out: List[nx.alarms_psm.C_Actual_Alarm] = []
 
         # Correlated domain views
@@ -87,6 +91,9 @@ class NgvaCidBus:
             t_det = Topic(self._participant, nx.TOPIC_DETECTION, nx.sensor_psm.C_Detection)
             t_dloc = Topic(self._participant, nx.TOPIC_DETECTION_LOCATION, nx.sensor_psm.C_Detection_Location)
             t_pos = Topic(self._participant, nx.TOPIC_POSITION, nx.nav_psm.C_Position)
+            t_poi = Topic(
+                self._participant, nx.TOPIC_POI_FEATURE, nx.routes_psm.C_Point_Of_Interest_Or_Feature
+            )
             t_cancel = Topic(
                 self._participant, nx.TOPIC_CANCEL_VIDEO_STREAM, nx.video_psm.C_Actual_Video_Stream_cancelVideoStream
             )
@@ -109,6 +116,7 @@ class NgvaCidBus:
             self._det_writer = DataWriter(self._participant, t_det, qos=event_qos)
             self._dloc_writer = DataWriter(self._participant, t_dloc, qos=event_qos)
             self._pos_writer = DataWriter(self._participant, t_pos, qos=event_qos)
+            self._poi_writer = DataWriter(self._participant, t_poi, qos=event_qos)
 
             self._cancel_reader = DataReader(self._participant, t_cancel, qos=event_qos)
             self._req_reader = DataReader(self._participant, t_req, qos=event_qos)
@@ -258,11 +266,19 @@ class NgvaCidBus:
         object_type: str,
         confidence: float,
         coordinates: List[dict],
+        object_class: Optional[Stanag4676ObjectClass] = None,
+        id1241: Optional[Stanag4676Id1241] = None,
     ) -> TrackObservationView:
         ts_ns = time.time_ns()
         dt = nx.now_datetime(ts_ns)
         slot = ((int(track_id) - 1) % 32) + 1
         obj_ident = nx.ident(self.cid_rid, slot)
+        primary_pos_slot = ((slot - 1) * 4) + 1
+
+        canonical, resolved_cls, resolved_id = nx.resolve_stanag4676_classification(
+            object_type, object_class, id1241
+        )
+        sidc = nx.build_app6d_sidc(resolved_cls, resolved_id)
 
         pts = coordinates if coordinates else [{"lat": 0.0, "lon": 0.0, "alt": 0.0}]
         primary = pts[0]
@@ -298,12 +314,24 @@ class NgvaCidBus:
             A_sourceID=obj_ident,
             A_timeOfDataGeneration=dt,
             A_confidence=float(confidence) * 100.0,
-            A_threatIndicator=(object_type == "tank"),
+            A_threatIndicator=bool(resolved_id.is_threat),
             A_detectionLocations_sourceID=[obj_ident],
             A_sensor_sourceID=nx.ident(self.cid_rid, 1),
         )
 
-        # 3. P_VideoTracking_PSM::{C_Track_Data_VideoFrame, C_Video_Tracked_Object}
+        # 3. P_Routes_PSM::C_Point_Of_Interest_Or_Feature (STANAG 4676 / AEDP-12 ObjectClass + ID1241)
+        poi_msg = nx.build_aedp12_poi(
+            resource_id=self.cid_rid,
+            slot=slot,
+            pos_slot=primary_pos_slot,
+            track_id=int(track_id),
+            object_type=canonical,
+            object_class=resolved_cls,
+            id1241=resolved_id,
+            ts_ns=ts_ns,
+        )
+
+        # 4. P_VideoTracking_PSM::{C_Track_Data_VideoFrame, C_Video_Tracked_Object}
         tframe = nx.tracking_psm.C_Track_Data_VideoFrame(
             A_sourceID=nx.ident(self.cid_rid, 1),
             A_timeOfDataGeneration=dt,
@@ -319,7 +347,7 @@ class NgvaCidBus:
             A_velocityEl=0.0,
             A_isCoasting=False,
             A_confidence=float(confidence),
-            A_trackedObjectType=nx.object_class_to_enum(object_type),
+            A_trackedObjectType=nx.object_class_to_ngva_enum(canonical, resolved_cls),
             A_objectSize=nx.ldm.T_Size2DType(A_xSize=80, A_ySize=80),
             A_objectPositionInImage=nx.ldm.T_Position2DType(A_xPosition=200, A_yPosition=200),
             A_VideoTrackedObjectState=nx.tracking_psm.T_Video_Tracked_Object_StateType.L_Video_Tracked_Object_StateType_TrackedObject_Detected,
@@ -328,12 +356,14 @@ class NgvaCidBus:
         if self.use_dds:
             for pm in pos_msgs:
                 self._pos_writer.write(pm)
+            self._poi_writer.write(poi_msg)
             self._dloc_writer.write(dloc)
             self._det_writer.write(det_msg)
             self._tframe_writer.write(tframe)
             self._tobj_writer.write(tobj)
         else:
             self.mock_positions_out.extend(pos_msgs)
+            self.mock_pois_out.append(poi_msg)
             self.mock_detection_locations_out.append(dloc)
             self.mock_detections_out.append(det_msg)
             self.mock_track_frames_out.append(tframe)
@@ -342,13 +372,24 @@ class NgvaCidBus:
         view = TrackObservationView(
             track_id=int(track_id),
             frame_id=int(frame_id),
-            object_type=object_type,
+            object_type=canonical,
             confidence=float(confidence),
             lat=float(primary["lat"]),
             lon=float(primary["lon"]),
             alt=float(primary["alt"]),
             coordinates=list(pts),
             timestamp_ns=ts_ns,
+            app6_table=resolved_cls.table,
+            app6_table_code=resolved_cls.table_code,
+            app6_code=resolved_cls.code,
+            app6_entity=resolved_cls.entity,
+            app6_entity_type=resolved_cls.entity_type,
+            app6_entity_subtype=resolved_cls.entity_subtype,
+            app6_label=resolved_cls.hierarchy_label(),
+            sidc=sidc,
+            identity=resolved_id.identity,
+            environment=resolved_id.environment,
+            threat=resolved_id.is_threat,
         )
         if not self.use_dds:
             self.mock_published_tracks.append(view)

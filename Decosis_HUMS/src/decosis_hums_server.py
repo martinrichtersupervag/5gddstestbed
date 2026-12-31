@@ -55,6 +55,12 @@ HTML_PAGE = """<!DOCTYPE html>
   table { width: 100%; border-collapse: collapse; font-size: 14px; color: #000000; }
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #cbd5e1; }
   th { color: #000000; font-weight: 700; background: #f1f5f9; border-bottom: 2px solid #64748b; }
+  .id-tag { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; }
+  .id-HOSTILE, .id-SUSPECT { background: #fee2e2; color: #7f1d1d; border: 1.5px solid #dc2626; }
+  .id-NEUTRAL { background: #dcfce7; color: #14532d; border: 1.5px solid #16a34a; }
+  .id-FRIEND, .id-ASSUMED_FRIEND { background: #dbeafe; color: #1e3a8a; border: 1.5px solid #2563eb; }
+  .id-UNKNOWN { background: #fef9c3; color: #713f12; border: 1.5px solid #ca8a04; }
+  code.app6 { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; background: #f1f5f9; padding: 2px 5px; border-radius: 4px; border: 1px solid #cbd5e1; }
 </style>
 </head>
 <body>
@@ -105,11 +111,11 @@ HTML_PAGE = """<!DOCTYPE html>
   </div>
   <div id="alertsBox" class="alerts-scroll"></div>
 
-  <h2>Poslední detekce objektů (STANAG 4676)</h2>
+  <h2>Poslední detekce objektů (STANAG 4676 / AEDP-12)</h2>
   <div class="card">
     <table>
-      <thead><tr><th>Čas</th><th>Track</th><th>Snímek</th><th>Typ objektu</th><th>Spolehlivost</th><th>KLV souřadnice</th></tr></thead>
-      <tbody id="tracksBody"><tr><td colspan="6">Zatím žádná detekce</td></tr></tbody>
+      <thead><tr><th>Čas</th><th>Track</th><th>Snímek</th><th>Typ objektu</th><th>APP-6(D) / SIDC</th><th>ID1241</th><th>Spolehlivost</th><th>KLV souřadnice</th></tr></thead>
+      <tbody id="tracksBody"><tr><td colspan="8">Zatím žádná detekce</td></tr></tbody>
     </table>
   </div>
 
@@ -264,18 +270,23 @@ async function refresh() {
 
     const tb = document.getElementById('tracksBody');
     if (!d.recent_tracks.length) {
-      tb.innerHTML = '<tr><td colspan="6">Zatím žádná detekce</td></tr>';
+      tb.innerHTML = '<tr><td colspan="8">Zatím žádná detekce</td></tr>';
     } else {
-      tb.innerHTML = d.recent_tracks.map(t => `
+      tb.innerHTML = d.recent_tracks.map(t => {
+        const idVal = t.identity || 'UNKNOWN';
+        const app6Code = `${t.app6_table_code || '-'}:${t.app6_code || '-'}`;
+        return `
         <tr>
           <td>${t.time}</td>
           <td>#${t.track_id}</td>
           <td>${t.frame_id}</td>
-          <td><b>${escapeHtml(t.object_type)}</b></td>
+          <td><b>${escapeHtml(t.object_type)}</b><br><span style="color:#475569;font-size:12px;">${escapeHtml(t.app6_label || '')}</span></td>
+          <td><code class="app6" title="SIDC: ${escapeHtml(t.sidc || '')}">${escapeHtml(app6Code)}</code></td>
+          <td><span class="id-tag id-${escapeHtml(idVal)}">${escapeHtml(idVal)}</span></td>
           <td>${Math.round(t.confidence * 100)} %</td>
           <td>${t.lat}, ${t.lon} (${t.alt} m)</td>
-        </tr>
-      `).join('');
+        </tr>`;
+      }).join('');
     }
   } catch (e) {}
 }

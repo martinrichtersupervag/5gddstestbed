@@ -202,6 +202,14 @@
       "standard": "NGVA AEP-4754 / Navigation_Reference_1.0",
       "idl_source": "Decosis_HUMS/IDL/Navigation_Reference_PSM.idl"
     },
+    "P_Routes_PSM__C_Point_Of_Interest_Or_Feature": {
+      "msg_type": "P_Routes_PSM::C_Point_Of_Interest_Or_Feature",
+      "channel": "5G_Gateway",
+      "expected_rate_hz": 1.0,
+      "description": "NGVA XCDR2 STANAG 4676 (AEDP-12) ObjectClass (APP-6D) & ID1241 (STANAG 1241) tactical classification",
+      "standard": "NGVA AEP-4754 Routes_1.0 / STANAG 4676 AEDP-12",
+      "idl_source": "Decosis_HUMS/IDL/Routes_PSM.idl"
+    },
     "P_HMI_Presentation_PSM__C_HMI_Application": {
       "msg_type": "P_HMI_Presentation_PSM::C_HMI_Application",
       "channel": "5QI_82_URLLC",

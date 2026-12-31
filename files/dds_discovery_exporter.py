@@ -589,6 +589,7 @@ class CycloneDdsCollector:
                 (nx.TOPIC_VIDEO_TRACKED_OBJECT, nx.tracking_psm.C_Video_Tracked_Object, event_qos),
                 (nx.TOPIC_DETECTION, nx.sensor_psm.C_Detection, event_qos),
                 (nx.TOPIC_POSITION, nx.nav_psm.C_Position, event_qos),
+                (nx.TOPIC_POI_FEATURE, nx.routes_psm.C_Point_Of_Interest_Or_Feature, event_qos),
                 (nx.TOPIC_HMI_APPLICATION, nx.hmi_psm.C_HMI_Application, state_qos),
             ]
             taps = [

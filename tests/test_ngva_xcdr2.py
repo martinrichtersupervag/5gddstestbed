@@ -31,6 +31,7 @@ EXPECTED_NODE_IDLS = {
         "VideoTracking_PSM.idl",
         "Tactical_Sensor_PSM.idl",
         "Navigation_Reference_PSM.idl",
+        "Routes_PSM.idl",
         "Alarms_PSM.idl",
     },
     "Decosis_HMI": {
@@ -40,6 +41,7 @@ EXPECTED_NODE_IDLS = {
         "Video_PSM.idl",
         "VideoTracking_PSM.idl",
         "Navigation_Reference_PSM.idl",
+        "Routes_PSM.idl",
     },
     "Decosis_HUMS": {
         "LDM_Common.idl",
@@ -49,6 +51,7 @@ EXPECTED_NODE_IDLS = {
         "VideoTracking_PSM.idl",
         "Tactical_Sensor_PSM.idl",
         "Navigation_Reference_PSM.idl",
+        "Routes_PSM.idl",
         "HMI_Presentation_PSM.idl",
     },
 }
@@ -236,6 +239,20 @@ class TestNgvaXcdr2ConversionAndLifecycle(unittest.TestCase):
                     {"lat": 49.1953, "lon": 16.6070, "alt": 242.0},
                 ],
             )
+            cid_bus.publish_detection_and_track(
+                track_id=2,
+                frame_id=11,
+                object_type="autobus",
+                confidence=0.91,
+                coordinates=[{"lat": 49.2001, "lon": 16.6102, "alt": 235.0}],
+            )
+            cid_bus.publish_detection_and_track(
+                track_id=3,
+                frame_id=12,
+                object_type="clovek",
+                confidence=0.89,
+                coordinates=[{"lat": 49.2050, "lon": 16.6150, "alt": 230.0}],
+            )
             gw_bus.publish_alarm(
                 alarm_id="GATEWAY_QOS_THROTTLED",
                 category=nx.ALARM_CATEGORY_CAUTION,
@@ -257,11 +274,28 @@ class TestNgvaXcdr2ConversionAndLifecycle(unittest.TestCase):
             self.assertEqual(alarms[0].alarm_id, "GATEWAY_QOS_THROTTLED")
             self.assertEqual(alarms[0].message, "QoS traffic throttling active (0.25 Hz)")
 
-            tracks = hums_bus.poll_tracks()
-            self.assertEqual(len(tracks), 1)
-            self.assertEqual(tracks[0].object_type, "tank")
-            self.assertAlmostEqual(tracks[0].lat, 49.1951, places=4)
-            self.assertEqual(len(tracks[0].coordinates), 3)
+            tracks = {t.track_id: t for t in hums_bus.poll_tracks()}
+            self.assertEqual(len(tracks), 3)
+            self.assertEqual(tracks[1].object_type, "tank")
+            self.assertEqual(tracks[1].app6_table_code, "15")
+            self.assertEqual(tracks[1].app6_code, "120200")
+            self.assertEqual(tracks[1].identity, "HOSTILE")
+            self.assertEqual(tracks[1].sidc, "10061500001202000000")
+            self.assertAlmostEqual(tracks[1].lat, 49.1951, places=4)
+            self.assertEqual(len(tracks[1].coordinates), 3)
+
+            # Both tank and autobus map to L_ObjectType_VEHICLE in VideoTracking_PSM, yet
+            # C_Point_Of_Interest_Or_Feature preserves full AEDP-12 differentiation!
+            self.assertEqual(tracks[2].object_type, "autobus")
+            self.assertEqual(tracks[2].app6_code, "160303")
+            self.assertEqual(tracks[2].identity, "NEUTRAL")
+            self.assertEqual(tracks[2].sidc, "10041500001603030000")
+
+            self.assertEqual(tracks[3].object_type, "clovek")
+            self.assertEqual(tracks[3].app6_table_code, "27")
+            self.assertEqual(tracks[3].app6_code, "110000")
+            self.assertEqual(tracks[3].identity, "NEUTRAL")
+            self.assertEqual(tracks[3].sidc, "10042700001100000000")
 
             _ = gw_bus.poll_statuses()
             cid_bus.dispose_self()

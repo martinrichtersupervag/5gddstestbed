@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decosis_HMI tactical web server and STANAG 4676 / NGVA DDS subscriber."""
+"""Decosis_HMI tactical web server and STANAG 4676 (AEDP-12) / NGVA DDS subscriber."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ HTML_PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Decosis HMI – Taktický přehled pro obsluhu vozidla</title>
+<title>Decosis HMI – Taktický přehled STANAG 4676 (AEDP-12)</title>
 <style>
   :root {
     --bg: #ffffff;
@@ -28,10 +28,11 @@ HTML_PAGE = """<!DOCTYPE html>
     --border: #94a3b8;
     --text: #000000;
     --muted: #334155;
-    --tank: #b91c1c;
-    --clovek: #b45309;
-    --autobus: #1d4ed8;
-    --other: #047857;
+    --hostile: #dc2626;
+    --suspect: #ea580c;
+    --neutral: #16a34a;
+    --friend: #2563eb;
+    --unknown: #ca8a04;
   }
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
@@ -42,18 +43,19 @@ HTML_PAGE = """<!DOCTYPE html>
   .ONLINE { background: #dcfce7; color: #14532d; border: 1.5px solid #15803d; }
   .DEGRADED { background: #fef3c7; color: #78350f; border: 1.5px solid #b45309; }
   .OFFLINE, .BLOCKED { background: #fee2e2; color: #7f1d1d; border: 1.5px solid #b91c1c; }
+  .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
   .nav-link { color: #000000; text-decoration: none; font-size: 13px; font-weight: 600; border: 1.5px solid #64748b; padding: 6px 12px; border-radius: 8px; background: #f8fafc; }
   .nav-link:hover { background: #e2e8f0; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; margin-bottom: 18px; }
   .card { background: var(--panel); border: 1.5px solid var(--border); border-radius: 10px; padding: 14px; }
   .label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
   .value { font-size: 26px; font-weight: 700; margin-top: 4px; color: #000000; }
-  .main-grid { display: grid; grid-template-columns: minmax(320px, 1.05fr) minmax(380px, 1.35fr); gap: 16px; align-items: start; }
-  @media (max-width: 980px) { .main-grid { grid-template-columns: 1fr; } }
+  .main-grid { display: grid; grid-template-columns: minmax(320px, 1.0fr) minmax(420px, 1.45fr); gap: 16px; align-items: start; }
+  @media (max-width: 1020px) { .main-grid { grid-template-columns: 1fr; } }
   .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
   .panel-head h2 { margin: 0; font-size: 16px; color: #000000; }
   .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  button { background: #f8fafc; color: #000000; border: 1.5px solid #64748b; border-radius: 7px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  button { background: #f8fafc; color: #000000; border: 1.5px solid #64748b; border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
   button:hover { background: #e2e8f0; }
   button.active { background: #1d4ed8; border-color: #1e40af; color: #ffffff; }
   button.warn { background: #fef3c7; border-color: #b45309; color: #78350f; }
@@ -61,28 +63,40 @@ HTML_PAGE = """<!DOCTYPE html>
   .radar-wrap { background: #ffffff; border: 1.5px solid #94a3b8; border-radius: 8px; padding: 8px; }
   svg#tacticalMap { width: 100%; height: 360px; display: block; }
   .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; font-weight: 600; color: #000000; margin-top: 8px; }
-  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; border: 1px solid #000000; }
-  .selected-box { margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 1.5px solid #94a3b8; border-radius: 8px; font-size: 13px; color: #000000; }
+  .dot { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: middle; border: 1px solid #000000; }
+  .dot-diamond { transform: rotate(45deg); }
+  .selected-box { margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 1.5px solid #94a3b8; border-radius: 8px; font-size: 13px; color: #000000; line-height: 1.5; }
   .table-scroll { max-height: 410px; overflow-y: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; color: #000000; }
-  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid #cbd5e1; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; color: #000000; }
+  th, td { text-align: left; padding: 8px 7px; border-bottom: 1px solid #cbd5e1; vertical-align: middle; }
   th { color: #000000; font-weight: 700; position: sticky; top: 0; background: #f1f5f9; border-bottom: 2px solid #64748b; }
   .cls-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
   .cls-tank { background: #fee2e2; color: #7f1d1d; border: 1.5px solid #b91c1c; }
   .cls-clovek { background: #fef3c7; color: #78350f; border: 1.5px solid #b45309; }
   .cls-autobus { background: #dbeafe; color: #1e3a8a; border: 1.5px solid #1d4ed8; }
   .cls-other { background: #d1fae5; color: #064e3b; border: 1.5px solid #047857; }
-  .conf-bar { width: 64px; height: 7px; background: #e2e8f0; border: 1px solid #94a3b8; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .id-pill { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; }
+  .id-HOSTILE, .id-SUSPECT { background: #fee2e2; color: #7f1d1d; border: 1.5px solid #dc2626; }
+  .id-NEUTRAL { background: #dcfce7; color: #14532d; border: 1.5px solid #16a34a; }
+  .id-FRIEND, .id-ASSUMED_FRIEND { background: #dbeafe; color: #1e3a8a; border: 1.5px solid #2563eb; }
+  .id-UNKNOWN { background: #fef9c3; color: #713f12; border: 1.5px solid #ca8a04; }
+  code.app6 { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; background: #f1f5f9; padding: 2px 5px; border-radius: 4px; border: 1px solid #cbd5e1; }
+  .conf-bar { width: 54px; height: 7px; background: #e2e8f0; border: 1px solid #94a3b8; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 5px; }
   .conf-fill { height: 100%; background: #15803d; }
+  .cat-section { margin-top: 16px; }
+  .rate-bar { width: 68px; height: 7px; background: #e2e8f0; border: 1px solid #94a3b8; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .rate-fill { height: 100%; background: #1d4ed8; }
 </style>
 </head>
 <body>
   <div class="topbar">
     <div>
       <h1>Decosis HMI <span id="cidBadge" class="badge OFFLINE">CID OFFLINE</span></h1>
-      <div class="sub">Taktický displej obsluhy vozidla &bull; Zdroj: P_VideoTracking_PSM::C_Video_Tracked_Object (XCDR2) &bull; Aktualizace: <span id="srvTime">-</span></div>
+      <div class="sub">Taktický displej STANAG 4676 (AEDP-12: APP-6D ObjectClass + STANAG 1241 ID1241) &bull; NGVA XCDR2 &bull; Aktualizace: <span id="srvTime">-</span></div>
     </div>
-    <div>
+    <div class="nav-links">
+      <a class="nav-link" href="categories">Přehled kategorií (všechny)</a>
+      <a class="nav-link" href="api/tracks/stanag4676.xml" target="_blank" rel="noopener">Export STANAG 4676 (AEDP-12 XML)</a>
       <a class="nav-link" id="humsLink" href="#" target="_blank" rel="noopener">Technický dohled (Decosis HUMS :8080)</a>
     </div>
   </div>
@@ -91,15 +105,17 @@ HTML_PAGE = """<!DOCTYPE html>
     <div class="card"><div class="label">Celkem detekcí</div><div class="value" id="totalTracks">0</div></div>
     <div class="card"><div class="label">Frekvence detekcí</div><div class="value"><span id="rateHz">0.00</span> Hz</div></div>
     <div class="card"><div class="label">Poslední detekce</div><div class="value" id="sinceLast">-</div></div>
-    <div class="card"><div class="label" style="color:#991b1b">Tank</div><div class="value" id="cntTank">0</div></div>
-    <div class="card"><div class="label" style="color:#92400e">Člověk</div><div class="value" id="cntClovek">0</div></div>
-    <div class="card"><div class="label" style="color:#1e40af">Autobus</div><div class="value" id="cntAutobus">0</div></div>
+    <div class="card"><div class="label" style="color:#991b1b">Tank (15:120200)</div><div class="value" id="cntTank">0</div></div>
+    <div class="card"><div class="label" style="color:#92400e">Člověk (27:110000)</div><div class="value" id="cntClovek">0</div></div>
+    <div class="card"><div class="label" style="color:#1e40af">Autobus (15:160303)</div><div class="value" id="cntAutobus">0</div></div>
+    <div class="card"><div class="label" style="color:#b91c1c">HOSTILE (ID1241)</div><div class="value" id="cntHostile">0</div></div>
+    <div class="card"><div class="label" style="color:#15803d">NEUTRAL (ID1241)</div><div class="value" id="cntNeutral">0</div></div>
   </div>
 
   <div class="main-grid">
     <div class="card">
       <div class="panel-head">
-        <h2>Taktický GPS přehled (KLV souřadnice)</h2>
+        <h2>Taktická mapa APP-6(D) / STANAG 1241</h2>
         <span class="sub" id="geoBounds">Čekám na KLV souřadnice...</span>
       </div>
       <div class="radar-wrap">
@@ -118,22 +134,24 @@ HTML_PAGE = """<!DOCTYPE html>
         </svg>
       </div>
       <div class="legend">
-        <span><i class="dot" style="background:var(--tank)"></i>tank</span>
-        <span><i class="dot" style="background:var(--clovek)"></i>clovek</span>
-        <span><i class="dot" style="background:var(--autobus)"></i>autobus</span>
-        <span><i class="dot" style="background:var(--other)"></i>ostatní</span>
+        <span><i class="dot dot-diamond" style="background:var(--hostile)"></i>HOSTILE (kosočtverec)</span>
+        <span><i class="dot" style="background:var(--neutral)"></i>NEUTRAL (čtverec)</span>
+        <span><i class="dot" style="background:var(--friend);border-radius:2px;width:13px"></i>FRIEND</span>
+        <span><i class="dot" style="background:var(--unknown);border-radius:50%"></i>UNKNOWN</span>
       </div>
-      <div class="selected-box" id="selectedTarget">Kliknutím na cíl v mapě nebo tabulce zobrazíte detail KLV souřadnic.</div>
+      <div class="selected-box" id="selectedTarget">Kliknutím na cíl v mapě nebo tabulce zobrazíte detail AEDP-12 klasifikace (APP-6D, SIDC, STANAG 1241) a KLV souřadnic.</div>
     </div>
 
     <div class="card">
       <div class="panel-head">
-        <h2>Živý výpis detekcí</h2>
+        <h2>Živý výpis detekcí (AEDP-12)</h2>
         <div class="controls">
           <button class="active" data-filter="" onclick="setFilter('')">Vše</button>
           <button data-filter="tank" onclick="setFilter('tank')">Tank</button>
           <button data-filter="clovek" onclick="setFilter('clovek')">Člověk</button>
           <button data-filter="autobus" onclick="setFilter('autobus')">Autobus</button>
+          <button data-idfilter="HOSTILE" onclick="setIdentityFilter('HOSTILE')">HOSTILE</button>
+          <button data-idfilter="NEUTRAL" onclick="setIdentityFilter('NEUTRAL')">NEUTRAL</button>
           <button id="pauseBtn" class="warn" onclick="togglePause()">Pozastavit</button>
           <button class="danger" onclick="clearTracks()">Vymazat</button>
         </div>
@@ -141,16 +159,51 @@ HTML_PAGE = """<!DOCTYPE html>
       <div class="table-scroll">
         <table>
           <thead>
-            <tr><th>Čas</th><th>Track</th><th>Snímek</th><th>Třída</th><th>Spolehlivost</th><th>KLV GPS (Lat, Lon, Alt)</th></tr>
+            <tr>
+              <th>Čas</th>
+              <th>Track</th>
+              <th>Třída</th>
+              <th>APP-6(D) ObjectClass</th>
+              <th>ID1241</th>
+              <th>Spolehlivost</th>
+              <th>KLV GPS</th>
+            </tr>
           </thead>
-          <tbody id="tracksBody"><tr><td colspan="6">Čekám na detekce z Decosis_CID...</td></tr></tbody>
+          <tbody id="tracksBody"><tr><td colspan="7">Čekám na detekce z Decosis_CID...</td></tr></tbody>
         </table>
       </div>
     </div>
   </div>
 
+  <div class="card cat-section">
+    <div class="panel-head">
+      <h2>Přehled kategorií (Top 5) <span class="sub" id="catMeta" style="font-weight:400;"></span></h2>
+      <div class="controls">
+        <button class="active" data-catsort="count" onclick="setCatSort('count')">Podle počtu</button>
+        <button data-catsort="rate" onclick="setCatSort('rate')">Podle rychlosti nárůstu</button>
+        <a class="nav-link" href="categories" target="_blank" rel="noopener">Otevřít vše na samostatné stránce &nearr;</a>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Kategorie</th>
+          <th>APP-6(D)</th>
+          <th>ID1241</th>
+          <th>Počet (podíl)</th>
+          <th>Rychlost nárůstu</th>
+          <th>Poslední výskyt</th>
+        </tr>
+      </thead>
+      <tbody id="catBody"><tr><td colspan="7">Načítám přehled kategorií...</td></tr></tbody>
+    </table>
+  </div>
+
 <script>
 let currentFilter = '';
+let currentIdentity = '';
+let currentCatSort = 'count';
 let paused = false;
 
 (function initHumsLink() {
@@ -163,11 +216,12 @@ function esc(s) {
   return String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 }
 
-function classColor(t) {
-  if (t === 'tank') return '#b91c1c';
-  if (t === 'clovek') return '#b45309';
-  if (t === 'autobus') return '#1d4ed8';
-  return '#047857';
+function identityColor(id) {
+  if (id === 'HOSTILE') return '#dc2626';
+  if (id === 'SUSPECT') return '#ea580c';
+  if (id === 'NEUTRAL') return '#16a34a';
+  if (id === 'FRIEND' || id === 'ASSUMED_FRIEND') return '#2563eb';
+  return '#ca8a04';
 }
 
 function classPill(t) {
@@ -175,10 +229,30 @@ function classPill(t) {
   return `<span class="cls-pill ${cls}">${esc(t)}</span>`;
 }
 
+function identityPill(id) {
+  const norm = id || 'UNKNOWN';
+  return `<span class="id-pill id-${esc(norm)}">${esc(norm)}</span>`;
+}
+
 function setFilter(f) {
   currentFilter = f;
+  if (f === '') currentIdentity = '';
   document.querySelectorAll('[data-filter]').forEach(b => {
-    b.classList.toggle('active', b.getAttribute('data-filter') === f);
+    b.classList.toggle('active', b.getAttribute('data-filter') === f && currentIdentity === '');
+  });
+  document.querySelectorAll('[data-idfilter]').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-idfilter') === currentIdentity);
+  });
+  refresh();
+}
+
+function setIdentityFilter(id) {
+  currentIdentity = (currentIdentity === id) ? '' : id;
+  document.querySelectorAll('[data-idfilter]').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-idfilter') === currentIdentity);
+  });
+  document.querySelectorAll('[data-filter]').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-filter') === currentFilter && currentIdentity === '');
   });
   refresh();
 }
@@ -190,6 +264,39 @@ function togglePause() {
   btn.className = paused ? 'active' : 'warn';
 }
 
+function setCatSort(s) {
+  currentCatSort = (s === 'rate') ? 'rate' : 'count';
+  document.querySelectorAll('[data-catsort]').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-catsort') === currentCatSort);
+  });
+  refresh();
+}
+
+function renderCategoriesPreview(summary) {
+  const meta = document.getElementById('catMeta');
+  const tb = document.getElementById('catBody');
+  if (!summary || !summary.categories) return;
+  meta.textContent = `(${summary.active_categories}/${summary.total_categories} aktivních, okno ${summary.window_s} s)`;
+  const rows = summary.categories;
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="7">Žádné kategorie</td></tr>';
+    return;
+  }
+  const maxRate = Math.max(0.01, ...rows.map(r => r.rate_per_min || 0));
+  tb.innerHTML = rows.map((r, idx) => {
+    const pctW = Math.min(100, Math.round(((r.rate_per_min || 0) / maxRate) * 100));
+    return `<tr>
+      <td><strong>${idx + 1}.</strong></td>
+      <td>${classPill(r.object_type)} <span style="color:#475569;font-size:11px;">${esc(r.app6_label || '')}</span></td>
+      <td><code class="app6" title="SIDC: ${esc(r.sidc || '')}">${esc(r.app6_table_code)}:${esc(r.app6_code)}</code></td>
+      <td>${identityPill(r.identity)}</td>
+      <td><strong>${r.count}</strong> <span style="color:#475569;font-size:11px;">(${Number(r.share_pct).toFixed(1)} %)</span></td>
+      <td><span class="rate-bar"><span class="rate-fill" style="width:${pctW}%"></span></span><strong>${Number(r.rate_per_min).toFixed(1)}/min</strong> <span style="color:#475569;font-size:11px;">(${Number(r.rate_hz).toFixed(3)} Hz)</span></td>
+      <td>${esc(r.last_seen_wall || '-')}</td>
+    </tr>`;
+  }).join('');
+}
+
 async function clearTracks() {
   await fetch('api/tracks/clear', { method: 'POST' });
   refresh();
@@ -197,11 +304,39 @@ async function clearTracks() {
 
 function selectTarget(tr) {
   const coords = (tr.coordinates && tr.coordinates.length) ? JSON.stringify(tr.coordinates) : '-';
+  const app6Code = `${tr.app6_table_code || '-'}:${tr.app6_code || '-'}`;
   document.getElementById('selectedTarget').innerHTML =
-    `<strong>Track #${tr.track_id}</strong> (${esc(tr.object_type)}) &bull; ` +
-    `Spolehlivost: <strong>${(tr.confidence * 100).toFixed(1)} %</strong> &bull; ` +
-    `GPS: <strong>${tr.lat.toFixed(5)}, ${tr.lon.toFixed(5)}</strong> (${tr.alt.toFixed(1)} m)<br>` +
+    `<strong>Track #${tr.track_id}</strong> (snímek ${tr.frame_id}) &bull; ${classPill(tr.object_type)} ${identityPill(tr.identity)} (${esc(tr.environment || 'LAND')})<br>` +
+    `<strong>APP-6(D):</strong> <code class="app6">${esc(app6Code)}</code> (${esc(tr.app6_table)}) &mdash; ${esc(tr.app6_label || '-')}<br>` +
+    `<strong>SIDC (20):</strong> <code class="app6">${esc(tr.sidc || '-')}</code> &bull; ` +
+    `<strong>Spolehlivost:</strong> ${(tr.confidence * 100).toFixed(1)} % &bull; ` +
+    `<strong>GPS:</strong> ${tr.lat.toFixed(5)}, ${tr.lon.toFixed(5)} (${tr.alt.toFixed(1)} m)<br>` +
     `<span style="color:#334155;font-size:12px;">KLV body: ${esc(coords)}</span>`;
+}
+
+function appendTacticalShape(parent, x, y, identity, col, isLatest) {
+  const r = isLatest ? 8.5 : 6.8;
+  let shape;
+  if (identity === 'HOSTILE' || identity === 'SUSPECT') {
+    shape = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    shape.setAttribute('points', `${x},${y - r - 1.5} ${x + r + 1.5},${y} ${x},${y + r + 1.5} ${x - r - 1.5},${y}`);
+  } else if (identity === 'NEUTRAL') {
+    shape = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    shape.setAttribute('x', x - r); shape.setAttribute('y', y - r);
+    shape.setAttribute('width', 2 * r); shape.setAttribute('height', 2 * r);
+  } else if (identity === 'FRIEND' || identity === 'ASSUMED_FRIEND') {
+    shape = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    shape.setAttribute('x', x - r - 2); shape.setAttribute('y', y - r + 1.5);
+    shape.setAttribute('width', 2 * r + 4); shape.setAttribute('height', 2 * r - 3);
+    shape.setAttribute('rx', '2');
+  } else {
+    shape = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    shape.setAttribute('cx', x); shape.setAttribute('cy', y); shape.setAttribute('r', r);
+  }
+  shape.setAttribute('fill', col);
+  shape.setAttribute('stroke', '#000000');
+  shape.setAttribute('stroke-width', '1.4');
+  parent.appendChild(shape);
 }
 
 function renderMap(mapTracks) {
@@ -227,7 +362,7 @@ function renderMap(mapTracks) {
     const x = pad + ((tr.lon - minLon) / (maxLon - minLon)) * w;
     const y = pad + (1 - (tr.lat - minLat) / (maxLat - minLat)) * h;
     const isLatest = (idx === arr.length - 1);
-    const col = classColor(tr.object_type);
+    const col = identityColor(tr.identity);
     const opacity = Math.max(0.35, 1 - (tr.age_s || 0) / 30);
 
     const node = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -236,21 +371,18 @@ function renderMap(mapTracks) {
 
     if (isLatest) {
       const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      ring.setAttribute('cx', x); ring.setAttribute('cy', y); ring.setAttribute('r', 13);
+      ring.setAttribute('cx', x); ring.setAttribute('cy', y); ring.setAttribute('r', 14);
       ring.setAttribute('fill', 'none'); ring.setAttribute('stroke', col); ring.setAttribute('stroke-width', '1.5');
       node.appendChild(ring);
     }
 
-    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', isLatest ? 7 : 5.5);
-    c.setAttribute('fill', col); c.setAttribute('stroke', '#000000'); c.setAttribute('stroke-width', '1.4');
-    node.appendChild(c);
+    appendTacticalShape(node, x, y, tr.identity, col, isLatest);
 
     const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    lbl.setAttribute('x', x + 9); lbl.setAttribute('y', y + 4);
+    lbl.setAttribute('x', x + 11); lbl.setAttribute('y', y + 4);
     lbl.setAttribute('fill', '#000000'); lbl.setAttribute('font-size', '11'); lbl.setAttribute('font-weight', '600');
     lbl.setAttribute('style', 'paint-order:stroke;stroke:#ffffff;stroke-width:3px;stroke-linejoin:round;');
-    lbl.textContent = `#${tr.track_id} ${tr.object_type}`;
+    lbl.textContent = `#${tr.track_id} ${tr.object_type} [${tr.app6_table_code || ''}:${tr.app6_code || ''}]`;
     node.appendChild(lbl);
 
     g.appendChild(node);
@@ -260,8 +392,12 @@ function renderMap(mapTracks) {
 async function refresh() {
   if (paused) return;
   try {
-    const q = currentFilter ? `?type=${encodeURIComponent(currentFilter)}` : '';
-    const r = await fetch(`api/status${q}`);
+    const params = new URLSearchParams();
+    if (currentFilter) params.set('type', currentFilter);
+    if (currentIdentity) params.set('identity', currentIdentity);
+    params.set('cat_sort', currentCatSort);
+    const qs = params.toString();
+    const r = await fetch(`api/status?${qs}`);
     const d = await r.json();
 
     document.getElementById('srvTime').textContent = d.server_time || '-';
@@ -273,28 +409,34 @@ async function refresh() {
     document.getElementById('rateHz').textContent = Number(d.tracks_rate_hz || 0).toFixed(2);
     document.getElementById('sinceLast').textContent = d.since_last_track_s !== null ? `${d.since_last_track_s} s` : '-';
     const cc = d.class_counts || {};
+    const ic = d.identity_counts || {};
     document.getElementById('cntTank').textContent = cc.tank || 0;
     document.getElementById('cntClovek').textContent = cc.clovek || 0;
     document.getElementById('cntAutobus').textContent = cc.autobus || 0;
+    document.getElementById('cntHostile').textContent = (ic.HOSTILE || 0) + (ic.SUSPECT || 0);
+    document.getElementById('cntNeutral').textContent = ic.NEUTRAL || 0;
 
     renderMap(d.map_tracks || []);
+    renderCategoriesPreview(d.categories_summary);
 
     const tb = document.getElementById('tracksBody');
     if (!d.tracks || d.tracks.length === 0) {
-      tb.innerHTML = '<tr><td colspan="6">Zatím žádná detekce</td></tr>';
+      tb.innerHTML = '<tr><td colspan="7">Zatím žádná detekce</td></tr>';
     } else {
       tb.innerHTML = '';
       d.tracks.slice(0, 50).forEach(tr => {
         const pct = Math.min(100, Math.max(0, Math.round(tr.confidence * 100)));
+        const app6Short = `${tr.app6_table_code || '-'}:${tr.app6_code || '-'}`;
         const row = document.createElement('tr');
         row.style.cursor = 'pointer';
         row.innerHTML =
           `<td>${esc(tr.time_wall)}</td>` +
-          `<td>#${tr.track_id}</td>` +
-          `<td>${tr.frame_id}</td>` +
+          `<td>#${tr.track_id}<br><span style="color:#475569;font-size:11px;">sn. ${tr.frame_id}</span></td>` +
           `<td>${classPill(tr.object_type)}</td>` +
+          `<td><code class="app6" title="SIDC: ${esc(tr.sidc || '')}">${esc(app6Short)}</code><br><span style="color:#334155;font-size:11px;">${esc(tr.app6_label || '')}</span></td>` +
+          `<td>${identityPill(tr.identity)}<br><span style="color:#475569;font-size:11px;">${esc(tr.environment || 'LAND')}</span></td>` +
           `<td><span class="conf-bar"><span class="conf-fill" style="width:${pct}%"></span></span>${pct} %</td>` +
-          `<td>${tr.lat.toFixed(5)}, ${tr.lon.toFixed(5)} (${tr.alt.toFixed(1)} m)</td>`;
+          `<td>${tr.lat.toFixed(5)}, ${tr.lon.toFixed(5)}<br><span style="color:#475569;font-size:11px;">${tr.alt.toFixed(1)} m</span></td>`;
         row.addEventListener('click', () => selectTarget(tr));
         tb.appendChild(row);
       });
@@ -305,6 +447,160 @@ async function refresh() {
 }
 
 refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
+"""
+
+
+CATEGORIES_HTML_PAGE = """<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decosis HMI – Přehled všech kategorií (STANAG 4676 / AEDP-12)</title>
+<style>
+  :root { --bg: #ffffff; --panel: #ffffff; --border: #94a3b8; --text: #000000; --muted: #334155; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+  h1 { margin: 0; font-size: 24px; color: #000000; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .nav-link { color: #000000; text-decoration: none; font-size: 13px; font-weight: 600; border: 1.5px solid #64748b; padding: 6px 12px; border-radius: 8px; background: #f8fafc; }
+  .nav-link:hover { background: #e2e8f0; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card { background: var(--panel); border: 1.5px solid var(--border); border-radius: 10px; padding: 14px; }
+  .label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .value { font-size: 26px; font-weight: 700; margin-top: 4px; color: #000000; }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .panel-head h2 { margin: 0; font-size: 16px; color: #000000; }
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  button { background: #f8fafc; color: #000000; border: 1.5px solid #64748b; border-radius: 7px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  button:hover { background: #e2e8f0; }
+  button.active { background: #1d4ed8; border-color: #1e40af; color: #ffffff; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; color: #000000; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #cbd5e1; vertical-align: middle; }
+  th { color: #000000; font-weight: 700; background: #f1f5f9; border-bottom: 2px solid #64748b; }
+  .cls-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .cls-tank { background: #fee2e2; color: #7f1d1d; border: 1.5px solid #b91c1c; }
+  .cls-clovek { background: #fef3c7; color: #78350f; border: 1.5px solid #b45309; }
+  .cls-autobus { background: #dbeafe; color: #1e3a8a; border: 1.5px solid #1d4ed8; }
+  .cls-other { background: #d1fae5; color: #064e3b; border: 1.5px solid #047857; }
+  .id-pill { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; }
+  .id-HOSTILE, .id-SUSPECT { background: #fee2e2; color: #7f1d1d; border: 1.5px solid #dc2626; }
+  .id-NEUTRAL { background: #dcfce7; color: #14532d; border: 1.5px solid #16a34a; }
+  .id-FRIEND, .id-ASSUMED_FRIEND { background: #dbeafe; color: #1e3a8a; border: 1.5px solid #2563eb; }
+  .id-UNKNOWN { background: #fef9c3; color: #713f12; border: 1.5px solid #ca8a04; }
+  code.app6 { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; background: #f1f5f9; padding: 2px 5px; border-radius: 4px; border: 1px solid #cbd5e1; }
+  .bar { width: 80px; height: 7px; background: #e2e8f0; border: 1px solid #94a3b8; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .bar-count { height: 100%; background: #15803d; }
+  .bar-rate { height: 100%; background: #1d4ed8; }
+  tr.zero-row { opacity: 0.62; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>Přehled všech kategorií (STANAG 4676 / AEDP-12)</h1>
+      <div class="sub">Katalog APP-6(D) + STANAG 1241 &bull; Řazení shora podle počtu nebo rychlosti nárůstu &bull; Aktualizace: <span id="srvTime">-</span></div>
+    </div>
+    <div class="nav-links">
+      <a class="nav-link" href="./">&larr; Zpět na Decosis HMI</a>
+      <a class="nav-link" href="api/tracks/stanag4676.xml" target="_blank" rel="noopener">Export STANAG 4676 XML</a>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="card"><div class="label">Celkem kategorií</div><div class="value" id="kTotalCat">0</div></div>
+    <div class="card"><div class="label">Aktivních kategorií</div><div class="value" id="kActiveCat">0</div></div>
+    <div class="card"><div class="label">Celkem rozpoznáno</div><div class="value" id="kTotalTracks">0</div></div>
+    <div class="card"><div class="label">Okno rychlosti</div><div class="value"><span id="kWindow">60</span> s</div></div>
+  </div>
+
+  <div class="card">
+    <div class="panel-head">
+      <h2>Kompletní tabulka kategorií</h2>
+      <div class="controls">
+        <button class="active" data-sort="count" onclick="setSort('count')">Řadit podle počtu</button>
+        <button data-sort="rate" onclick="setSort('rate')">Řadit podle rychlosti nárůstu</button>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Kategorie</th>
+          <th>APP-6(D) ObjectClass</th>
+          <th>SIDC (20 znaků)</th>
+          <th>ID1241 / Prostředí</th>
+          <th>Počet (podíl)</th>
+          <th>Rychlost nárůstu</th>
+          <th>Poslední výskyt</th>
+        </tr>
+      </thead>
+      <tbody id="catBody"><tr><td colspan="8">Načítám...</td></tr></tbody>
+    </table>
+  </div>
+
+<script>
+let sortBy = (new URLSearchParams(window.location.search).get('sort') === 'rate') ? 'rate' : 'count';
+
+function esc(s) {
+  return String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+}
+function classPill(t) {
+  const cls = (t === 'tank' || t === 'clovek' || t === 'autobus') ? `cls-${t}` : 'cls-other';
+  return `<span class="cls-pill ${cls}">${esc(t)}</span>`;
+}
+function identityPill(id) {
+  const norm = id || 'UNKNOWN';
+  return `<span class="id-pill id-${esc(norm)}">${esc(norm)}</span>`;
+}
+function setSort(s) {
+  sortBy = (s === 'rate') ? 'rate' : 'count';
+  document.querySelectorAll('[data-sort]').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-sort') === sortBy);
+  });
+  refresh();
+}
+async function refresh() {
+  try {
+    const r = await fetch(`api/categories?sort=${encodeURIComponent(sortBy)}`);
+    const d = await r.json();
+    document.getElementById('srvTime').textContent = d.server_time || '-';
+    document.getElementById('kTotalCat').textContent = d.total_categories;
+    document.getElementById('kActiveCat').textContent = d.active_categories;
+    document.getElementById('kTotalTracks').textContent = d.total_tracks;
+    document.getElementById('kWindow').textContent = d.window_s;
+    const rows = d.categories || [];
+    const tb = document.getElementById('catBody');
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="8">Žádné kategorie</td></tr>';
+      return;
+    }
+    const maxCnt = Math.max(1, ...rows.map(x => x.count || 0));
+    const maxRate = Math.max(0.01, ...rows.map(x => x.rate_per_min || 0));
+    tb.innerHTML = rows.map((x, idx) => {
+      const wCnt = Math.min(100, Math.round(((x.count || 0) / maxCnt) * 100));
+      const wRate = Math.min(100, Math.round(((x.rate_per_min || 0) / maxRate) * 100));
+      return `<tr class="${x.count === 0 ? 'zero-row' : ''}">
+        <td><strong>${idx + 1}.</strong></td>
+        <td>${classPill(x.object_type)}</td>
+        <td><code class="app6">${esc(x.app6_table_code)}:${esc(x.app6_code)}</code> <span style="color:#475569;font-size:11px;">(${esc(x.app6_table)})</span><br><span style="color:#334155;font-size:11.5px;">${esc(x.app6_label || '')}</span></td>
+        <td><code class="app6">${esc(x.sidc || '-')}</code></td>
+        <td>${identityPill(x.identity)} <span style="color:#475569;font-size:11px;">${esc(x.environment || 'LAND')}</span></td>
+        <td><span class="bar"><span class="bar-count" style="width:${wCnt}%"></span></span><strong>${x.count}</strong> <span style="color:#475569;font-size:11px;">(${Number(x.share_pct).toFixed(1)} %)</span></td>
+        <td><span class="bar"><span class="bar-rate" style="width:${wRate}%"></span></span><strong>${Number(x.rate_per_min).toFixed(1)}/min</strong> <span style="color:#475569;font-size:11px;">(${Number(x.rate_hz).toFixed(3)} Hz, n=${x.recent_count})</span></td>
+        <td>${esc(x.last_seen_wall || '-')}</td>
+      </tr>`;
+    }).join('');
+  } catch (e) {
+    console.error(e);
+  }
+}
+setSort(sortBy);
 setInterval(refresh, 1000);
 </script>
 </body>
@@ -334,14 +630,41 @@ def make_handler(store: HmiStateStore):
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
+            elif parsed.path == "/categories":
+                body = CATEGORIES_HTML_PAGE.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
             elif parsed.path == "/api/status":
                 qs = parse_qs(parsed.query)
                 obj_type = qs.get("type", [None])[0] or None
-                self._send_json(200, store.snapshot(object_type=obj_type))
+                identity = qs.get("identity", [None])[0] or None
+                cat_sort = qs.get("cat_sort", ["count"])[0] or "count"
+                self._send_json(200, store.snapshot(object_type=obj_type, identity=identity, cat_sort=cat_sort))
+            elif parsed.path == "/api/categories":
+                qs = parse_qs(parsed.query)
+                sort_by = qs.get("sort", ["count"])[0] or "count"
+                raw_limit = qs.get("limit", [None])[0]
+                limit = int(raw_limit) if (raw_limit and raw_limit.isdigit()) else None
+                self._send_json(200, store.categories_summary(sort_by=sort_by, limit=limit))
             elif parsed.path == "/api/tracks":
                 qs = parse_qs(parsed.query)
                 obj_type = qs.get("type", [None])[0] or None
-                self._send_json(200, {"tracks": store.snapshot(object_type=obj_type)["tracks"]})
+                identity = qs.get("identity", [None])[0] or None
+                self._send_json(200, {"tracks": store.snapshot(object_type=obj_type, identity=identity)["tracks"]})
+            elif parsed.path == "/api/tracks/stanag4676.xml":
+                qs = parse_qs(parsed.query)
+                obj_type = qs.get("type", [None])[0] or None
+                identity = qs.get("identity", [None])[0] or None
+                body = store.export_stanag4676_xml(object_type=obj_type, identity=identity).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/xml; charset=utf-8")
+                self.send_header("Content-Disposition", 'inline; filename="decosis_stanag4676_tracks.xml"')
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
             elif parsed.path == "/health":
                 self._send_json(200, {"status": "ok", "node_id": "Decosis_HMI"})
             elif parsed.path == "/metrics":

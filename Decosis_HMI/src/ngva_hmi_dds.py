@@ -9,6 +9,7 @@ Uses ONLY official idlc-generated NGVA 1.0 XCDR2 structures (`ngva_xcdr2`):
   * P_Video_PSM::{C_Statistics, C_Actual_Video_Stream}
   * P_VideoTracking_PSM::{C_Track_Data_VideoFrame, C_Video_Tracked_Object}
   * P_Navigation_Reference_PSM::C_Position
+  * P_Routes_PSM::C_Point_Of_Interest_Or_Feature (STANAG 4676 / AEDP-12 ObjectClass + ID1241)
 
 IMPORTANT: Never add `from __future__ import annotations` in this module.
 """
@@ -22,6 +23,10 @@ import ngva_xcdr2_common as nx
 HAS_CYCLONEDDS = nx.HAS_CYCLONEDDS
 NodeStatusView = nx.NodeStatusView
 TrackObservationView = nx.TrackObservationView
+STANAG1241_IDENTITIES = nx.STANAG1241_IDENTITIES
+STANAG4676_CATALOG = nx.STANAG4676_CATALOG
+build_app6d_sidc = nx.build_app6d_sidc
+tracks_to_aedp12_xml = nx.tracks_to_aedp12_xml
 
 
 class NgvaHmiBus:
@@ -65,6 +70,9 @@ class NgvaHmiBus:
                 self._participant, nx.TOPIC_TRACK_DATA_VIDEO_FRAME, nx.tracking_psm.C_Track_Data_VideoFrame
             )
             t_pos = Topic(self._participant, nx.TOPIC_POSITION, nx.nav_psm.C_Position)
+            t_poi = Topic(
+                self._participant, nx.TOPIC_POI_FEATURE, nx.routes_psm.C_Point_Of_Interest_Or_Feature
+            )
             t_tobj = Topic(self._participant, nx.TOPIC_VIDEO_TRACKED_OBJECT, nx.tracking_psm.C_Video_Tracked_Object)
 
             self._res_writer = DataWriter(self._participant, t_res, qos=state_qos)
@@ -76,6 +84,7 @@ class NgvaHmiBus:
             self._vstrm_reader = DataReader(self._participant, t_vstrm, qos=state_qos)
             self._tframe_reader = DataReader(self._participant, t_tframe, qos=event_qos)
             self._pos_reader = DataReader(self._participant, t_pos, qos=event_qos)
+            self._poi_reader = DataReader(self._participant, t_poi, qos=event_qos)
             self._tobj_reader = DataReader(self._participant, t_tobj, qos=event_qos)
 
     def poll_statuses(self) -> List[NodeStatusView]:
@@ -97,6 +106,9 @@ class NgvaHmiBus:
                 nx.take_valid(self._tframe_reader, nx.tracking_psm.C_Track_Data_VideoFrame)
             )
             self._correlator.ingest_positions(nx.take_valid(self._pos_reader, nx.nav_psm.C_Position))
+            self._correlator.ingest_pois(
+                nx.take_valid(self._poi_reader, nx.routes_psm.C_Point_Of_Interest_Or_Feature)
+            )
             return self._correlator.ingest_tracked_objects(
                 nx.take_valid(self._tobj_reader, nx.tracking_psm.C_Video_Tracked_Object)
             )

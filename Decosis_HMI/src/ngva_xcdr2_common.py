@@ -12,6 +12,7 @@ IMPORTANT: Never add `from __future__ import annotations` in this module.
 """
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from enum import IntEnum
 import hashlib
 import math
@@ -21,6 +22,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 import unicodedata
 import uuid as _uuid_mod
+from xml.sax.saxutils import escape as _xml_escape
 
 VERSION = "2.0.0"
 
@@ -59,6 +61,7 @@ TOPIC_TRACK_DATA_VIDEO_FRAME = "P_VideoTracking_PSM__C_Track_Data_VideoFrame"
 TOPIC_DETECTION = "P_Tactical_Sensor_PSM__C_Detection"
 TOPIC_DETECTION_LOCATION = "P_Tactical_Sensor_PSM__C_Detection_Location"
 TOPIC_POSITION = "P_Navigation_Reference_PSM__C_Position"
+TOPIC_POI_FEATURE = "P_Routes_PSM__C_Point_Of_Interest_Or_Feature"
 
 TOPIC_HMI_APPLICATION = "P_HMI_Presentation_PSM__C_HMI_Application"
 TOPIC_HMI_STATUS_BAR = "P_HMI_Presentation_PSM__C_Status_Information_Bar"
@@ -491,6 +494,16 @@ class _NavFallback:
         A_reportingNavigationResource_sourceID: Any
 
 
+class _RoutesFallback:
+    @dataclass
+    class C_Point_Of_Interest_Or_Feature:
+        A_sourceID: Any
+        A_timeOfDataGeneration: Any
+        A_poiTypeName: str
+        A_poiName: str
+        A_poiLocation_sourceID: Any
+
+
 class _HmiFallback:
     class T_HmiWindowDepthPosition(IntEnum):
         L_HmiWindowDepthPosition_STANDARD = 0
@@ -547,6 +560,7 @@ try:
     tracking_psm = _try_import("P_VideoTracking_PSM", _TrackingFallback)
     sensor_psm = _try_import("P_Tactical_Sensor_PSM", _SensorFallback)
     nav_psm = _try_import("P_Navigation_Reference_PSM", _NavFallback)
+    routes_psm = _try_import("P_Routes_PSM", _RoutesFallback)
     hmi_psm = _try_import("P_HMI_Presentation_PSM", _HmiFallback)
 except Exception:
     HAS_CYCLONEDDS = False
@@ -557,6 +571,7 @@ except Exception:
     tracking_psm = _TrackingFallback()
     sensor_psm = _SensorFallback()
     nav_psm = _NavFallback()
+    routes_psm = _RoutesFallback()
     hmi_psm = _HmiFallback()
 
 
@@ -875,16 +890,205 @@ def build_actual_video_stream(
     )
 
 
-def object_class_to_enum(object_type: str) -> Any:
+# ---------------------------------------------------------------------------
+# STANAG 4676 / AEDP-12 (Ed. B V2) ObjectClass (APP-6D) & ID1241 (STANAG 1241)
+# ---------------------------------------------------------------------------
+
+APP6_TABLES: Dict[str, str] = {
+    "AIR": "01",
+    "AIR_MISSILE": "02",
+    "SPACE": "05",
+    "LAND_UNIT": "10",
+    "LAND_CIVILIAN_UNIT/ORGANIZATION": "11",
+    "LAND_EQUIPMENT": "15",
+    "LAND_INSTALLATION": "20",
+    "CONTROL_MEASURE": "25",
+    "DISMOUNTED_INDIVIDUAL": "27",
+    "SEA_SURFACE": "30",
+    "SEA_SUBSURFACE": "35",
+    "MINE_WARFARE": "36",
+    "ACTIVITIES": "40",
+    "ATMOSPHERIC": "45",
+}
+APP6_CODE_TO_TABLE: Dict[str, str] = {v: k for k, v in APP6_TABLES.items()}
+
+STANAG1241_IDENTITIES: Tuple[str, ...] = (
+    "UNKNOWN",
+    "ASSUMED_FRIEND",
+    "FRIEND",
+    "NEUTRAL",
+    "SUSPECT",
+    "HOSTILE",
+)
+STANAG1241_ENVIRONMENTS: Tuple[str, ...] = (
+    "LAND",
+    "SURFACE",
+    "SUB-SURFACE",
+    "AIR",
+    "SPACE",
+    "UNKNOWN",
+)
+_SIDC_IDENTITY_DIGIT: Dict[str, str] = {
+    "UNKNOWN": "01",
+    "ASSUMED_FRIEND": "02",
+    "FRIEND": "03",
+    "NEUTRAL": "04",
+    "SUSPECT": "05",
+    "HOSTILE": "06",
+}
+
+
+@dataclass
+class Stanag4676ObjectClass:
+    """AEDP-12 Section 2.5.31 ObjectClass (APP-6D categorization)."""
+
+    table: str
+    table_code: str
+    code: str
+    entity: str = ""
+    entity_type: str = ""
+    entity_subtype: str = ""
+    sector1_modifier: str = ""
+    sector2_modifier: str = ""
+
+    def __post_init__(self) -> None:
+        t_up = (self.table or "").strip().upper()
+        tc = (self.table_code or "").strip()
+        if t_up in APP6_TABLES and not tc:
+            tc = APP6_TABLES[t_up]
+        elif tc.zfill(2) in APP6_CODE_TO_TABLE and not t_up:
+            t_up = APP6_CODE_TO_TABLE[tc.zfill(2)]
+        self.table = t_up or "LAND_EQUIPMENT"
+        self.table_code = (tc or APP6_TABLES.get(self.table, "15")).zfill(2)
+        digits = "".join(ch for ch in str(self.code or "") if ch.isdigit())
+        if len(digits) not in (6, 8, 10):
+            digits = (digits + "000000")[:6]
+        self.code = digits
+
+    def hierarchy_label(self) -> str:
+        parts = [p for p in (self.entity, self.entity_type, self.entity_subtype) if p]
+        return " / ".join(parts) if parts else f"{self.table}:{self.code}"
+
+
+@dataclass
+class Stanag4676Id1241:
+    """AEDP-12 Section 2.5.34 ID1241 (STANAG 1241 tactical identity & environment)."""
+
+    identity: str = "UNKNOWN"
+    environment: str = "LAND"
+    identity_amplification: str = ""
+
+    def __post_init__(self) -> None:
+        ident_up = (self.identity or "UNKNOWN").strip().upper()
+        self.identity = ident_up if ident_up in STANAG1241_IDENTITIES else "UNKNOWN"
+        env_up = (self.environment or "LAND").strip().upper()
+        self.environment = env_up if env_up in STANAG1241_ENVIRONMENTS else "UNKNOWN"
+
+    @property
+    def is_threat(self) -> bool:
+        return self.identity in ("HOSTILE", "SUSPECT")
+
+
+def build_app6d_sidc(obj_cls: Stanag4676ObjectClass, id1241: Stanag4676Id1241) -> str:
+    """Build 20-digit APP-6(D) / MIL-STD-2525D Symbol Identification Code (SIDC)."""
+    ver = "10"
+    si = _SIDC_IDENTITY_DIGIT.get(id1241.identity, "01")
+    ss = obj_cls.table_code.zfill(2)[:2]
+    status_hq_amp = "0000"
+    entity6 = obj_cls.code[:6].ljust(6, "0")
+    mod1 = obj_cls.code[6:8] if len(obj_cls.code) >= 8 else "00"
+    mod2 = obj_cls.code[8:10] if len(obj_cls.code) >= 10 else "00"
+    return f"{ver}{si}{ss}{status_hq_amp}{entity6}{mod1}{mod2}"
+
+
+STANAG4676_CATALOG: Dict[str, Tuple[str, Stanag4676ObjectClass, Stanag4676Id1241]] = {
+    "tank": (
+        "tank",
+        Stanag4676ObjectClass("LAND_EQUIPMENT", "15", "120200", "Vehicle", "Armored", "Tank"),
+        Stanag4676Id1241("HOSTILE", "LAND"),
+    ),
+    "autobus": (
+        "autobus",
+        Stanag4676ObjectClass(
+            "LAND_EQUIPMENT", "15", "160303", "Civilian Vehicle", "Multiple Passenger Vehicle", "Large"
+        ),
+        Stanag4676Id1241("NEUTRAL", "LAND"),
+    ),
+    "bus": (
+        "autobus",
+        Stanag4676ObjectClass(
+            "LAND_EQUIPMENT", "15", "160303", "Civilian Vehicle", "Multiple Passenger Vehicle", "Large"
+        ),
+        Stanag4676Id1241("NEUTRAL", "LAND"),
+    ),
+    "clovek": (
+        "clovek",
+        Stanag4676ObjectClass("DISMOUNTED_INDIVIDUAL", "27", "110000", "Dismounted Individual", "Person", ""),
+        Stanag4676Id1241("NEUTRAL", "LAND"),
+    ),
+    "person": (
+        "clovek",
+        Stanag4676ObjectClass("DISMOUNTED_INDIVIDUAL", "27", "110000", "Dismounted Individual", "Person", ""),
+        Stanag4676Id1241("NEUTRAL", "LAND"),
+    ),
+    "apc": (
+        "apc",
+        Stanag4676ObjectClass(
+            "LAND_EQUIPMENT", "15", "120102", "Armored Fighting Vehicle", "Armored Personnel Carrier", ""
+        ),
+        Stanag4676Id1241("HOSTILE", "LAND"),
+    ),
+    "car": (
+        "car",
+        Stanag4676ObjectClass("LAND_EQUIPMENT", "15", "160100", "Civilian Vehicle", "Automobile", ""),
+        Stanag4676Id1241("NEUTRAL", "LAND"),
+    ),
+    "truck": (
+        "truck",
+        Stanag4676ObjectClass("LAND_EQUIPMENT", "15", "160200", "Civilian Vehicle", "Open-Bed Truck", ""),
+        Stanag4676Id1241("NEUTRAL", "LAND"),
+    ),
+    "uav": (
+        "uav",
+        Stanag4676ObjectClass("AIR", "01", "110200", "Military", "Fixed Wing", "Remotely Piloted Vehicle"),
+        Stanag4676Id1241("SUSPECT", "AIR"),
+    ),
+}
+
+_DEFAULT_UNKNOWN_CLASS = Stanag4676ObjectClass("LAND_EQUIPMENT", "15", "000000", "Unknown", "", "")
+_DEFAULT_UNKNOWN_ID1241 = Stanag4676Id1241("UNKNOWN", "LAND")
+
+
+def resolve_stanag4676_classification(
+    object_type: str,
+    object_class: Optional[Stanag4676ObjectClass] = None,
+    id1241: Optional[Stanag4676Id1241] = None,
+) -> Tuple[str, Stanag4676ObjectClass, Stanag4676Id1241]:
+    key = (object_type or "unknown").strip().lower() or "unknown"
+    cat_entry = STANAG4676_CATALOG.get(key)
+    canonical = cat_entry[0] if cat_entry else key
+    resolved_cls = object_class if object_class is not None else (cat_entry[1] if cat_entry else _DEFAULT_UNKNOWN_CLASS)
+    resolved_id = id1241 if id1241 is not None else (cat_entry[2] if cat_entry else _DEFAULT_UNKNOWN_ID1241)
+    return canonical, resolved_cls, resolved_id
+
+
+def object_class_to_ngva_enum(
+    object_type: str,
+    object_class: Optional[Stanag4676ObjectClass] = None,
+) -> Any:
     O = tracking_psm.T_ObjectType
-    t = (object_type or "").lower()
-    if t in ("tank", "vehicle"):
-        return O.L_ObjectType_VEHICLE
-    if t in ("autobus", "bus", "x_etc"):
-        return O.L_ObjectType_X_ETC
-    if t in ("clovek", "person"):
+    canonical, obj_cls, _ = resolve_stanag4676_classification(object_type, object_class, None)
+    if obj_cls.code == "000000" and canonical == "unknown":
+        return O.L_ObjectType_UNKOWN
+    if obj_cls.table_code == "27":
         return O.L_ObjectType_PERSON
-    return O.L_ObjectType_UNKOWN
+    if obj_cls.table_code == "15":
+        return O.L_ObjectType_VEHICLE
+    return O.L_ObjectType_X_ETC
+
+
+def object_class_to_enum(object_type: str) -> Any:
+    return object_class_to_ngva_enum(object_type)
 
 
 def enum_to_object_class(enum_val: Any) -> str:
@@ -896,6 +1100,75 @@ def enum_to_object_class(enum_val: Any) -> str:
     if enum_val == O.L_ObjectType_PERSON:
         return "clovek"
     return "unknown"
+
+
+def build_aedp12_poi(
+    resource_id: int,
+    slot: int,
+    pos_slot: int,
+    track_id: int,
+    object_type: str,
+    object_class: Optional[Stanag4676ObjectClass] = None,
+    id1241: Optional[Stanag4676Id1241] = None,
+    ts_ns: Optional[int] = None,
+) -> Any:
+    canonical, obj_cls, resolved_id = resolve_stanag4676_classification(object_type, object_class, id1241)
+    descriptor = (
+        f"4676|{int(track_id)}|{obj_cls.table_code}|{obj_cls.code}|"
+        f"{resolved_id.identity}|{resolved_id.environment}|{canonical}"
+    )
+    label = obj_cls.hierarchy_label()
+    return routes_psm.C_Point_Of_Interest_Or_Feature(
+        A_sourceID=ident(resource_id, slot),
+        A_timeOfDataGeneration=now_datetime(ts_ns),
+        A_poiTypeName=to_medium_str(descriptor),
+        A_poiName=to_medium_str(label),
+        A_poiLocation_sourceID=ident(resource_id, pos_slot),
+    )
+
+
+def parse_aedp12_poi(poi_msg: Any) -> Optional[dict]:
+    raw_type = ldm_str(getattr(poi_msg, "A_poiTypeName", "")).strip()
+    raw_name = ldm_str(getattr(poi_msg, "A_poiName", "")).strip()
+    if not raw_type.startswith("4676|"):
+        return None
+    parts = raw_type.split("|")
+    if len(parts) < 7:
+        return None
+    try:
+        track_id = int(parts[1])
+    except ValueError:
+        track_id = 0
+    table_code = parts[2].zfill(2)
+    code = parts[3]
+    identity = parts[4]
+    environment = parts[5]
+    obj_key = parts[6]
+
+    name_parts = [p.strip() for p in raw_name.split("/") if p.strip()]
+    cat_entry = STANAG4676_CATALOG.get(obj_key)
+    if cat_entry and cat_entry[1].table_code == table_code and cat_entry[1].code == code:
+        obj_cls = cat_entry[1]
+    else:
+        obj_cls = Stanag4676ObjectClass(
+            table=APP6_CODE_TO_TABLE.get(table_code, "LAND_EQUIPMENT"),
+            table_code=table_code,
+            code=code,
+            entity=name_parts[0] if len(name_parts) >= 1 else "",
+            entity_type=name_parts[1] if len(name_parts) >= 2 else "",
+            entity_subtype=name_parts[2] if len(name_parts) >= 3 else "",
+        )
+    id1241 = Stanag4676Id1241(identity=identity, environment=environment)
+    slot = int(getattr(getattr(poi_msg, "A_sourceID", None), "A_instanceId", 0))
+    return {
+        "slot": slot,
+        "track_id": track_id,
+        "object_type": obj_key,
+        "object_class": obj_cls,
+        "id1241": id1241,
+        "sidc": build_app6d_sidc(obj_cls, id1241),
+        "app6_label": raw_name or obj_cls.hierarchy_label(),
+    }
 
 
 def coord3d_from_deg(lat_deg: float, lon_deg: float, alt_m: float) -> Any:
@@ -1063,6 +1336,143 @@ class TrackObservationView:
     alt: float
     coordinates: List[dict] = field(default_factory=list)
     timestamp_ns: int = 0
+    app6_table: str = ""
+    app6_table_code: str = ""
+    app6_code: str = ""
+    app6_entity: str = ""
+    app6_entity_type: str = ""
+    app6_entity_subtype: str = ""
+    app6_label: str = ""
+    sidc: str = ""
+    identity: str = ""
+    environment: str = ""
+    threat: bool = False
+
+    def __post_init__(self) -> None:
+        canonical, obj_cls, id1241 = resolve_stanag4676_classification(self.object_type)
+        self.object_type = canonical
+        if not self.app6_table:
+            self.app6_table = obj_cls.table
+        if not self.app6_table_code:
+            self.app6_table_code = obj_cls.table_code
+        if not self.app6_code:
+            self.app6_code = obj_cls.code
+        if not self.app6_entity and obj_cls.entity:
+            self.app6_entity = obj_cls.entity
+        if not self.app6_entity_type and obj_cls.entity_type:
+            self.app6_entity_type = obj_cls.entity_type
+        if not self.app6_entity_subtype and obj_cls.entity_subtype:
+            self.app6_entity_subtype = obj_cls.entity_subtype
+        resolved_cls = Stanag4676ObjectClass(
+            table=self.app6_table,
+            table_code=self.app6_table_code,
+            code=self.app6_code,
+            entity=self.app6_entity,
+            entity_type=self.app6_entity_type,
+            entity_subtype=self.app6_entity_subtype,
+        )
+        resolved_id = Stanag4676Id1241(
+            identity=self.identity or id1241.identity,
+            environment=self.environment or id1241.environment,
+        )
+        self.identity = resolved_id.identity
+        self.environment = resolved_id.environment
+        if not self.app6_label:
+            self.app6_label = resolved_cls.hierarchy_label()
+        if not self.sidc:
+            self.sidc = build_app6d_sidc(resolved_cls, resolved_id)
+        if not self.threat and resolved_id.is_threat:
+            self.threat = True
+
+
+def tracks_to_aedp12_xml(tracks: List[Any], producer_id: str = "Decosis_CID") -> str:
+    """Serialize tracks (TrackObservationView or dict) to STANAG 4676 / AEDP-12 Ed. B V2 XML."""
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<NITSRoot xmlns="urn:nato:stanag:4676:aedp-12:b:2" version="AEDP-12_EdB_V2">',
+        "  <ProductIdentification>",
+        f"    <producerID>{_xml_escape(str(producer_id))}</producerID>",
+        "    <standard>STANAG 4676 / AEDP-12 Edition B Version 2</standard>",
+        "  </ProductIdentification>",
+        "  <TrackMessage>",
+        f"    <baseTime>{now_iso}</baseTime>",
+    ]
+    for item in tracks:
+        get = (lambda k, d="": item.get(k, d)) if isinstance(item, dict) else (lambda k, d="": getattr(item, k, d))
+        tid = int(get("track_id", 0))
+        fid = int(get("frame_id", 0))
+        obj_type = str(get("object_type", "unknown"))
+        conf = float(get("confidence", 0.0))
+        lat = float(get("lat", 0.0))
+        lon = float(get("lon", 0.0))
+        alt = float(get("alt", 0.0))
+        ts_ns = int(get("timestamp_ns", 0))
+        pt_iso = (
+            datetime.fromtimestamp(ts_ns / 1e9, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+            if ts_ns > 0
+            else now_iso
+        )
+        canonical, def_cls, def_id = resolve_stanag4676_classification(obj_type)
+        app6_table = str(get("app6_table", "") or def_cls.table)
+        app6_code = str(get("app6_code", "") or def_cls.code)
+        entity = str(get("app6_entity", "") or def_cls.entity)
+        entity_type = str(get("app6_entity_type", "") or def_cls.entity_type)
+        entity_subtype = str(get("app6_entity_subtype", "") or def_cls.entity_subtype)
+        identity = str(get("identity", "") or def_id.identity)
+        environment = str(get("environment", "") or def_id.environment)
+        sidc = str(get("sidc", "") or build_app6d_sidc(
+            Stanag4676ObjectClass(app6_table, APP6_TABLES.get(app6_table, "15"), app6_code, entity, entity_type, entity_subtype),
+            Stanag4676Id1241(identity, environment),
+        ))
+        track_uuid = str(_uuid_mod.uuid5(_uuid_mod.NAMESPACE_OID, f"ngva.decosis.track.{tid}.{fid}"))
+        conf_pct = round(min(max(conf * 100.0, 0.0), 100.0), 1)
+
+        lines.extend([
+            "    <TrackData>",
+            "      <TrackSegment>",
+            f"        <trackUID>{track_uuid}</trackUID>",
+            f"        <trackLID>{tid}</trackLID>",
+            "        <TrackPoint>",
+            f"          <pointTime>{pt_iso}</pointTime>",
+            f"          <frameNumber>{fid}</frameNumber>",
+            "          <PositionPoints>",
+            f"            <latitude>{lat:.6f}</latitude>",
+            f"            <longitude>{lon:.6f}</longitude>",
+            f"            <altitude>{alt:.2f}</altitude>",
+            "          </PositionPoints>",
+            "        </TrackPoint>",
+            "      </TrackSegment>",
+            "      <TrackedObject>",
+            f"        <lid>{tid}</lid>",
+            f"        <description>{_xml_escape(canonical)} (SIDC {sidc})</description>",
+            "        <confidence>",
+            f"          <value>{conf_pct}</value>",
+            "        </confidence>",
+            "        <objectClass>",
+            f"          <table>{_xml_escape(app6_table)}</table>",
+        ])
+        if entity:
+            lines.append(f"          <entity>{_xml_escape(entity)}</entity>")
+        if entity_type:
+            lines.append(f"          <entityType>{_xml_escape(entity_type)}</entityType>")
+        if entity_subtype:
+            lines.append(f"          <entitySubtype>{_xml_escape(entity_subtype)}</entitySubtype>")
+        lines.extend([
+            f"          <code>{_xml_escape(app6_code)}</code>",
+            "        </objectClass>",
+            "        <id1241>",
+            f"          <identity>{_xml_escape(identity)}</identity>",
+            f"          <environment>{_xml_escape(environment)}</environment>",
+            "        </id1241>",
+            "      </TrackedObject>",
+            "    </TrackData>",
+        ])
+    lines.extend([
+        "  </TrackMessage>",
+        "</NITSRoot>",
+    ])
+    return "\n".join(lines) + "\n"
 
 
 class NgvaTopicCorrelator:
@@ -1073,6 +1483,8 @@ class NgvaTopicCorrelator:
         self._alarm_specs: Dict[Tuple[int, int], Tuple[str, str, str]] = {}
         self._latest_frame_id: int = 0
         self._positions_by_track: Dict[int, Dict[int, dict]] = {}
+        self._pois_by_track: Dict[int, dict] = {}
+        self._pois_by_slot: Dict[int, dict] = {}
 
     def ingest_video_statistics(self, samples: List[Any]) -> None:
         for s in samples:
@@ -1264,24 +1676,72 @@ class NgvaTopicCorrelator:
                 for k in oldest:
                     self._positions_by_track.pop(k, None)
 
+    def ingest_pois(self, pois: List[Any]) -> None:
+        for poi in pois:
+            parsed = parse_aedp12_poi(poi)
+            if parsed is None:
+                continue
+            tid = int(parsed["track_id"])
+            slot = int(parsed["slot"])
+            if tid > 0:
+                self._pois_by_track[tid] = parsed
+                if len(self._pois_by_track) > 128:
+                    for k in sorted(self._pois_by_track.keys())[:-64]:
+                        self._pois_by_track.pop(k, None)
+            if slot > 0:
+                self._pois_by_slot[slot] = parsed
+                if len(self._pois_by_slot) > 64:
+                    for k in sorted(self._pois_by_slot.keys())[:-32]:
+                        self._pois_by_slot.pop(k, None)
+
     def ingest_tracked_objects(self, objects: List[Any]) -> List[TrackObservationView]:
         out: List[TrackObservationView] = []
         for obj in objects:
             tid = int(obj.A_trackID)
+            slot = int(getattr(getattr(obj, "A_sourceID", None), "A_instanceId", 0))
             pts_map = self._positions_by_track.get(tid, {})
             coords = [pts_map[k] for k in sorted(pts_map.keys())]
             primary = coords[0] if coords else {"lat": 0.0, "lon": 0.0, "alt": 0.0}
-            out.append(
-                TrackObservationView(
-                    track_id=tid,
-                    frame_id=self._latest_frame_id or tid,
-                    object_type=enum_to_object_class(obj.A_trackedObjectType),
-                    confidence=float(obj.A_confidence),
-                    lat=float(primary["lat"]),
-                    lon=float(primary["lon"]),
-                    alt=float(primary["alt"]),
-                    coordinates=coords if coords else [primary],
-                    timestamp_ns=datetime_to_ns(obj.A_timeOfDataGeneration),
+            poi_info = self._pois_by_track.get(tid) or self._pois_by_slot.get(slot)
+            if poi_info is not None:
+                obj_cls = poi_info["object_class"]
+                id1241 = poi_info["id1241"]
+                out.append(
+                    TrackObservationView(
+                        track_id=tid,
+                        frame_id=self._latest_frame_id or tid,
+                        object_type=poi_info["object_type"],
+                        confidence=float(obj.A_confidence),
+                        lat=float(primary["lat"]),
+                        lon=float(primary["lon"]),
+                        alt=float(primary["alt"]),
+                        coordinates=coords if coords else [primary],
+                        timestamp_ns=datetime_to_ns(obj.A_timeOfDataGeneration),
+                        app6_table=obj_cls.table,
+                        app6_table_code=obj_cls.table_code,
+                        app6_code=obj_cls.code,
+                        app6_entity=obj_cls.entity,
+                        app6_entity_type=obj_cls.entity_type,
+                        app6_entity_subtype=obj_cls.entity_subtype,
+                        app6_label=poi_info["app6_label"],
+                        sidc=poi_info["sidc"],
+                        identity=id1241.identity,
+                        environment=id1241.environment,
+                        threat=id1241.is_threat,
+                    )
                 )
-            )
+            else:
+                out.append(
+                    TrackObservationView(
+                        track_id=tid,
+                        frame_id=self._latest_frame_id or tid,
+                        object_type=enum_to_object_class(obj.A_trackedObjectType),
+                        confidence=float(obj.A_confidence),
+                        lat=float(primary["lat"]),
+                        lon=float(primary["lon"]),
+                        alt=float(primary["alt"]),
+                        coordinates=coords if coords else [primary],
+                        timestamp_ns=datetime_to_ns(obj.A_timeOfDataGeneration),
+                    )
+                )
         return out

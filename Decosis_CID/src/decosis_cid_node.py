@@ -66,6 +66,7 @@ class DecosisCidCore:
         self.gateway_has_video_source: bool = False
         self.gateway_qos_throttled: bool = False
         self.last_detected_object: str = "none"
+        self.last_detected_summary: str = "none"
         self._no_src_alarm_active: bool = False
         self._lock = threading.Lock()
 
@@ -88,6 +89,12 @@ class DecosisCidCore:
             self.received_frames += 1
             self._frame_samples.append((t, frame.total_wire_bytes))
             self.last_detected_object = det.object_type
+            if det.object_class is not None and det.id1241 is not None:
+                self.last_detected_summary = (
+                    f"{det.object_type} [{det.object_class.table_code}:{det.object_class.code} {det.id1241.identity}]"
+                )
+            else:
+                self.last_detected_summary = det.object_type
             track_id = self.received_frames
 
         return self.bus.publish_detection_and_track(
@@ -96,6 +103,8 @@ class DecosisCidCore:
             object_type=det.object_type,
             confidence=det.confidence,
             coordinates=coords,
+            object_class=det.object_class,
+            id1241=det.id1241,
         )
 
     def tick_status_and_alarms(self, now: Optional[float] = None) -> NodeStatusView:
@@ -155,7 +164,7 @@ class DecosisCidCore:
             else:
                 status_str = "ONLINE" if video_src_ok else "DEGRADED"
                 detail = (
-                    f"PLEVID OK | last={self.last_detected_object}"
+                    f"PLEVID OK | last={self.last_detected_summary}"
                     if video_src_ok
                     else ALERT_NO_VIDEO_SOURCE
                 )
@@ -227,9 +236,10 @@ def run_cid(listen_host: str, listen_port: int, use_dds: bool = True) -> None:
             report = core.feed_gvsp_datagram(data)
             if report is not None:
                 print(
-                    f"[Decosis_CID] NGVA VideoTracking Track #{report.track_id} frame={report.frame_id} "
-                    f"type={report.object_type} ({report.confidence:.2f}) "
-                    f"pos=({report.lat:.4f},{report.lon:.4f},{report.alt:.1f})",
+                    f"[Decosis_CID] STANAG 4676 / NGVA Track #{report.track_id} frame={report.frame_id} "
+                    f"type={report.object_type} app6={report.app6_table_code}:{report.app6_code} "
+                    f"id1241={report.identity}/{report.environment} sidc={report.sidc} "
+                    f"({report.confidence:.2f}) pos=({report.lat:.4f},{report.lon:.4f},{report.alt:.1f})",
                     flush=True,
                 )
     finally:

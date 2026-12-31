@@ -1,4 +1,4 @@
-"""Unit tests for Decosis_CID (PLEVID receive, NGVA XCDR2 VideoTracking + TacticalSensor + WGS84 C_Position, gateway alarm)."""
+"""Unit tests for Decosis_CID (PLEVID receive, STANAG 4676 / AEDP-12 classification, NGVA XCDR2 topics, gateway alarm)."""
 
 import sys
 import unittest
@@ -20,29 +20,46 @@ from plevid_gvsp import build_gvsp_frame_packets
 
 
 class TestDecosisCid(unittest.TestCase):
-    def test_plevid_receive_and_ngva_xcdr2_video_tracking(self):
+    def test_plevid_receive_and_stanag4676_aedp12_classification(self):
         bus = NgvaCidBus(use_dds=False)
         core = DecosisCidCore(bus=bus)
 
-        expected = [("cervena.jpg", "tank"), ("modra.jpg", "autobus"), ("zelena.jpg", "clovek")]
-        for idx, (img_name, expected_type) in enumerate(expected, start=1):
+        expected = [
+            ("cervena.jpg", "tank", "LAND_EQUIPMENT", "15", "120200", "HOSTILE", "10061500001202000000", True),
+            ("modra.jpg", "autobus", "LAND_EQUIPMENT", "15", "160303", "NEUTRAL", "10041500001603030000", False),
+            ("zelena.jpg", "clovek", "DISMOUNTED_INDIVIDUAL", "27", "110000", "NEUTRAL", "10042700001100000000", False),
+        ]
+        for idx, (img_name, exp_type, exp_tbl, exp_tc, exp_code, exp_id, exp_sidc, exp_threat) in enumerate(
+            expected, start=1
+        ):
             _meta, klv_bytes = create_frame_klv(idx, img_name)
             pkts = build_gvsp_frame_packets(idx, 1000 * idx, b"\xFF\xD8FAKEJPEG\xFF\xD9", klv_bytes)
             report = None
             for p in pkts:
                 report = core.feed_gvsp_datagram(p)
             self.assertIsNotNone(report)
-            self.assertEqual(report.object_type, expected_type)
+            self.assertEqual(report.object_type, exp_type)
+            self.assertEqual(report.app6_table, exp_tbl)
+            self.assertEqual(report.app6_table_code, exp_tc)
+            self.assertEqual(report.app6_code, exp_code)
+            self.assertEqual(report.identity, exp_id)
+            self.assertEqual(report.environment, "LAND")
+            self.assertEqual(report.sidc, exp_sidc)
+            self.assertEqual(report.threat, exp_threat)
             self.assertEqual(report.frame_id, idx)
             self.assertEqual(len(report.coordinates), 3)
 
         self.assertEqual(core.received_frames, 3)
         self.assertEqual(len(bus.mock_published_tracks), 3)
-        # Verify pure NGVA XCDR2 messages emitted (C_Video_Tracked_Object, C_Detection, C_Detection_Location, 3x3 C_Position)
+        # Verify pure NGVA XCDR2 messages emitted (C_Video_Tracked_Object, C_Detection, C_Detection_Location, C_Point_Of_Interest_Or_Feature, 3x3 C_Position)
         self.assertEqual(len(bus.mock_tracked_objects_out), 3)
         self.assertEqual(len(bus.mock_detections_out), 3)
         self.assertEqual(len(bus.mock_detection_locations_out), 3)
+        self.assertEqual(len(bus.mock_pois_out), 3)
         self.assertEqual(len(bus.mock_positions_out), 9)
+        self.assertTrue(bus.mock_detections_out[0].A_threatIndicator)
+        self.assertFalse(bus.mock_detections_out[1].A_threatIndicator)
+        self.assertFalse(bus.mock_detections_out[2].A_threatIndicator)
 
     def test_gateway_without_video_source_triggers_ngva_alarm(self):
         bus = NgvaCidBus(use_dds=False)

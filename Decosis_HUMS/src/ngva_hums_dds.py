@@ -8,6 +8,7 @@ Uses ONLY official idlc-generated NGVA 1.0 XCDR2 structures (`ngva_xcdr2`):
   * P_Alarms_PSM::{C_Alarm_Condition_Specification, C_Actual_Alarm}
   * P_VideoTracking_PSM::{C_Track_Data_VideoFrame, C_Video_Tracked_Object}
   * P_Navigation_Reference_PSM::C_Position
+  * P_Routes_PSM::C_Point_Of_Interest_Or_Feature (STANAG 4676 / AEDP-12 ObjectClass + ID1241)
 - Publishes:
   * P_Vehicle_Configuration_PSM::C_Actual_Resource (HUMS 1101)
   * P_Alarms_PSM::C_Alarm_Category_Specification (Warning, Caution, Advisory)
@@ -77,6 +78,9 @@ class NgvaHumsBus:
                 self._participant, nx.TOPIC_TRACK_DATA_VIDEO_FRAME, nx.tracking_psm.C_Track_Data_VideoFrame
             )
             t_pos = Topic(self._participant, nx.TOPIC_POSITION, nx.nav_psm.C_Position)
+            t_poi = Topic(
+                self._participant, nx.TOPIC_POI_FEATURE, nx.routes_psm.C_Point_Of_Interest_Or_Feature
+            )
             t_tobj = Topic(self._participant, nx.TOPIC_VIDEO_TRACKED_OBJECT, nx.tracking_psm.C_Video_Tracked_Object)
 
             t_fps = Topic(
@@ -98,6 +102,7 @@ class NgvaHumsBus:
             self._alarm_reader = DataReader(self._participant, t_alarm, qos=state_qos)
             self._tframe_reader = DataReader(self._participant, t_tframe, qos=event_qos)
             self._pos_reader = DataReader(self._participant, t_pos, qos=event_qos)
+            self._poi_reader = DataReader(self._participant, t_poi, qos=event_qos)
             self._tobj_reader = DataReader(self._participant, t_tobj, qos=event_qos)
 
             self._res_writer = DataWriter(self._participant, t_res, qos=state_qos)
@@ -180,6 +185,9 @@ class NgvaHumsBus:
             nx.take_valid(self._tframe_reader, nx.tracking_psm.C_Track_Data_VideoFrame)
         )
         self._correlator.ingest_positions(nx.take_valid(self._pos_reader, nx.nav_psm.C_Position))
+        self._correlator.ingest_pois(
+            nx.take_valid(self._poi_reader, nx.routes_psm.C_Point_Of_Interest_Or_Feature)
+        )
         return self._correlator.ingest_tracked_objects(
             nx.take_valid(self._tobj_reader, nx.tracking_psm.C_Video_Tracked_Object)
         )
