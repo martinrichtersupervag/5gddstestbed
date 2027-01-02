@@ -64,7 +64,7 @@
             PIP_ARGS="$PIP_ARGS --index-url $PIP_IDX"
             [ -n "$TH" ] && PIP_ARGS="$PIP_ARGS --trusted-host $TH"
           fi
-          pip3 install $PIP_ARGS --break-system-packages cyclonedds==0.10.5 || pip3 install $PIP_ARGS cyclonedds==0.10.5
+          pip3 install $PIP_ARGS --break-system-packages "cyclonedds>=0.10.5" || pip3 install $PIP_ARGS "cyclonedds>=0.10.5"
           apt-get clean
           rm -rf /var/lib/apt/lists/* /root/.cache/pip /etc/ssh/ssh_host_*_key*
         ' _ "{{ pip_idx }}"

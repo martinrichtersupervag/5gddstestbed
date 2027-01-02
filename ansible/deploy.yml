@@ -107,7 +107,7 @@
           exit 0
         fi
         PIP_IDX="{{ pip_index_url | default('') }}"
-        PIP_PKG="cyclonedds==0.10.5"
+        PIP_PKG="cyclonedds>=0.10.5"
         PIP_ARGS="--quiet --retries 5 --timeout 30"
         if [ -n "$PIP_IDX" ]; then
           TRUSTED_HOST="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.urlparse(sys.argv[1]).hostname or "")' "$PIP_IDX")"
