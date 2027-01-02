@@ -68,9 +68,13 @@
       ansible.builtin.raw: |
         export DEBIAN_FRONTEND=noninteractive
         if command -v apt-get >/dev/null 2>&1; then
-          apt-get -o DPkg::Lock::Timeout=120 update -qq >/dev/null 2>&1 || true
-          apt-get -o DPkg::Lock::Timeout=120 install -y -qq --no-install-recommends python3 python3-pip git iproute2 iputils-ping tcpdump procps curl prometheus-node-exporter >/dev/null 2>&1
+          apt-get -o DPkg::Lock::Timeout=120 -o Acquire::Retries=5 update -qq >/dev/null 2>&1 || true
+          apt-get -o DPkg::Lock::Timeout=120 -o Acquire::Retries=5 install -y -qq --fix-missing --no-install-recommends python3 python3-pip git iproute2 iputils-ping tcpdump procps curl prometheus-node-exporter >/dev/null 2>&1
         fi
+      register: apt_install_res
+      retries: 3
+      delay: 10
+      until: apt_install_res.rc == 0
       changed_when: false
 
     - name: "Spusteni prometheus-node-exporter na :9100"
@@ -85,8 +89,12 @@
     - name: "Instalace cyclonedds Python SDK (DDS a ROS2 uzly)"
       ansible.builtin.raw: |
         python3 -c "import cyclonedds" >/dev/null 2>&1 || \
-          pip3 install --quiet --break-system-packages cyclonedds || \
-          pip3 install --quiet cyclonedds
+          pip3 install --quiet --retries 5 --timeout 30 --break-system-packages cyclonedds || \
+          pip3 install --quiet --retries 5 --timeout 30 cyclonedds
+      register: pip_install_res
+      retries: 3
+      delay: 10
+      until: pip_install_res.rc == 0
       when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names or 'registry_nodes' in group_names"
       changed_when: false
 
@@ -233,8 +241,13 @@
         repo: "{{ testbed_repo_url | default('https://github.com/martinrichtersupervag/5gddstestbed.git') }}"
         dest: /opt/decosis/5gtestbed
         version: "{{ testbed_repo_ref | default('master') }}"
+        depth: "{{ 1 if (testbed_repo_ref | default('master')) in ['master', 'main'] else omit }}"
         force: true
         accept_hostkey: true
+      register: git_clone_res
+      retries: 4
+      delay: 10
+      until: git_clone_res is succeeded
       when: "'dds_nodes' in group_names or 'ros2_nodes' in group_names or 'monitoring_nodes' in group_names or 'registry_nodes' in group_names"
 
     - name: "Propojeni adresaru /opt/decosis/Decosis_* na naklonovane monorepo"
