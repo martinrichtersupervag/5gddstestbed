@@ -68,6 +68,13 @@ iptables -A "$CHAIN_NAME" -p udp --dport 5100 -m comment --comment "reason=plevi
 iptables -A "$CHAIN_NAME" -p tcp --dport 5000 -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT decosis_5g: " --log-level 4
 iptables -A "$CHAIN_NAME" -p tcp --dport 5000 -m comment --comment "reason=decosis_5g" -j DROP
 
+# Allow local Forgejo Git Mirror & PyPI registry ONLY during maintenance
+FORGEJO_HOST="${DDS_FORGEJO_HOST:-192.168.0.243}"
+FORGEJO_PORT="${DDS_FORGEJO_PORT:-3000}"
+if [ "$MODE" = "maintenance" ] && [ -n "$FORGEJO_HOST" ]; then
+  iptables -A "$CHAIN_NAME" -d "${FORGEJO_HOST}/32" -p tcp --dport "$FORGEJO_PORT" -m comment --comment "reason=maintenance_forgejo" -j RETURN
+fi
+
 # Block & log any NEW unicast from bridge toward external LAN / RFC1918 networks
 for NET in 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12; do
   iptables -A "$CHAIN_NAME" -d "$NET" -m limit --limit 10/sec --limit-burst 20 -j LOG --log-prefix "DDS_LEAK_ATTEMPT lan_unicast: " --log-level 4
