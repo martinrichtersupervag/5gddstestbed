@@ -1,0 +1,82 @@
+---
+# Vytvoreni predhratych (golden) LXC sablon pro offline / rychle spousteni 5Gtestbed.
+# Soucast pocatecniho bootstrapu infrastruktury (migrace na novy Proxmox server) a volitelne
+# tydenni obnovy. Pokud sablony chybi, ansible/provision.yml automaticky pouzije standardni
+# debian-12-standard / ubuntu-22.04-standard.
+- name: "Vytvoreni golden LXC sablon Decosis na Proxmox hostiteli"
+  hosts: "{{ proxmox_host_group | default('proxmox_hosts') }}"
+  become: true
+  gather_facts: false
+  vars:
+    pve_storage: "{{ pve_storage | default('local-lvm') }}"
+    cache_dir: "/var/lib/vz/template/cache"
+    force_rebuild: "{{ force_rebuild_templates | default(false) | bool }}"
+    pip_idx: "{{ pip_index_url | default('') }}"
+    base_bridge: "{{ bridge_name | default('vmbr20') }}"
+    base_gw: "{{ gateway_ip | default('192.168.20.1') }}"
+    temp_ip: "{{ template_temp_ip | default('192.168.20.250') }}"
+    templates:
+      - name: "debian-12-decosis"
+        base_tpl: "{{ base_template_debian | default('local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst') }}"
+        ctid: 991
+        disk: 8
+        mem: 1024
+        cores: 2
+      - name: "ubuntu-22.04-decosis"
+        base_tpl: "{{ base_template_ubuntu | default('local:vztmpl/ubuntu-22.04-standard_22.04-1_amd64.tar.zst') }}"
+        ctid: 992
+        disk: 10
+        mem: 1536
+        cores: 2
+  tasks:
+    - name: "Build golden LXC sablony"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        OUT_FILE="{{ cache_dir }}/{{ item.name }}.tar.zst"
+        if [ -f "$OUT_FILE" ] && [ "{{ force_rebuild }}" != "True" ]; then
+          echo "EXISTS: $OUT_FILE"
+          exit 0
+        fi
+        if pct status {{ item.ctid }} >/dev/null 2>&1; then
+          pct stop {{ item.ctid }} --skiplock >/dev/null 2>&1 || true
+          pct destroy {{ item.ctid }} --purge --force >/dev/null 2>&1 || true
+        fi
+        pct create {{ item.ctid }} {{ item.base_tpl }} \
+          --hostname "{{ item.name }}-builder" \
+          --net0 "name=eth0,bridge={{ base_bridge }},ip={{ temp_ip }}/24,gw={{ base_gw }}" \
+          --nameserver "1.1.1.1 8.8.8.8" \
+          --rootfs "{{ pve_storage }}:{{ item.disk }}" \
+          --memory {{ item.mem }} --swap 512 --cores {{ item.cores }} \
+          --features nesting=1 --unprivileged 0
+        pct start {{ item.ctid }}
+        trap 'pct stop {{ item.ctid }} --skiplock >/dev/null 2>&1 || true; pct destroy {{ item.ctid }} --purge --force >/dev/null 2>&1 || true' EXIT
+        sleep 4
+        pct exec {{ item.ctid }} -- bash -c '
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -o DPkg::Lock::Timeout=120 -o Acquire::Retries=5 update -qq
+          apt-get -o DPkg::Lock::Timeout=120 -o Acquire::Retries=5 install -y -qq --fix-missing --no-install-recommends \
+            python3 python3-pip git iproute2 iputils-ping tcpdump procps curl prometheus-node-exporter
+          PIP_IDX="$1"
+          PIP_ARGS="--quiet --retries 5 --timeout 30"
+          if [ -n "$PIP_IDX" ]; then
+            TH="$(python3 -c "import sys,urllib.parse; print(urllib.parse.urlparse(sys.argv[1]).hostname or \"\")" "$PIP_IDX")"
+            PIP_ARGS="$PIP_ARGS --index-url $PIP_IDX"
+            [ -n "$TH" ] && PIP_ARGS="$PIP_ARGS --trusted-host $TH"
+          fi
+          pip3 install $PIP_ARGS --break-system-packages cyclonedds==0.10.5 || pip3 install $PIP_ARGS cyclonedds==0.10.5
+          apt-get clean
+          rm -rf /var/lib/apt/lists/* /root/.cache/pip /etc/ssh/ssh_host_*_key*
+        ' _ "{{ pip_idx }}"
+        pct stop {{ item.ctid }}
+        TMP_DUMP="$(mktemp -d)"
+        vzdump {{ item.ctid }} --mode stop --compress zstd --dumpdir "$TMP_DUMP"
+        TAR_SRC="$(ls -1 "$TMP_DUMP"/vzdump-lxc-{{ item.ctid }}-*.tar.zst | head -n 1)"
+        mv -f "$TAR_SRC" "$OUT_FILE"
+        rm -rf "$TMP_DUMP"
+        echo "BUILT: $OUT_FILE"
+      args:
+        executable: /bin/bash
+      loop: "{{ templates }}"
+      register: tpl_build
+      changed_when: "'BUILT:' in tpl_build.stdout"

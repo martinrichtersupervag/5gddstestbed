@@ -66,6 +66,27 @@
         chmod 0600 /tmp/sctest_5g_keys_{{ s_id }}.pub
       changed_when: false
 
+    - name: "Auto-detekce golden LXC sablon (fallback na standardni Debian/Ubuntu)"
+      ansible.builtin.shell: |
+        set -e
+        DEB_TPL="{{ s_tpl_debian }}"
+        UBU_TPL="{{ s_tpl_ubuntu }}"
+        if [ -f /var/lib/vz/template/cache/debian-12-decosis.tar.zst ]; then
+          DEB_TPL="local:vztmpl/debian-12-decosis.tar.zst"
+        fi
+        if [ -f /var/lib/vz/template/cache/ubuntu-22.04-decosis.tar.zst ]; then
+          UBU_TPL="local:vztmpl/ubuntu-22.04-decosis.tar.zst"
+        fi
+        echo "DEBIAN=${DEB_TPL}"
+        echo "UBUNTU=${UBU_TPL}"
+      register: detected_tpls
+      changed_when: false
+
+    - name: "Nastaveni vybranych LXC sablon"
+      ansible.builtin.set_fact:
+        eff_tpl_debian: "{{ (detected_tpls.stdout_lines | select('match', '^DEBIAN=') | first | regex_replace('^DEBIAN=', '')) | default(s_tpl_debian, true) }}"
+        eff_tpl_ubuntu: "{{ (detected_tpls.stdout_lines | select('match', '^UBUNTU=') | first | regex_replace('^UBUNTU=', '')) | default(s_tpl_ubuntu, true) }}"
+
     - name: "Vytvoreni LXC kontejneru slotu {{ s_id }} ({{ s_ct_dds }}..{{ s_ct_mon }})"
       ansible.builtin.shell: |
         set -e
@@ -83,10 +104,10 @@
           echo "EXISTS"
         fi
       loop:
-        - { ctid: "{{ s_ct_dds }}", tpl: "{{ s_tpl_debian }}", name: "dds-node{{ s_suffix }}", ip: "{{ s_prefix }}.11", disk: 20, mem: "{{ 512 if s_light else 1024 }}", swap: 1024, cores: 2 }
-        - { ctid: "{{ s_ct_ros2 }}", tpl: "{{ s_tpl_ubuntu }}", name: "ros2-node{{ s_suffix }}", ip: "{{ s_prefix }}.12", disk: 30, mem: "{{ 1536 if s_light else 3072 }}", swap: 2048, cores: 4 }
-        - { ctid: "{{ s_ct_gw }}", tpl: "{{ s_tpl_ubuntu }}", name: "gateway-node{{ s_suffix }}", ip: "{{ s_prefix }}.13", disk: 20, mem: "{{ 1024 if s_light else 1536 }}", swap: 1024, cores: 2 }
-        - { ctid: "{{ s_ct_mon }}", tpl: "{{ s_tpl_debian }}", name: "monitor-node{{ s_suffix }}", ip: "{{ s_prefix }}.14", disk: 20, mem: "{{ 1024 if s_light else 2048 }}", swap: 1024, cores: 1 }
+        - { ctid: "{{ s_ct_dds }}", tpl: "{{ eff_tpl_debian }}", name: "dds-node{{ s_suffix }}", ip: "{{ s_prefix }}.11", disk: 20, mem: "{{ 512 if s_light else 1024 }}", swap: 1024, cores: 2 }
+        - { ctid: "{{ s_ct_ros2 }}", tpl: "{{ eff_tpl_ubuntu }}", name: "ros2-node{{ s_suffix }}", ip: "{{ s_prefix }}.12", disk: 30, mem: "{{ 1536 if s_light else 3072 }}", swap: 2048, cores: 4 }
+        - { ctid: "{{ s_ct_gw }}", tpl: "{{ eff_tpl_ubuntu }}", name: "gateway-node{{ s_suffix }}", ip: "{{ s_prefix }}.13", disk: 20, mem: "{{ 1024 if s_light else 1536 }}", swap: 1024, cores: 2 }
+        - { ctid: "{{ s_ct_mon }}", tpl: "{{ eff_tpl_debian }}", name: "monitor-node{{ s_suffix }}", ip: "{{ s_prefix }}.14", disk: 20, mem: "{{ 1024 if s_light else 2048 }}", swap: 1024, cores: 1 }
       register: ct_res
       changed_when: "'CREATED' in ct_res.stdout"
 

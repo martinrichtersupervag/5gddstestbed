@@ -1,0 +1,3 @@
+# Zamčené Python závislosti pro Decosis uzly 5Gtestbed (synchronizováno do Forgejo PyPI)
+cyclonedds==0.10.5
+PyYAML>=6.0

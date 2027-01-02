@@ -67,6 +67,20 @@
     - name: "Instalace Python3, pip, tcpdump a iproute2 na uzlu"
       ansible.builtin.raw: |
         export DEBIAN_FRONTEND=noninteractive
+        SKIP_APT="{{ skip_apt_if_installed | default(true) | bool }}"
+        OFFLINE="{{ offline_mode | default(false) | bool }}"
+        MISSING=0
+        for bin in python3 pip3 git ip ping tcpdump pgrep curl prometheus-node-exporter; do
+          command -v "$bin" >/dev/null 2>&1 || MISSING=1
+        done
+        if [ "$MISSING" -eq 0 ] && [ "$SKIP_APT" = "True" ]; then
+          echo "ALL_PRESENT_SKIP_APT"
+          exit 0
+        fi
+        if [ "$OFFLINE" = "True" ]; then
+          echo "ERROR: Offline mode enabled and required OS binaries are missing (use golden LXC template)." >&2
+          exit 1
+        fi
         if command -v apt-get >/dev/null 2>&1; then
           apt-get -o DPkg::Lock::Timeout=120 -o Acquire::Retries=5 update -qq >/dev/null 2>&1 || true
           apt-get -o DPkg::Lock::Timeout=120 -o Acquire::Retries=5 install -y -qq --fix-missing --no-install-recommends python3 python3-pip git iproute2 iputils-ping tcpdump procps curl prometheus-node-exporter >/dev/null 2>&1
@@ -88,9 +102,22 @@
 
     - name: "Instalace cyclonedds Python SDK (DDS a ROS2 uzly)"
       ansible.builtin.raw: |
-        python3 -c "import cyclonedds" >/dev/null 2>&1 || \
-          pip3 install --quiet --retries 5 --timeout 30 --break-system-packages cyclonedds || \
-          pip3 install --quiet --retries 5 --timeout 30 cyclonedds
+        if python3 -c "import cyclonedds" >/dev/null 2>&1; then
+          echo "CYCLONEDDS_PRESENT"
+          exit 0
+        fi
+        PIP_IDX="{{ pip_index_url | default('') }}"
+        PIP_PKG="cyclonedds==0.10.5"
+        PIP_ARGS="--quiet --retries 5 --timeout 30"
+        if [ -n "$PIP_IDX" ]; then
+          TRUSTED_HOST="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.urlparse(sys.argv[1]).hostname or "")' "$PIP_IDX")"
+          PIP_ARGS="$PIP_ARGS --index-url $PIP_IDX"
+          if [ -n "$TRUSTED_HOST" ]; then
+            PIP_ARGS="$PIP_ARGS --trusted-host $TRUSTED_HOST"
+          fi
+        fi
+        pip3 install $PIP_ARGS --break-system-packages "$PIP_PKG" || \
+          pip3 install $PIP_ARGS "$PIP_PKG"
       register: pip_install_res
       retries: 3
       delay: 10
